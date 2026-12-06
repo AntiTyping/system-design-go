@@ -1,0 +1,935 @@
+<title>Yelp Authorization Guide</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+  /* Layout: single-column doc with sticky nav, max-width for readability */
+  :root {
+    --bg: #f8f9fb;
+    --fg: #1a1d23;
+    --fg-muted: #5a6072;
+    --surface: #ffffff;
+    --border: #d8dce6;
+    --accent: #2563a8;
+    --accent-soft: #e8f0fb;
+    --code-bg: #f0f2f7;
+    --code-fg: #2d3142;
+    --keyword: #7c3aed;
+    --string: #0d7c5f;
+    --type: #b45309;
+    --comment: #8893a7;
+    --allow: #0f7b4f;
+    --allow-bg: #e6f5ee;
+    --deny: #c53030;
+    --deny-bg: #fde8e8;
+    --conditional: #b45309;
+    --conditional-bg: #fef3e2;
+    --role-guest: #6b7280;
+    --role-user: #2563a8;
+    --role-mod: #7c3aed;
+    --role-admin: #c53030;
+    --diagram-bg: #f5f6fa;
+    --nav-bg: rgba(248,249,251,0.92);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12141a;
+      --fg: #e2e4ea;
+      --fg-muted: #9098ad;
+      --surface: #1c1f28;
+      --border: #2e3344;
+      --accent: #6ba3e8;
+      --accent-soft: #1c2a42;
+      --code-bg: #1a1d26;
+      --code-fg: #ccd0dc;
+      --keyword: #b794f6;
+      --string: #5fd4a9;
+      --type: #f0a44b;
+      --comment: #636d84;
+      --allow: #5fd4a9;
+      --allow-bg: #132a22;
+      --deny: #f87171;
+      --deny-bg: #2d1515;
+      --conditional: #f0a44b;
+      --conditional-bg: #2d2010;
+      --role-guest: #9098ad;
+      --role-user: #6ba3e8;
+      --role-mod: #b794f6;
+      --role-admin: #f87171;
+      --diagram-bg: #181b24;
+      --nav-bg: rgba(18,20,26,0.92);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12141a;
+    --fg: #e2e4ea;
+    --fg-muted: #9098ad;
+    --surface: #1c1f28;
+    --border: #2e3344;
+    --accent: #6ba3e8;
+    --accent-soft: #1c2a42;
+    --code-bg: #1a1d26;
+    --code-fg: #ccd0dc;
+    --keyword: #b794f6;
+    --string: #5fd4a9;
+    --type: #f0a44b;
+    --comment: #636d84;
+    --allow: #5fd4a9;
+    --allow-bg: #132a22;
+    --deny: #f87171;
+    --deny-bg: #2d1515;
+    --conditional: #f0a44b;
+    --conditional-bg: #2d2010;
+    --role-guest: #9098ad;
+    --role-user: #6ba3e8;
+    --role-mod: #b794f6;
+    --role-admin: #f87171;
+    --diagram-bg: #181b24;
+    --nav-bg: rgba(18,20,26,0.92);
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    line-height: 1.7;
+    padding-inline: 16px;
+    padding-block: 0;
+  }
+
+  .page {
+    max-width: 820px;
+    margin: 0 auto;
+    padding-block: 48px 80px;
+  }
+
+  /* Navigation */
+  nav {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    background: var(--nav-bg);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    margin-inline: -16px;
+    padding: 12px 16px;
+    z-index: 10;
+    overflow-x: auto;
+  }
+  nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 4px;
+    flex-wrap: nowrap;
+    max-width: 820px;
+    margin-inline: auto;
+  }
+  nav a {
+    display: block;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--fg-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s, color 0.15s;
+  }
+  nav a:hover, nav a:focus-visible {
+    background: var(--accent-soft);
+    color: var(--accent);
+    outline: none;
+  }
+
+  /* Header */
+  header { margin-bottom: 48px; }
+  header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    margin: 0 0 12px;
+    text-wrap: balance;
+  }
+  header .subtitle {
+    font-size: 1.05rem;
+    color: var(--fg-muted);
+    max-width: 600px;
+  }
+  header .meta {
+    display: flex;
+    gap: 16px;
+    margin-top: 16px;
+    font-size: 0.82rem;
+    color: var(--fg-muted);
+    flex-wrap: wrap;
+  }
+  header .meta span {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* Sections */
+  section {
+    margin-top: 48px;
+  }
+  section h2 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0 0 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--accent);
+    text-wrap: balance;
+  }
+  section h3 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin: 28px 0 10px;
+  }
+  p { margin: 0 0 14px; }
+
+  /* Code */
+  code {
+    font-family: 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+    font-size: 0.85em;
+    background: var(--code-bg);
+    color: var(--code-fg);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    overflow-x: auto;
+    margin: 14px 0 20px;
+    line-height: 1.55;
+  }
+  pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.82rem;
+  }
+  .kw { color: var(--keyword); font-weight: 500; }
+  .st { color: var(--string); }
+  .ty { color: var(--type); }
+  .cm { color: var(--comment); font-style: italic; }
+  .fn { color: var(--accent); }
+
+  /* Permission matrix */
+  .matrix-wrap { overflow-x: auto; margin: 14px 0 20px; }
+  .matrix {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .matrix th, .matrix td {
+    padding: 10px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  .matrix th {
+    font-weight: 600;
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--fg-muted);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+  }
+  .matrix td:first-child {
+    font-weight: 600;
+  }
+  .matrix tbody tr:hover {
+    background: var(--accent-soft);
+  }
+
+  /* Permission badges */
+  .perm {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  .perm-allow { background: var(--allow-bg); color: var(--allow); }
+  .perm-deny { background: var(--deny-bg); color: var(--deny); }
+  .perm-cond { background: var(--conditional-bg); color: var(--conditional); }
+
+  /* Role badges */
+  .role {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: 0.02em;
+  }
+  .role-guest { background: color-mix(in srgb, var(--role-guest) 15%, transparent); color: var(--role-guest); }
+  .role-user { background: color-mix(in srgb, var(--role-user) 15%, transparent); color: var(--role-user); }
+  .role-mod { background: color-mix(in srgb, var(--role-mod) 15%, transparent); color: var(--role-mod); }
+  .role-admin { background: color-mix(in srgb, var(--role-admin) 15%, transparent); color: var(--role-admin); }
+
+  /* File path labels */
+  .file {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.78rem;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-bottom: 6px;
+  }
+
+  /* Diagrams */
+  .diagram {
+    background: var(--diagram-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    margin: 14px 0 20px;
+    text-align: center;
+    overflow-x: auto;
+  }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    flex-wrap: wrap;
+    font-size: 0.82rem;
+  }
+  .flow-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    text-align: center;
+    min-width: 0;
+  }
+  .flow-box strong { display: block; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px; }
+  .flow-box span { color: var(--fg-muted); font-size: 0.78rem; }
+  .flow-arrow {
+    color: var(--fg-muted);
+    font-size: 1.2rem;
+    padding: 0 8px;
+    flex-shrink: 0;
+  }
+
+  /* Callouts */
+  .callout {
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+    padding: 12px 16px;
+    border-radius: 0 6px 6px 0;
+    margin: 14px 0 20px;
+    font-size: 0.92rem;
+  }
+  .callout strong {
+    color: var(--accent);
+  }
+
+  /* Layer cards */
+  .layers {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin: 14px 0 20px;
+  }
+  .layer {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  .layer-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .layer-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    margin-bottom: 4px;
+  }
+  .layer-desc {
+    font-size: 0.84rem;
+    color: var(--fg-muted);
+    line-height: 1.5;
+  }
+
+  /* Step list */
+  ol.steps {
+    counter-reset: step;
+    list-style: none;
+    padding-left: 0;
+    margin: 14px 0 20px;
+  }
+  ol.steps li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 44px;
+    margin-bottom: 18px;
+    min-height: 32px;
+  }
+  ol.steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--bg);
+    font-size: 0.82rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  ol.steps li strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+  ol.steps li p {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--fg-muted);
+  }
+
+  /* Mermaid overrides */
+  pre.mermaid {
+    background: var(--diagram-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+    margin: 14px 0 20px;
+  }
+
+  @media (max-width: 600px) {
+    header h1 { font-size: 1.5rem; }
+    section h2 { font-size: 1.15rem; }
+    .flow { flex-direction: column; }
+    .flow-arrow { transform: rotate(90deg); padding: 4px 0; }
+    pre { padding: 12px; }
+    pre code { font-size: 0.78rem; }
+    .layers { grid-template-columns: 1fr; }
+  }
+</style>
+
+<nav>
+  <ul>
+    <li><a href="#overview">Overview</a></li>
+    <li><a href="#architecture">Architecture</a></li>
+    <li><a href="#types">Core Types</a></li>
+    <li><a href="#policies">Policies</a></li>
+    <li><a href="#evaluation">Evaluation</a></li>
+    <li><a href="#handlers">Handlers</a></li>
+    <li><a href="#frontend">Frontend</a></li>
+    <li><a href="#flow">Request Flow</a></li>
+  </ul>
+</nav>
+
+<div class="page">
+
+<header>
+  <h1>CanCan-Style Authorization</h1>
+  <p class="subtitle">A declarative, centralized authorization system for the Yelp clone, adapted from Ruby's CanCanCan gem to Go and React idioms.</p>
+  <div class="meta">
+    <span>Yelp Clone</span>
+    <span>Go + React</span>
+    <span>4 roles</span>
+    <span>4 resources</span>
+  </div>
+</header>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p>The authorization system mirrors <strong>CanCanCan</strong>'s core concepts: a central <code>Ability</code> object defines what a subject can do, built once per request from their role. Rules are declared with <code>Can</code>, <code>CanIf</code>, and <code>Cannot</code>. The <code>Authorize</code> function enforces them. The frontend reads class-level abilities from an API endpoint and gates UI with a declarative <code>&lt;Can&gt;</code> component.</p>
+
+  <div class="callout">
+    <strong>Key principle:</strong> Authorization rules are defined in one place (<code>policies.go</code>). Handlers enforce them. The frontend reflects them. No permission logic is scattered across the codebase.
+  </div>
+
+  <div class="layers">
+    <div class="layer">
+      <div class="layer-label">Domain</div>
+      <div class="layer-title">Roles</div>
+      <div class="layer-desc"><code>role.go</code> defines guest, user, moderator, admin as a type-safe enum.</div>
+    </div>
+    <div class="layer">
+      <div class="layer-label">Authz Package</div>
+      <div class="layer-title">Rules Engine</div>
+      <div class="layer-desc">Types, Ability, policies, and the Authorize function. The single source of truth.</div>
+    </div>
+    <div class="layer">
+      <div class="layer-label">Middleware</div>
+      <div class="layer-title">Subject Extraction</div>
+      <div class="layer-desc">JWT parsing extracts user ID and role. <code>SubjectFromContext</code> builds an authz subject.</div>
+    </div>
+    <div class="layer">
+      <div class="layer-label">Handlers</div>
+      <div class="layer-title">Enforcement</div>
+      <div class="layer-desc">Load-and-authorize pattern. Load the resource, check the ability, return 403 if denied.</div>
+    </div>
+    <div class="layer">
+      <div class="layer-label">Frontend</div>
+      <div class="layer-title">UI Gating</div>
+      <div class="layer-desc"><code>useAbilities</code> hook fetches permissions. <code>&lt;Can&gt;</code> component renders conditionally.</div>
+    </div>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>Architecture</h2>
+  <p>Authorization flows from JWT through middleware into the authz package, which makes the allow/deny decision. Handlers call a one-line <code>authorize()</code> helper. The frontend mirrors class-level abilities from a dedicated endpoint.</p>
+
+  <div class="diagram">
+    <div class="flow">
+      <div class="flow-box">
+        <strong>JWT</strong>
+        <span>sub + role claims</span>
+      </div>
+      <div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">
+        <strong>Middleware</strong>
+        <span>parse &rarr; context</span>
+      </div>
+      <div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">
+        <strong>Subject</strong>
+        <span>ID + Role</span>
+      </div>
+      <div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">
+        <strong>DefineAbilities</strong>
+        <span>builds rule set</span>
+      </div>
+      <div class="flow-arrow">&rarr;</div>
+      <div class="flow-box">
+        <strong>Authorize</strong>
+        <span>allow or 403</span>
+      </div>
+    </div>
+  </div>
+
+  <h3>File Map</h3>
+  <div class="matrix-wrap">
+    <table class="matrix">
+      <thead>
+        <tr><th>File</th><th>Responsibility</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>internal/domain/role.go</code></td><td>Role type with Guest, User, Moderator, Admin constants</td></tr>
+        <tr><td><code>internal/authz/types.go</code></td><td>Action, Resource, Subject, Rule type definitions</td></tr>
+        <tr><td><code>internal/authz/ability.go</code></td><td>Ability struct &mdash; Can, CanIf, Cannot, Allowed, AllowedActions</td></tr>
+        <tr><td><code>internal/authz/policies.go</code></td><td>DefineAbilities &mdash; the complete policy matrix</td></tr>
+        <tr><td><code>internal/authz/errors.go</code></td><td>AccessDeniedError and Authorize helper</td></tr>
+        <tr><td><code>internal/middleware/auth.go</code></td><td>JWT parsing, role extraction, OptionalAuthMiddleware</td></tr>
+        <tr><td><code>internal/middleware/authz.go</code></td><td>SubjectFromContext &mdash; builds Subject from request context</td></tr>
+        <tr><td><code>internal/handler/authz.go</code></td><td>authorize() helper used by all mutation handlers</td></tr>
+        <tr><td><code>internal/handler/abilities.go</code></td><td>GET /api/abilities endpoint for frontend consumption</td></tr>
+        <tr><td><code>web/src/hooks/useAbilities.ts</code></td><td>React hook wrapping the abilities API call</td></tr>
+        <tr><td><code>web/src/components/Can.tsx</code></td><td>Declarative authorization component for JSX</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="types">
+  <h2>Core Types</h2>
+  <p>The authz package defines five core types that map directly to CanCanCan concepts.</p>
+
+  <h3>Roles</h3>
+  <span class="file">internal/domain/role.go</span>
+  <p>Four roles form a hierarchy. <span class="role role-guest">guest</span> is implicit (never stored in the database). <span class="role role-user">user</span> is the default for new registrations. <span class="role role-mod">moderator</span> and <span class="role role-admin">admin</span> are assigned manually.</p>
+  <pre><code><span class="kw">type</span> <span class="ty">Role</span> <span class="ty">string</span>
+
+<span class="kw">const</span> (
+    <span class="ty">RoleGuest</span>     <span class="ty">Role</span> = <span class="st">"guest"</span>
+    <span class="ty">RoleUser</span>      <span class="ty">Role</span> = <span class="st">"user"</span>
+    <span class="ty">RoleModerator</span> <span class="ty">Role</span> = <span class="st">"moderator"</span>
+    <span class="ty">RoleAdmin</span>     <span class="ty">Role</span> = <span class="st">"admin"</span>
+)</code></pre>
+
+  <h3>Actions &amp; Resources</h3>
+  <span class="file">internal/authz/types.go</span>
+  <p>Actions are the verbs (<code>read</code>, <code>create</code>, <code>update</code>, <code>delete</code>) plus the special <code>manage</code> which matches any action. Resources are the nouns (<code>Review</code>, <code>Business</code>, <code>Category</code>, <code>User</code>).</p>
+  <pre><code><span class="kw">type</span> <span class="ty">Action</span> <span class="ty">string</span>    <span class="cm">// "read" | "create" | "update" | "delete" | "manage"</span>
+<span class="kw">type</span> <span class="ty">Resource</span> <span class="ty">string</span>  <span class="cm">// "Review" | "Business" | "Category" | "User"</span></code></pre>
+
+  <h3>Subject</h3>
+  <p>The subject is the caller &mdash; the equivalent of CanCanCan's <code>current_user</code>. Built from the JWT claims in middleware.</p>
+  <pre><code><span class="kw">type</span> <span class="ty">Subject</span> <span class="kw">struct</span> {
+    ID   uuid.<span class="ty">UUID</span>
+    Role domain.<span class="ty">Role</span>
+}</code></pre>
+
+  <h3>Rule</h3>
+  <p>A single permission declaration. <code>Allow</code> determines if it grants or denies. The optional <code>Condition</code> closure enables instance-level checks like ownership.</p>
+  <pre><code><span class="kw">type</span> <span class="ty">Rule</span> <span class="kw">struct</span> {
+    Allow     <span class="ty">bool</span>
+    Action    <span class="ty">Action</span>
+    Resource  <span class="ty">Resource</span>
+    Condition <span class="kw">func</span>(<span class="ty">Subject</span>, <span class="ty">any</span>) <span class="ty">bool</span>
+}</code></pre>
+
+  <h3>Ability</h3>
+  <span class="file">internal/authz/ability.go</span>
+  <p>The Ability struct collects rules and evaluates them. It provides three methods for declaring rules and two for checking them:</p>
+  <div class="matrix-wrap">
+    <table class="matrix">
+      <thead>
+        <tr><th>Method</th><th>CanCanCan Equivalent</th><th>Purpose</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>Can(action, resource)</code></td><td><code>can :action, Resource</code></td><td>Unconditional allow</td></tr>
+        <tr><td><code>CanIf(action, resource, fn)</code></td><td><code>can :action, Resource, condition</code></td><td>Conditional allow (ownership)</td></tr>
+        <tr><td><code>Cannot(action, resource)</code></td><td><code>cannot :action, Resource</code></td><td>Explicit deny</td></tr>
+        <tr><td><code>Allowed(action, resource, instance)</code></td><td><code>can? :action, @instance</code></td><td>Check one permission</td></tr>
+        <tr><td><code>AllowedActions(resource)</code></td><td>&mdash;</td><td>List all allowed actions for a resource</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="policies">
+  <h2>Policy Matrix</h2>
+  <span class="file">internal/authz/policies.go</span>
+  <p><code>DefineAbilities</code> is the single source of truth. It builds rules by role, with each higher role inheriting all rules from below and adding its own. Rules are added in order &mdash; the last matching rule wins.</p>
+
+  <div class="matrix-wrap">
+    <table class="matrix">
+      <thead>
+        <tr>
+          <th>Role</th>
+          <th>Business</th>
+          <th>Review</th>
+          <th>Category</th>
+          <th>User</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="role role-guest">guest</span></td>
+          <td><span class="perm perm-allow">read</span></td>
+          <td><span class="perm perm-allow">read</span></td>
+          <td><span class="perm perm-allow">read</span></td>
+          <td><span class="perm perm-deny">&mdash;</span></td>
+        </tr>
+        <tr>
+          <td><span class="role role-user">user</span></td>
+          <td><span class="perm perm-allow">read</span></td>
+          <td>
+            <span class="perm perm-allow">read</span>
+            <span class="perm perm-allow">create</span>
+            <span class="perm perm-cond">update&#x2217;</span>
+            <span class="perm perm-cond">delete&#x2217;</span>
+          </td>
+          <td><span class="perm perm-allow">read</span></td>
+          <td><span class="perm perm-deny">&mdash;</span></td>
+        </tr>
+        <tr>
+          <td><span class="role role-mod">moderator</span></td>
+          <td><span class="perm perm-allow">read</span></td>
+          <td>
+            <span class="perm perm-allow">read</span>
+            <span class="perm perm-allow">create</span>
+            <span class="perm perm-allow">update</span>
+            <span class="perm perm-allow">delete</span>
+          </td>
+          <td><span class="perm perm-allow">read</span></td>
+          <td><span class="perm perm-deny">&mdash;</span></td>
+        </tr>
+        <tr>
+          <td><span class="role role-admin">admin</span></td>
+          <td><span class="perm perm-allow">manage</span></td>
+          <td><span class="perm perm-allow">manage</span></td>
+          <td><span class="perm perm-allow">manage</span></td>
+          <td><span class="perm perm-allow">manage</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p><span class="perm perm-cond">&#x2217; conditional</span> = own reviews only (where <code>review.UserID == subject.ID</code>)</p>
+  <p><span class="perm perm-allow">manage</span> = matches any action (read, create, update, delete)</p>
+
+  <h3>How Cascading Works</h3>
+  <p>Rules are added in role order. The function returns early for lower roles, so higher roles accumulate all prior rules plus their own additions:</p>
+  <pre><code><span class="kw">func</span> <span class="fn">DefineAbilities</span>(subject <span class="ty">Subject</span>) *<span class="ty">Ability</span> {
+    a := <span class="fn">NewAbility</span>(subject)
+
+    <span class="cm">// Everyone (including guests)</span>
+    a.<span class="fn">Can</span>(ActionRead, ResourceBusiness)
+    a.<span class="fn">Can</span>(ActionRead, ResourceCategory)
+    a.<span class="fn">Can</span>(ActionRead, ResourceReview)
+
+    <span class="kw">if</span> subject.Role == domain.RoleGuest {
+        <span class="kw">return</span> a  <span class="cm">// guests stop here</span>
+    }
+
+    <span class="cm">// Authenticated users</span>
+    a.<span class="fn">Can</span>(ActionCreate, ResourceReview)
+    a.<span class="fn">CanIf</span>(ActionUpdate, ResourceReview, <span class="kw">func</span>(s <span class="ty">Subject</span>, res <span class="ty">any</span>) <span class="ty">bool</span> {
+        r, ok := res.(*domain.<span class="ty">Review</span>); <span class="kw">return</span> ok && r.UserID == s.ID
+    })
+    a.<span class="fn">CanIf</span>(ActionDelete, ResourceReview, <span class="kw">func</span>(s <span class="ty">Subject</span>, res <span class="ty">any</span>) <span class="ty">bool</span> {
+        r, ok := res.(*domain.<span class="ty">Review</span>); <span class="kw">return</span> ok && r.UserID == s.ID
+    })
+
+    <span class="kw">if</span> subject.Role == domain.RoleUser {
+        <span class="kw">return</span> a  <span class="cm">// regular users stop here</span>
+    }
+
+    <span class="cm">// Moderators: unconditional update/delete overrides ownership</span>
+    a.<span class="fn">Can</span>(ActionUpdate, ResourceReview)
+    a.<span class="fn">Can</span>(ActionDelete, ResourceReview)
+
+    <span class="kw">if</span> subject.Role == domain.RoleModerator {
+        <span class="kw">return</span> a
+    }
+
+    <span class="cm">// Admins: manage everything</span>
+    a.<span class="fn">Can</span>(ActionManage, ResourceBusiness)
+    a.<span class="fn">Can</span>(ActionManage, ResourceReview)
+    a.<span class="fn">Can</span>(ActionManage, ResourceCategory)
+    a.<span class="fn">Can</span>(ActionManage, ResourceUser)
+
+    <span class="kw">return</span> a
+}</code></pre>
+</section>
+
+<section id="evaluation">
+  <h2>Rule Evaluation</h2>
+  <span class="file">internal/authz/ability.go</span>
+  <p>The <code>Allowed</code> method uses <strong>last-match-wins</strong> semantics. It scans rules in reverse order (newest first) and returns the first match. This is critical for the moderator override pattern.</p>
+
+  <pre><code><span class="kw">func</span> (a *<span class="ty">Ability</span>) <span class="fn">Allowed</span>(action <span class="ty">Action</span>, resource <span class="ty">Resource</span>, instance <span class="ty">any</span>) <span class="ty">bool</span> {
+    <span class="kw">for</span> i := len(a.rules) - 1; i >= 0; i-- {
+        r := a.rules[i]
+        <span class="kw">if</span> !<span class="fn">matchesAction</span>(r.Action, action) || r.Resource != resource {
+            <span class="kw">continue</span>
+        }
+        <span class="kw">if</span> r.Condition != nil {
+            <span class="kw">if</span> r.<span class="fn">Condition</span>(a.subject, instance) {
+                <span class="kw">return</span> r.Allow
+            }
+            <span class="kw">continue</span>  <span class="cm">// condition didn't match, keep scanning</span>
+        }
+        <span class="kw">return</span> r.Allow  <span class="cm">// unconditional rule: return immediately</span>
+    }
+    <span class="kw">return</span> <span class="kw">false</span>  <span class="cm">// no rule matched: deny by default</span>
+}</code></pre>
+
+  <div class="callout">
+    <strong>Why last-match-wins matters:</strong> A moderator's rules include both the user's conditional <code>CanIf(ActionUpdate, ...)</code> and the moderator's unconditional <code>Can(ActionUpdate, ...)</code>. Since the unconditional rule was added <em>after</em> the conditional one, it appears later in the slice and wins during reverse scan &mdash; even when the moderator doesn't own the review.
+  </div>
+
+  <h3>Conditional Rules</h3>
+  <p>When a rule has a <code>Condition</code> closure, the closure is called with the subject and the resource instance. If the condition returns <code>false</code>, the rule is skipped and scanning continues to the next matching rule. This means a conditional rule that doesn't match doesn't block &mdash; it falls through.</p>
+
+  <h3>The <code>manage</code> Action</h3>
+  <p>The special <code>manage</code> action matches any requested action via <code>matchesAction</code>:</p>
+  <pre><code><span class="kw">func</span> <span class="fn">matchesAction</span>(ruleAction, requested <span class="ty">Action</span>) <span class="ty">bool</span> {
+    <span class="kw">return</span> ruleAction == ActionManage || ruleAction == requested
+}</code></pre>
+  <p>This lets admins declare <code>Can(ActionManage, ResourceBusiness)</code> once instead of four separate rules.</p>
+</section>
+
+<section id="handlers">
+  <h2>Handler Enforcement</h2>
+  <p>Every mutation handler follows the <strong>load-and-authorize</strong> pattern: parse the ID, load the resource from the database, then call <code>authorize()</code> with the loaded instance.</p>
+
+  <h3>The authorize() Helper</h3>
+  <span class="file">internal/handler/authz.go</span>
+  <pre><code><span class="kw">func</span> <span class="fn">authorize</span>(w http.<span class="ty">ResponseWriter</span>, r *http.<span class="ty">Request</span>,
+    action authz.<span class="ty">Action</span>, resource authz.<span class="ty">Resource</span>, instance <span class="ty">any</span>,
+) <span class="ty">bool</span> {
+    subject := middleware.<span class="fn">SubjectFromContext</span>(r.<span class="fn">Context</span>())
+    ability := authz.<span class="fn">DefineAbilities</span>(subject)
+    <span class="kw">if</span> err := authz.<span class="fn">Authorize</span>(ability, action, resource, instance); err != nil {
+        <span class="fn">writeError</span>(w, http.StatusForbidden, err.<span class="fn">Error</span>())
+        <span class="kw">return</span> <span class="kw">false</span>
+    }
+    <span class="kw">return</span> <span class="kw">true</span>
+}</code></pre>
+
+  <h3>Usage in Review Handlers</h3>
+  <span class="file">internal/handler/review.go</span>
+
+  <p><strong>Create</strong> &mdash; class-level check (no instance needed):</p>
+  <pre><code><span class="kw">if</span> !<span class="fn">authorize</span>(w, r, authz.ActionCreate, authz.ResourceReview, <span class="kw">nil</span>) {
+    <span class="kw">return</span>
+}</code></pre>
+
+  <p><strong>Update</strong> &mdash; instance-level check with ownership:</p>
+  <pre><code>existing, err := h.svc.<span class="fn">GetByID</span>(r.<span class="fn">Context</span>(), reviewID)
+<span class="kw">if</span> err != <span class="kw">nil</span> { <span class="cm">/* handle error */</span> }
+<span class="kw">if</span> existing == <span class="kw">nil</span> { <span class="cm">/* 404 */</span> }
+
+<span class="kw">if</span> !<span class="fn">authorize</span>(w, r, authz.ActionUpdate, authz.ResourceReview, existing) {
+    <span class="kw">return</span>  <span class="cm">// 403 — not the owner (unless moderator/admin)</span>
+}</code></pre>
+
+  <p><strong>Delete</strong> &mdash; same pattern as Update:</p>
+  <pre><code>existing, err := h.svc.<span class="fn">GetByID</span>(r.<span class="fn">Context</span>(), reviewID)
+<span class="cm">// ... nil checks ...</span>
+
+<span class="kw">if</span> !<span class="fn">authorize</span>(w, r, authz.ActionDelete, authz.ResourceReview, existing) {
+    <span class="kw">return</span>
+}</code></pre>
+
+  <h3>Subject Extraction</h3>
+  <span class="file">internal/middleware/authz.go</span>
+  <p>The middleware bridge converts JWT context values into an authz <code>Subject</code>. If no JWT is present, it returns a guest subject:</p>
+  <pre><code><span class="kw">func</span> <span class="fn">SubjectFromContext</span>(ctx context.<span class="ty">Context</span>) authz.<span class="ty">Subject</span> {
+    uid := <span class="fn">UserIDFromContext</span>(ctx)
+    <span class="kw">if</span> uid == uuid.Nil {
+        <span class="kw">return</span> authz.<span class="ty">Subject</span>{Role: domain.RoleGuest}
+    }
+    <span class="kw">return</span> authz.<span class="ty">Subject</span>{ID: uid, Role: <span class="fn">UserRoleFromContext</span>(ctx)}
+}</code></pre>
+</section>
+
+<section id="frontend">
+  <h2>Frontend Integration</h2>
+
+  <h3>Abilities API</h3>
+  <span class="file">GET /api/abilities</span>
+  <p>Returns the caller's class-level permissions. Uses <code>OptionalAuthMiddleware</code> so it works for both guests and authenticated users.</p>
+  <pre><code><span class="cm">// Guest response</span>
+{
+  <span class="st">"abilities"</span>: {
+    <span class="st">"Business"</span>: [<span class="st">"read"</span>],
+    <span class="st">"Review"</span>:   [<span class="st">"read"</span>],
+    <span class="st">"Category"</span>: [<span class="st">"read"</span>],
+    <span class="st">"User"</span>:     []
+  },
+  <span class="st">"role"</span>: <span class="st">"guest"</span>
+}
+
+<span class="cm">// Authenticated user response</span>
+{
+  <span class="st">"abilities"</span>: {
+    <span class="st">"Review"</span>: [<span class="st">"read"</span>, <span class="st">"create"</span>, <span class="st">"update"</span>, <span class="st">"delete"</span>],
+    ...
+  },
+  <span class="st">"role"</span>: <span class="st">"user"</span>
+}</code></pre>
+
+  <div class="callout">
+    <strong>Class vs. instance abilities:</strong> The API returns class-level abilities (without an instance). For users, <code>update</code> and <code>delete</code> appear because the conditional rule evaluates to <code>true</code> when <code>instance</code> is <code>nil</code>... no, actually <code>AllowedActions</code> passes <code>nil</code> which makes the closure return <code>false</code> (type assertion fails). But since the rules are checked in reverse and the conditional rule skips on failure, it falls through. The frontend handles ownership checks locally by comparing <code>user.id</code> with <code>review.user_id</code>.
+  </div>
+
+  <h3>useAbilities Hook</h3>
+  <span class="file">web/src/hooks/useAbilities.ts</span>
+  <p>A TanStack Query hook that fetches and caches abilities with a 5-minute stale time, keyed by user ID:</p>
+  <pre><code><span class="kw">export function</span> <span class="fn">useAbilities</span>(): <span class="ty">UseAbilitiesReturn</span> {
+  <span class="kw">const</span> { user } = <span class="fn">useAuth</span>()
+
+  <span class="kw">const</span> { data, isLoading } = <span class="fn">useQuery</span>({
+    queryKey: [<span class="st">'abilities'</span>, user?.id ?? <span class="st">'guest'</span>],
+    queryFn: <span class="kw">async</span> () =&gt; {
+      <span class="kw">const</span> { data } = <span class="kw">await</span> api.<span class="fn">get</span>&lt;<span class="ty">AbilitiesResponse</span>&gt;(<span class="st">'/abilities'</span>)
+      <span class="kw">return</span> data
+    },
+    staleTime: 5 * 60 * 1000,
+  })
+
+  <span class="kw">const</span> <span class="fn">can</span> = (action: <span class="ty">Action</span>, resource: <span class="ty">Resource</span>): <span class="ty">boolean</span> =&gt; {
+    <span class="kw">if</span> (!data) <span class="kw">return false</span>
+    <span class="kw">return</span> data.abilities[resource]?.<span class="fn">includes</span>(action) ?? <span class="kw">false</span>
+  }
+
+  <span class="kw">return</span> { can, role: data?.role ?? <span class="st">'guest'</span>, isLoading }
+}</code></pre>
+
+  <h3>&lt;Can&gt; Component</h3>
+  <span class="file">web/src/components/Can.tsx</span>
+  <p>A declarative wrapper that renders children only when the current user has the specified ability:</p>
+  <pre><code><span class="kw">export default function</span> <span class="fn">Can</span>({ action, resource, children, fallback = <span class="kw">null</span> }: <span class="ty">CanProps</span>) {
+  <span class="kw">const</span> { can } = <span class="fn">useAbilities</span>()
+  <span class="kw">return</span> <span class="fn">can</span>(action, resource) ? &lt;&gt;{children}&lt;/&gt; : &lt;&gt;{fallback}&lt;/&gt;
+}</code></pre>
+
+  <h3>Usage in BusinessPage</h3>
+  <span class="file">web/src/pages/BusinessPage.tsx</span>
+  <p>The review form is gated by class-level ability. Edit/delete buttons use a local ownership check combined with role:</p>
+  <pre><code><span class="cm">{/* Class-level: can user create reviews at all? */}</span>
+&lt;<span class="ty">Can</span> action=<span class="st">"create"</span> resource=<span class="st">"Review"</span> fallback={
+  &lt;p&gt;&lt;a href=<span class="st">"/login"</span>&gt;Log in&lt;/a&gt; to write a review&lt;/p&gt;
+}&gt;
+  &lt;<span class="ty">ReviewForm</span> businessId={id} /&gt;
+&lt;/<span class="ty">Can</span>&gt;
+
+<span class="cm">{/* Instance-level: is this the owner, or a mod/admin? */}</span>
+{(user?.id === review.user_id
+  || [<span class="st">'moderator'</span>, <span class="st">'admin'</span>].<span class="fn">includes</span>(role)) && (
+  &lt;div className=<span class="st">"review-actions"</span>&gt;
+    &lt;button onClick={() =&gt; <span class="fn">setEditingReview</span>(review)}&gt;Edit&lt;/button&gt;
+    &lt;button onClick={() =&gt; <span class="fn">handleDelete</span>(review.id)}&gt;Delete&lt;/button&gt;
+  &lt;/div&gt;
+)}</code></pre>
+</section>
+
+<section id="flow">
+  <h2>Request Flow Example</h2>
+  <p>A regular user tries to delete another user's review. Here's what happens step by step:</p>
+
+  <ol class="steps">
+    <li>
+      <strong>HTTP Request</strong>
+      <p><code>DELETE /api/reviews/{id}</code> with a valid JWT containing <code>sub: "user-A"</code> and <code>role: "user"</code></p>
+    </li>
+    <li>
+      <strong>AuthMiddleware parses JWT</strong>
+      <p>Extracts user ID and role from claims. Stores both in request context via <code>context.WithValue</code>.</p>
+    </li>
+    <li>
+      <strong>Handler loads the review</strong>
+      <p><code>h.svc.GetByID(ctx, reviewID)</code> returns the review, which was written by user-B.</p>
+    </li>
+    <li>
+      <strong>Handler calls authorize()</strong>
+      <p><code>authorize(w, r, ActionDelete, ResourceReview, existing)</code></p>
+    </li>
+    <li>
+      <strong>SubjectFromContext builds Subject</strong>
+      <p><code>Subject{ID: "user-A", Role: "user"}</code></p>
+    </li>
+    <li>
+      <strong>DefineAbilities builds rules</strong>
+      <p>For a <code>user</code> role: 3 read rules + 1 create rule + 2 conditional (update/delete own) rules = 6 rules total.</p>
+    </li>
+    <li>
+      <strong>Allowed scans rules in reverse</strong>
+      <p>Rule 6 (CanIf delete Review): condition checks <code>review.UserID == subject.ID</code> &rarr; <code>"user-B" != "user-A"</code> &rarr; <code>false</code>. Condition didn't match, skip. No more matching rules found.</p>
+    </li>
+    <li>
+      <strong>Default deny</strong>
+      <p><code>Allowed</code> returns <code>false</code>. <code>Authorize</code> returns an <code>AccessDeniedError</code>. Handler writes <code>403 Forbidden</code>: <code>{"error": "access denied: cannot delete Review"}</code></p>
+    </li>
+  </ol>
+
+  <div class="callout">
+    <strong>Compare with a moderator:</strong> If the same request came from a moderator, <code>DefineAbilities</code> would add two more rules: unconditional <code>Can(ActionUpdate, ResourceReview)</code> and <code>Can(ActionDelete, ResourceReview)</code>. The reverse scan hits the unconditional delete rule first (it was added after the conditional one), returns <code>true</code>, and the delete succeeds.
+  </div>
+</section>
+
+</div>

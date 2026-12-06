@@ -1,0 +1,2690 @@
+<meta charset="utf-8">
+<title>Yelp Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #b45309;
+  --accent-soft: #fef3c7;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #f59e0b;
+    --accent-soft: #451a03;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #f59e0b;
+  --accent-soft: #451a03;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>Yelp Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React, Go, PostgreSQL, Elasticsearch, Redis, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag">Elasticsearch</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-search"><span class="num">4.1</span> Search</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-business"><span class="num">4.2</span> Business Pages</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-reviews"><span class="num">4.3</span> Reviews &amp; Ratings</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-auth"><span class="num">4.4</span> Authentication</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-search"><span class="num">5.1</span> Search</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-business"><span class="num">5.2</span> Business Pages</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-reviews"><span class="num">5.3</span> Reviews &amp; Ratings</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-auth"><span class="num">5.4</span> Authentication</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+</ul>
+</nav>
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can search for businesses by name, category, or location so I can find what's nearby.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view a business page with its details, photos, and reviews so I can decide whether to visit.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register an account and log in so I can contribute reviews.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can rate and review a business (one review per business) so others benefit from my experience.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can edit or delete my own review so I can correct mistakes or update my opinion.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can upload photos to a business page so other visitors can see what it looks like.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create and manage my own business listing so customers can find me.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Search</h4>
+    <ul>
+      <li>Full-text search across business names, descriptions, and categories</li>
+      <li>Filter by location (radius from lat/lng), category, price range, and minimum rating</li>
+      <li>Autocomplete suggestions as the user types (prefix + fuzzy matching)</li>
+      <li>Paginated results sorted by relevance and rating</li>
+      <li>Geo-distance sorting ("nearest first")</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Business Pages</h4>
+    <ul>
+      <li>Display name, description, address, phone, website, price range</li>
+      <li>Show aggregate rating (1–5 stars) and total review count</li>
+      <li>Rating breakdown chart (how many 1-star, 2-star, etc.)</li>
+      <li>Photo gallery uploaded by users</li>
+      <li>Paginated review list sorted by recency</li>
+      <li>Map with business location</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reviews &amp; Ratings</h4>
+    <ul>
+      <li>Authenticated users can submit one review per business</li>
+      <li>Each review: 1–5 star rating + text body</li>
+      <li>Users can edit or delete their own reviews</li>
+      <li>Aggregate rating updates in real time after each review</li>
+      <li>Reviews show author name, date, and star rating</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Authentication</h4>
+    <ul>
+      <li>Register with email, password, and display name</li>
+      <li>Login returns a JWT token (24h expiry)</li>
+      <li>Passwords stored as bcrypt hashes</li>
+      <li>Protected endpoints require <code>Authorization: Bearer</code> header</li>
+      <li>No OAuth or social login for V1</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Search results return in &lt; 200ms (p95)</li>
+      <li>Business page loads in &lt; 150ms (p95, cached)</li>
+      <li>Autocomplete responds in &lt; 100ms</li>
+      <li>Redis caching for read-heavy endpoints (5 min TTL for business detail, 2 min for search)</li>
+      <li>Nginx proxy cache for static assets and GET endpoints</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>IP-based: 30 requests/minute for unauthenticated users</li>
+      <li>User-based: 100 requests/minute for authenticated users</li>
+      <li>Sliding window counter algorithm (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers on every response</li>
+      <li>Returns HTTP 429 with <code>Retry-After</code> when exceeded</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Stateless API servers (horizontally scalable behind Nginx)</li>
+      <li>Read-heavy workload (~95% reads) optimized with caching layers</li>
+      <li>Elasticsearch decoupled from write path via CDC</li>
+      <li>Denormalized ratings avoid expensive aggregation queries</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL as single source of truth</li>
+      <li>ES sync via CDC guarantees eventual consistency</li>
+      <li>Cache invalidation on writes prevents stale reads</li>
+      <li>One review per user per business enforced at DB level (unique constraint)</li>
+      <li>Rating constraints enforced at DB level (CHECK 1–5)</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Businesses</td><td>~500K</td><td>PostgreSQL handles easily; ES index ~1 GB</td></tr>
+        <tr><td>Reviews</td><td>~10M</td><td>Indexed by business_id + created_at for fast pagination</td></tr>
+        <tr><td>Users</td><td>~1M</td><td>JWT is stateless — no session store needed</td></tr>
+        <tr><td>Read:Write ratio</td><td>~95:5</td><td>Caching strategy focuses on reads</td></tr>
+        <tr><td>Peak QPS</td><td>~1K reads/s</td><td>Nginx cache absorbs most; API handles ~200 req/s uncached</td></tr>
+        <tr><td>Search QPS</td><td>~500/s</td><td>ES single node handles this; cache absorbs repeated queries</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Can own businesses, write reviews, upload photos</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Business</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">address, city, state, zip</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">latitude, longitude</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">phone, website</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">price_range</span> <span class="field-type">1–4 ($–$$$$)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">avg_rating</span> <span class="field-type">NUMERIC (denorm)</span></div>
+      <div class="field"><span class="field-name">review_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name fk">owner_id → User</span> <span class="field-type">UUID FK</span></div>
+    </div>
+    <div class="constraint">Central entity — indexed in Elasticsearch for search</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Review</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">business_id → Business</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">rating</span> <span class="field-type">1–5 (SMALLINT)</span></div>
+      <div class="field"><span class="field-name">body</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">UNIQUE(business_id, user_id) — one review per user per business</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Category</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">SERIAL PK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">slug</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+    </div>
+    <div class="constraint">Many-to-many with Business via join table</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Photo</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">business_id → Business</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">url</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">caption</span> <span class="field-type">VARCHAR</span></div>
+    </div>
+    <div class="constraint">Users upload photos to business pages</div>
+  </div>
+
+  <div class="entity-card">
+    <header>BusinessCategory</header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">business_id → Business</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">category_id → Category</span> <span class="field-type">INT FK</span></div>
+    </div>
+    <div class="constraint">Composite PK — join table for many-to-many</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  User ──┬── 1:N ──── Business    (owner)
+         ├── 1:N ──── Review
+         └── 1:N ──── Photo
+
+  Business ──┬── 1:N ──── Review
+             ├── 1:N ──── Photo
+             └── M:N ──── Category   (via BusinessCategory)
+
+  Cardinality rules:
+  • A user can own many businesses
+  • A user can write one review per business (enforced by UNIQUE constraint)
+  • A business belongs to many categories
+  • Reviews and photos cascade-delete when their business is deleted</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Denormalized ratings:</strong> <code>avg_rating</code> and <code>review_count</code> are stored directly on <code>Business</code> and updated by a PostgreSQL trigger whenever a review is inserted, updated, or deleted. This avoids a costly <code>AVG()</code> aggregation on every read (search results, business pages). The trigger guarantees consistency without application-level coordination.</p>
+<p><strong>UUIDs as primary keys:</strong> Every entity except <code>Category</code> uses UUID v4. This avoids sequential ID guessing, makes distributed ID generation trivial, and prevents information leakage about record counts. Categories use <code>SERIAL</code> since they're a small, admin-managed lookup table.</p>
+<p><strong>PostGIS for location:</strong> Business coordinates are stored as <code>DOUBLE PRECISION</code> and indexed with a GiST index via <code>ST_MakePoint</code>. This enables efficient radius-based queries ("restaurants within 10km") directly in PostgreSQL, with the same coordinates replicated to Elasticsearch as <code>geo_point</code> for search.</p>
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /auth/register</code> and <code>POST /auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>exp</code> (24h expiry), <code>iat</code>.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register new user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>Search</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/search?q=&amp;lat=&amp;lng=&amp;radius=&amp;category=&amp;rating=&amp;price=&amp;page=</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/search/suggest?q=</span> <span class="endpoint-desc">— Autocomplete</span></div>
+
+  <h4>Businesses</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/businesses</span> <span class="endpoint-desc">— List (paginated, filterable)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/businesses/:id</span> <span class="endpoint-desc">— Detail</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/businesses</span> <span class="endpoint-desc">— Create (auth)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/businesses/:id</span> <span class="endpoint-desc">— Update (owner)</span></div>
+
+  <h4>Reviews</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/businesses/:id/reviews</span> <span class="endpoint-desc">— List reviews</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/businesses/:id/reviews</span> <span class="endpoint-desc">— Create (auth)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/reviews/:id</span> <span class="endpoint-desc">— Update own</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/reviews/:id</span> <span class="endpoint-desc">— Delete own</span></div>
+
+  <h4>Photos</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/businesses/:id/photos</span> <span class="endpoint-desc">— List</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/businesses/:id/photos</span> <span class="endpoint-desc">— Upload (auth)</span></div>
+
+  <h4>Categories</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/categories</span> <span class="endpoint-desc">— List all</span></div>
+</div>
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 620" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="130" class="section-label">Edge / Proxy</text>
+  <line x1="120" y1="126" x2="860" y2="126" class="section-line"/>
+
+  <text x="20" y="240" class="section-label">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line"/>
+
+  <text x="20" y="420" class="section-label">Data Stores</text>
+  <line x1="115" y1="416" x2="860" y2="416" class="section-line"/>
+
+  <text x="20" y="550" class="section-label">Background</text>
+  <line x1="115" y1="546" x2="860" y2="546" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="320" y="44" width="240" height="52" class="box client-box"/>
+  <text x="440" y="66" class="label-bold">React SPA</text>
+  <text x="440" y="82" class="label-sm">Vite + TanStack Query</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">Reverse proxy · Cache · Static files</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrow: Client → Nginx -->
+  <line x1="440" y1="96" x2="440" y2="138" class="arrow"/>
+
+  <!-- Application Tier: Go API Server -->
+  <rect x="260" y="252" width="360" height="52" class="box api-box"/>
+  <text x="440" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="440" y="290" class="label-sm">:8080</text>
+
+  <!-- Arrow: Nginx → API -->
+  <line x1="440" y1="200" x2="440" y2="250" class="arrow"/>
+  <text x="470" y="228" class="label-xs">/api/*</text>
+
+  <!-- Middleware chain -->
+  <rect x="260" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="315" y="340" class="label-sm">Rate Limiter</text>
+
+  <rect x="385" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="440" y="340" class="label-sm">Auth (JWT)</text>
+
+  <rect x="510" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="565" y="340" class="label-sm">Handlers</text>
+
+  <!-- Arrows between middleware -->
+  <line x1="370" y1="336" x2="383" y2="336" class="arrow"/>
+  <line x1="495" y1="336" x2="508" y2="336" class="arrow"/>
+
+  <!-- Arrow: API → middleware -->
+  <line x1="440" y1="304" x2="440" y2="316" class="arrow"/>
+
+  <!-- Service boxes row -->
+  <rect x="80" y="370" width="120" height="32" class="box svc-box"/>
+  <text x="140" y="390" class="label-sm">Business Svc</text>
+
+  <rect x="220" y="370" width="120" height="32" class="box svc-box"/>
+  <text x="280" y="390" class="label-sm">Review Svc</text>
+
+  <rect x="360" y="370" width="120" height="32" class="box svc-box"/>
+  <text x="420" y="390" class="label-sm">Search Svc</text>
+
+  <rect x="500" y="370" width="100" height="32" class="box svc-box"/>
+  <text x="550" y="390" class="label-sm">Auth Svc</text>
+
+  <rect x="620" y="370" width="100" height="32" class="box svc-box"/>
+  <text x="670" y="390" class="label-sm">Photo Svc</text>
+
+  <!-- Data Stores -->
+  <rect x="80" y="440" width="200" height="70" class="box store-box"/>
+  <text x="180" y="466" class="label-bold">PostgreSQL</text>
+  <text x="180" y="482" class="label-xs">PostGIS · Source of truth</text>
+  <text x="180" y="498" class="label-sm">:5432</text>
+
+  <rect x="340" y="440" width="200" height="70" class="box store-box"/>
+  <text x="440" y="466" class="label-bold">Elasticsearch</text>
+  <text x="440" y="482" class="label-xs">Full-text search · Geo queries</text>
+  <text x="440" y="498" class="label-sm">:9200</text>
+
+  <rect x="600" y="440" width="200" height="70" class="box store-box"/>
+  <text x="700" y="466" class="label-bold">Redis</text>
+  <text x="700" y="482" class="label-xs">Cache · Rate limit counters</text>
+  <text x="700" y="498" class="label-sm">:6379</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="140" y1="402" x2="140" y2="438" class="arrow"/>
+  <line x1="280" y1="402" x2="220" y2="438" class="arrow"/>
+  <line x1="420" y1="402" x2="420" y2="438" class="arrow"/>
+  <line x1="670" y1="402" x2="180" y2="438" class="arrow"/>
+
+  <!-- Rate limiter → Redis -->
+  <path d="M315,354 L315,370 Q315,390 350,410 L700,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Business/Review svc → Redis cache -->
+  <path d="M200,386 Q220,386 700,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Background Workers -->
+  <rect x="180" y="562" width="280" height="48" class="box worker-box"/>
+  <text x="320" y="582" class="label-bold">ES Syncer (Go worker)</text>
+  <text x="320" y="598" class="label-xs">Listens to PG WAL · Indexes into ES</text>
+
+  <!-- Arrow: PG → Syncer (CDC) -->
+  <path d="M180,510 L180,530 Q180,545 200,555 L200,560" class="arrow-data"/>
+  <text x="140" y="540" class="label-xs">WAL / CDC</text>
+
+  <!-- Arrow: Syncer → ES -->
+  <path d="M460,586 L520,586 Q540,586 540,530 L500,510" class="arrow-data"/>
+  <text x="560" y="556" class="label-xs">Index</text>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (search, view business): Browser → Nginx checks cache → cache HIT returns immediately, cache MISS forwards to Go API → rate limiter checks Redis counter → handler calls service → service checks Redis cache → cache HIT returns, cache MISS queries PostgreSQL or Elasticsearch → response cached in Redis, returned through Nginx (which also caches it).</p>
+<p><strong>Write path</strong> (submit review, create business): Browser → Nginx passes through (no cache) → Go API → rate limiter → auth middleware validates JWT → handler calls service → service writes to PostgreSQL → trigger updates denormalized rating → service invalidates Redis cache → ES syncer picks up change via WAL and indexes into Elasticsearch.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static file server, response cache</td><td>Absorbs repeated reads, serves React build, terminates TLS in production</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, HTTP handlers</td><td>Stateless — horizontally scalable behind a load balancer</td></tr>
+    <tr><td><strong>PostgreSQL + PostGIS</strong></td><td>Primary data store, transactional writes, geo indexes</td><td>Single source of truth, enforces constraints and triggers</td></tr>
+    <tr><td><strong>Elasticsearch</strong></td><td>Full-text search, autocomplete, geo-distance sorting</td><td>Purpose-built for search; decoupled from write path via CDC</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Application cache, rate limit counters</td><td>Sub-millisecond reads for hot paths; natural fit for sliding window counters</td></tr>
+    <tr><td><strong>ES Syncer</strong></td><td>Background worker: PG WAL → ES index</td><td>Guarantees eventual consistency without dual-write risk</td></tr>
+    <tr><td><strong>React SPA</strong></td><td>Client UI: search, business pages, review forms</td><td>TanStack Query manages server-state caching client-side</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>How Components Connect</h3>
+<p><strong>Client → Nginx:</strong> All requests hit Nginx first. Static assets (JS, CSS, images) are served directly from cache. API requests for read-heavy endpoints (<code>GET /api/businesses/:id</code>) are cached with short TTLs. Write requests pass through uncached.</p>
+<p><strong>Nginx → Go API:</strong> Nginx proxies <code>/api/*</code> requests to the Go server. The first middleware in the chain is the rate limiter, followed by auth, then the handler.</p>
+<p><strong>Services → Data Stores:</strong> Services talk to PostgreSQL via a repository layer, Elasticsearch via a search client, and Redis via a cache layer. All three are injected as dependencies.</p>
+<p><strong>PG &rarr; Syncer &rarr; ES:</strong> The syncer is a standalone Go process that tails PostgreSQL's write-ahead log and mirrors business data into Elasticsearch. This keeps search eventually consistent without coupling writes to ES availability.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-search">4.1 Search &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-s); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-d); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-s" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-d" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Active path: React → Nginx → Go API → Redis → ES -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React SPA</text>
+  <text x="80" y="52" class="h-sub">search bar + filters</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="100" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Nginx</text>
+  <text x="220" y="52" class="h-sub">proxy_cache 30s</text>
+
+  <line x1="270" y1="42" x2="298" y2="42" class="h-arr"/>
+
+  <rect x="300" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="38" class="h-label">Go API</text>
+  <text x="365" y="52" class="h-sub">handler/search.go</text>
+
+  <line x1="430" y1="42" x2="458" y2="42" class="h-arr"/>
+
+  <rect x="460" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="515" y="38" class="h-label">Redis</text>
+  <text x="515" y="52" class="h-sub">search:{hash} 2m</text>
+
+  <line x1="570" y1="42" x2="598" y2="42" class="h-arr"/>
+
+  <rect x="600" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="670" y="38" class="h-label">Elasticsearch</text>
+  <text x="670" y="52" class="h-sub">multi_match + geo</text>
+
+  <!-- Background: CDC sync -->
+  <rect x="300" y="100" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="118" class="h-label">PostgreSQL</text>
+  <text x="365" y="132" class="h-sub">source of truth</text>
+
+  <rect x="300" y="190" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="208" class="h-label">CDC Syncer</text>
+  <text x="365" y="222" class="h-sub">WAL listener</text>
+
+  <line x1="365" y1="144" x2="365" y2="188" class="h-arr-dim"/>
+  <text x="395" y="170" class="h-sub">WAL</text>
+
+  <path d="M430,212 L540,212 Q580,212 600,170 L670,66" class="h-arr-dim"/>
+  <text x="560" y="198" class="h-sub">index</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> The search bar on React fires requests to <code>GET /api/search</code> (full search) or <code>GET /api/search/suggest</code> (autocomplete). Nginx caches search results for 30s. The Go API checks Redis for cached results (2-min TTL), then falls through to Elasticsearch for a <code>multi_match</code> query with geo-distance and category filters. The CDC syncer keeps ES in sync with PostgreSQL via WAL, but PostgreSQL is never queried directly on the search path.</p>
+
+<h3 id="hld-business">4.2 Business Pages &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-b" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">/businesses/:id</text>
+  <text x="80" y="52" class="h-sub">detail + reviews</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="225" y="38" class="h-label">Nginx</text>
+  <text x="225" y="52" class="h-sub">60s + stale 30s</text>
+
+  <line x1="280" y1="42" x2="308" y2="42" class="h-arr"/>
+
+  <rect x="310" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="38" class="h-label">Go API</text>
+  <text x="375" y="52" class="h-sub">service/business.go</text>
+
+  <line x1="440" y1="42" x2="468" y2="42" class="h-arr"/>
+
+  <rect x="470" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="525" y="38" class="h-label">Redis</text>
+  <text x="525" y="52" class="h-sub">business:{id} 5m</text>
+
+  <line x1="580" y1="42" x2="608" y2="42" class="h-arr"/>
+
+  <rect x="610" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="675" y="38" class="h-label">PostgreSQL</text>
+  <text x="675" y="52" class="h-sub">PK lookup + joins</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> A business page request flows through three cache layers: Nginx (60s with <code>stale-while-revalidate</code>), Redis (5-min TTL via read-through cache in <code>service/business.go</code>), and finally PostgreSQL for a primary-key lookup with category joins. Denormalized <code>avg_rating</code> and <code>review_count</code> on the <code>businesses</code> row eliminate aggregation queries. Photos and reviews are fetched as separate parallel requests with the same cache strategy. Elasticsearch is <em>not</em> involved.</p>
+
+<h3 id="hld-reviews">4.3 Reviews &amp; Ratings &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-r" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-r2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Write path -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">POST review form</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">auth + rate limit</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">PostgreSQL</text>
+  <text x="400" y="52" class="h-sub">INSERT + trigger</text>
+
+  <!-- Trigger cascade -->
+  <line x1="470" y1="42" x2="498" y2="42" class="h-arr"/>
+
+  <rect x="500" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="560" y="38" class="h-label">Redis</text>
+  <text x="560" y="52" class="h-sub">cache DELETE</text>
+
+  <!-- Nginx bypassed label -->
+  <text x="155" y="12" class="h-sub">Nginx pass-through (no cache for POST)</text>
+
+  <!-- CDC async path -->
+  <rect x="330" y="110" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="128" class="h-label">CDC Syncer</text>
+  <text x="400" y="142" class="h-sub">WAL listener</text>
+
+  <line x1="400" y1="64" x2="400" y2="108" class="h-arr-dim"/>
+  <text x="430" y="88" class="h-sub">WAL</text>
+
+  <rect x="560" y="110" width="140" height="44" class="h-box h-active"/>
+  <text x="630" y="128" class="h-label">Elasticsearch</text>
+  <text x="630" y="142" class="h-sub">update avg_rating</text>
+
+  <line x1="470" y1="132" x2="558" y2="132" class="h-arr-dim"/>
+  <text x="514" y="122" class="h-sub">index</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> This is the write path. Nginx passes POST requests through without caching. The Go API validates the JWT (auth middleware), checks rate limits (Redis), then INSERTs the review into PostgreSQL. The database trigger immediately recalculates <code>avg_rating</code> and <code>review_count</code> on the business row (same transaction). The Go service then DELETEs the Redis <code>business:{id}</code> cache key so the next read gets fresh data. Asynchronously, the CDC syncer picks up the WAL change and updates the Elasticsearch index so search results reflect the new rating.</p>
+
+<h3 id="hld-auth">4.4 Authentication &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-a" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">login / register</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">service/auth.go</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">PostgreSQL</text>
+  <text x="400" y="52" class="h-sub">users table</text>
+
+  <line x1="470" y1="42" x2="498" y2="42" class="h-arr"/>
+
+  <rect x="500" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="560" y="38" class="h-label">Redis</text>
+  <text x="560" y="52" class="h-sub">rate limit counters</text>
+
+  <!-- JWT flow back -->
+  <path d="M235,64 Q235,80 150,80 L80,64" class="h-arr-dim"/>
+  <text x="160" y="90" class="h-sub">JWT token (24h) stored in localStorage</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Registration hashes the password with bcrypt and INSERTs into the <code>users</code> table (email unique constraint prevents duplicates). Login queries PostgreSQL by email, verifies the bcrypt hash, and generates a JWT (24h expiry). The token is returned to React, which stores it in <code>localStorage</code> and injects it into every subsequent request via an Axios interceptor. Redis is used only for rate limiting &mdash; auth requests are rate-limited by IP (30 req/min unauthenticated). Nginx, Elasticsearch, and the CDC syncer are not involved in the auth flow.</p>
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the React UI through Nginx, the Go API, caching, and down to the database. This shows how every service in the high-level design works together to fulfill each requirement, and how non-functional requirements (performance, rate limiting, scalability, data integrity) are met along the way.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-search" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Search</span><br><span class="dd-desc">Full-text, autocomplete, geo-filtering — React → Nginx → Go → Redis → Elasticsearch</span></span>
+  </a>
+  <a href="#dd-business" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Business Pages</span><br><span class="dd-desc">Detail view, photos, reviews — React → Nginx → Go → Redis → PostgreSQL</span></span>
+  </a>
+  <a href="#dd-reviews" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Reviews &amp; Ratings</span><br><span class="dd-desc">Submit, edit, delete, aggregate updates — React → Go → PostgreSQL → cache invalidation → CDC</span></span>
+  </a>
+  <a href="#dd-auth" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Authentication</span><br><span class="dd-desc">Register, login, JWT middleware, rate limiting — React → Go → PostgreSQL → Redis</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Project layout, hexagonal design, Nginx caching, and cross-cutting concerns</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 SEARCH                                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-search">5.1 Search</h3>
+
+<p>Search is the primary read path and the highest-traffic feature. A user types a query on the React frontend, which triggers two distinct flows: <b>autocomplete</b> (as-you-type suggestions) and <b>full search</b> (paginated results with filters). Both ultimately query Elasticsearch, but are optimized differently.</p>
+
+<h4>How It Works — Request Flow</h4>
+
+<p><b>Autocomplete</b> fires on every keystroke (debounced 150ms). The React search bar calls <code>GET /api/search/suggest?q=piz</code>. The request hits Nginx (no cache — autocomplete is too personalized by prefix), passes to the Go API's <code>handler/search.go</code>, which calls the Elasticsearch completion suggester. ES uses an in-memory FST (finite state transducer) to return matching business names in &lt;&nbsp;100ms. Results go back to the React dropdown.</p>
+
+<p><b>Full search</b> fires on form submit or filter change. The React <code>/search?q=</code> page calls <code>GET /api/search?q=pizza&lat=40.7&lng=-74.0&radius=10km&category=italian&min_rating=4&page=1</code>. This request flows through three cache layers before hitting Elasticsearch:</p>
+
+<ol>
+  <li><b>Nginx proxy_cache</b> — Caches GET <code>/api/search</code> responses for 30 seconds. Identical queries from different users are served from Nginx memory without reaching Go. At peak traffic, this absorbs ~80% of search requests.</li>
+  <li><b>Redis cache</b> — The Go handler hashes the query parameters into a cache key (<code>search:{hash}</code>, 2-minute TTL). Cache hit returns immediately. Cache miss falls through to ES.</li>
+  <li><b>Elasticsearch</b> — Executes a <code>bool</code> query with <code>multi_match</code> in the <code>must</code> clause and filters in the <code>filter</code> clause. Results are sorted by relevance score, then by <code>avg_rating</code>.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<p><b>Elasticsearch</b> is the read database for search. It does <em>not</em> query PostgreSQL at search time. Instead, business data is synced from PostgreSQL to ES via Change Data Capture (CDC).</p>
+
+<p>The <b>ES index mapping</b> is designed around the search requirements:</p>
+
+<pre>
+{
+  "mappings": {
+    "properties": {
+      "id":           { "type": "keyword" },
+      "name":         { "type": "text", "analyzer": "standard",
+                        "fields": {
+                          "suggest": { "type": "completion" }
+                        }},
+      "description":  { "type": "text" },
+      "city":         { "type": "keyword" },
+      "state":        { "type": "keyword" },
+      "location":     { "type": "geo_point" },
+      "categories":   { "type": "keyword" },
+      "price_range":  { "type": "integer" },
+      "avg_rating":   { "type": "float" },
+      "review_count": { "type": "integer" }
+    }
+  }
+}</pre>
+
+<ul>
+  <li><code>name</code> as <code>text</code> with a nested <code>suggest</code> completion field — supports both full-text search and prefix autocomplete from the same field</li>
+  <li><code>location</code> as <code>geo_point</code> — enables <code>geo_distance</code> filter ("within 10km") and <code>_geo_distance</code> sort ("nearest first")</li>
+  <li><code>categories</code> as <code>keyword</code> array — exact-match filtering via <code>terms</code> query</li>
+  <li><code>avg_rating</code> and <code>price_range</code> as numerics — range filtering for "4+ stars" and "$$ only"</li>
+</ul>
+
+<h4>Search Query</h4>
+<pre>
+{
+  "query": {
+    "bool": {
+      "must": [{
+        "multi_match": {
+          "query": "pizza",
+          "fields": ["name^3", "description", "categories^2"]
+        }
+      }],
+      "filter": [
+        { "geo_distance": { "distance": "10km",
+            "location": { "lat": 40.7, "lon": -74.0 } }},
+        { "terms": { "categories": ["italian", "pizza"] }},
+        { "range": { "avg_rating": { "gte": 4.0 } }}
+      ]
+    }
+  },
+  "sort": [{ "_score": "desc" }, { "avg_rating": "desc" }]
+}</pre>
+
+<p>Field boosting (<code>name^3</code>, <code>categories^2</code>) ensures a business <em>named</em> "Pizza Palace" ranks above one that merely mentions pizza in its description. Filters run as post-filters for efficient scoring — they don't affect relevance, just exclude.</p>
+
+<h4>Autocomplete Query</h4>
+<pre>
+{
+  "suggest": {
+    "business-suggest": {
+      "prefix": "piz",
+      "completion": {
+        "field": "name.suggest",
+        "size": 5,
+        "fuzzy": { "fuzziness": "AUTO" }
+      }
+    }
+  }
+}</pre>
+
+<h4>CDC Sync — Keeping Elasticsearch in Sync</h4>
+
+<p>A standalone Go worker (<code>cmd/syncer/main.go</code>) listens to PostgreSQL's logical replication WAL and indexes changes into Elasticsearch in near-real-time. CDC is chosen over dual-write because:</p>
+
+<ul>
+  <li><b>Consistency</b> — Every committed PostgreSQL change propagates. A dual-write risks one succeeding and the other failing, leaving the systems out of sync.</li>
+  <li><b>Decoupling</b> — The API write path doesn't depend on ES availability. If ES is down, writes still succeed in PostgreSQL and sync when ES recovers.</li>
+  <li><b>Tradeoff</b> — Eventual consistency with seconds of lag. A newly created business may not appear in search for a few seconds. This is acceptable for a search index.</li>
+</ul>
+
+<h4>Frontend — React Search UI</h4>
+
+<p>The <code>/search?q=</code> route renders results with filter sidebar controls (category, price range, minimum rating, distance). TanStack Query manages the search cache with <code>staleTime: 30s</code>, matching the Nginx cache TTL so the client rarely makes redundant requests. As filters change, the query key updates and TanStack Query automatically refetches.</p>
+
+<p>The search bar component on every page fires the autocomplete API on keystrokes (debounced) and displays a dropdown of suggestions. Selecting a suggestion navigates to <code>/businesses/:id</code>; pressing Enter navigates to <code>/search?q=</code>.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Search results return in &lt;&nbsp;200ms (p95) via three cache layers. Autocomplete responds in &lt;&nbsp;100ms via ES's in-memory FST completion suggester.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — ES is decoupled from the write path via CDC. The syncer scales independently. Nginx absorbs repeated identical queries. Redis absorbs popular query patterns. At 500 search QPS, a single ES node handles the load.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — Search requests pass through the rate limit middleware: 30 req/min (IP) for anonymous users, 100 req/min (user ID) for authenticated users.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 BUSINESS PAGES                                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-business">5.2 Business Pages</h3>
+
+<p>The business detail page is the most-viewed page in the app. A visitor arriving from search results or a direct link sees the business name, description, address, phone, website, price range, aggregate rating, review count, a photo gallery, a map, and paginated reviews — all in a single page load.</p>
+
+<h4>How It Works — Request Flow</h4>
+
+<p>When a user navigates to <code>/businesses/:id</code>, the React page component fires two parallel TanStack Query requests:</p>
+
+<ol>
+  <li><b>Business detail</b> — <code>GET /api/businesses/:id</code></li>
+  <li><b>Reviews</b> — <code>GET /api/businesses/:id/reviews?page=1</code></li>
+</ol>
+
+<p>Each request flows through three cache layers:</p>
+
+<ol>
+  <li><b>Nginx proxy_cache</b> — Business detail is cached for 60 seconds with <code>stale-while-revalidate=30</code>. After 60s, Nginx serves the stale response instantly while fetching a fresh one in the background. The user never waits for a cache refresh.</li>
+  <li><b>Redis read-through cache</b> — The Go <code>service/business.go</code> checks Redis key <code>business:{id}</code> (5-minute TTL). On hit, it returns the cached JSON without touching PostgreSQL. On miss, it queries PostgreSQL, populates the cache, and returns.</li>
+  <li><b>PostgreSQL</b> — Queries the <code>businesses</code> table joined with <code>business_categories</code> and <code>categories</code>. The denormalized <code>avg_rating</code> and <code>review_count</code> columns mean no expensive aggregation at query time.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<p><b>PostgreSQL</b> is the source of truth for business data. The schema is designed around what the page displays:</p>
+
+<pre>
+<strong>-- Businesses</strong>
+CREATE TABLE businesses (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name           VARCHAR(255) NOT NULL,
+    description    TEXT,
+    address        TEXT NOT NULL,
+    city           VARCHAR(100) NOT NULL,
+    state          VARCHAR(50) NOT NULL,
+    zip_code       VARCHAR(20) NOT NULL,
+    latitude       DOUBLE PRECISION NOT NULL,
+    longitude      DOUBLE PRECISION NOT NULL,
+    phone          VARCHAR(20),
+    website        TEXT,
+    price_range    SMALLINT CHECK (price_range BETWEEN 1 AND 4),
+    avg_rating     NUMERIC(3,2) NOT NULL DEFAULT 0,      -- denormalized
+    review_count   INTEGER NOT NULL DEFAULT 0,            -- denormalized
+    owner_id       UUID REFERENCES users(id),
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_businesses_city ON businesses (city);
+CREATE INDEX idx_businesses_avg_rating ON businesses (avg_rating DESC);
+CREATE INDEX idx_businesses_location ON businesses
+    USING GIST (ST_MakePoint(longitude, latitude));  -- PostGIS
+
+<strong>-- Business ↔ Category (many-to-many)</strong>
+CREATE TABLE business_categories (
+    business_id UUID REFERENCES businesses(id) ON DELETE CASCADE,
+    category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,
+    PRIMARY KEY (business_id, category_id)
+);
+
+<strong>-- Photos</strong>
+CREATE TABLE photos (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    user_id     UUID NOT NULL REFERENCES users(id),
+    url         TEXT NOT NULL,
+    caption     VARCHAR(255),
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_photos_business ON photos (business_id);</pre>
+
+<p>The <b>denormalized columns</b> (<code>avg_rating</code>, <code>review_count</code>) are the key performance optimization. Instead of running <code>SELECT AVG(rating) FROM reviews WHERE business_id = ?</code> on every page load, these columns are pre-computed by a PostgreSQL trigger (see 5.3 Reviews). This keeps the business detail query to a simple primary-key lookup.</p>
+
+<h4>Caching Strategy</h4>
+
+<pre>
+// Read-through cache in service/business.go
+func (s *BusinessService) GetBusiness(ctx context.Context, id uuid.UUID) (*Business, error) {
+    key := fmt.Sprintf("business:%s", id)
+    if cached, err := s.cache.Get(ctx, key); err == nil {
+        return cached, nil
+    }
+    biz, err := s.repo.GetByID(ctx, id)
+    if err != nil {
+        return nil, err
+    }
+    s.cache.Set(ctx, key, biz, 5*time.Minute)
+    return biz, nil
+}</pre>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Cache Layer</th><th>Key</th><th>TTL</th><th>Invalidation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx proxy_cache</td><td>URL path</td><td>60s + 30s stale</td><td>TTL expiry</td></tr>
+    <tr><td>Redis</td><td><code>business:{id}</code></td><td>5 min</td><td>On review/edit (write-invalidate)</td></tr>
+    <tr><td>Redis</td><td><code>business:{id}:photos</code></td><td>10 min</td><td>On photo upload</td></tr>
+    <tr><td>TanStack Query</td><td><code>['business', id]</code></td><td>60s staleTime</td><td>On mutation via <code>invalidateQueries</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Frontend — React Business Page</h4>
+
+<p>The <code>/businesses/:id</code> route component fetches business detail and reviews in parallel. TanStack Query caches with <code>staleTime: 60s</code>, matching Nginx. The page renders: a header with name and rating stars, a photo carousel, a map (using <code>latitude</code>/<code>longitude</code>), business details, and a paginated review list. An authenticated user sees a "Write a Review" button that links to <code>/write-review/:id</code>.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Business page loads in &lt;&nbsp;150ms (p95) via triple-layer caching (Nginx → Redis → PG). Denormalized ratings eliminate aggregation queries. PostGIS GIST index enables sub-millisecond geo lookups for the map.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — At 95:5 read:write ratio with 1K peak reads/s, Nginx absorbs ~80% of business page requests. Redis handles the next layer. PostgreSQL serves only ~50 uncached reads/s.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — PostgreSQL is the single source of truth. <code>ON DELETE CASCADE</code> prevents orphaned photos and reviews. Cache invalidation on writes ensures the page reflects the latest data within one request cycle.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 REVIEWS & RATINGS                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-reviews">5.3 Reviews &amp; Ratings</h3>
+
+<p>Reviews are the primary write path and the core user-generated content feature. An authenticated user can submit one review per business (1–5 stars + text), edit their own review, or delete it. Each write triggers a cascade: the aggregate rating updates, the cache invalidates, and the change syncs to the search index.</p>
+
+<h4>How It Works — Submit a Review</h4>
+
+<ol>
+  <li><b>React</b> — User fills the star picker and text form on <code>/write-review/:id</code>. On submit, the Axios client sends <code>POST /api/businesses/:id/reviews</code> with the JWT token in the <code>Authorization</code> header.</li>
+  <li><b>Nginx</b> — Passes through without caching (<code>POST</code> requests have <code>Cache-Control: no-store</code>).</li>
+  <li><b>Go middleware chain</b> — <code>middleware/ratelimit.go</code> checks the user's rate limit (100 req/min). <code>middleware/auth.go</code> validates the JWT and extracts the user ID into the request context.</li>
+  <li><b>Go handler</b> — <code>handler/review.go</code> parses the request body, validates rating (1–5) and body (non-empty), then calls <code>service/review.go</code>.</li>
+  <li><b>Go service</b> — <code>service/review.go</code> calls <code>repository/postgres/review.go</code> to INSERT the review, then invalidates the Redis cache for that business.</li>
+  <li><b>PostgreSQL</b> — The INSERT into <code>reviews</code> fires the <code>trg_review_rating</code> trigger, which recalculates <code>avg_rating</code> and <code>review_count</code> on the <code>businesses</code> row.</li>
+  <li><b>CDC syncer</b> — The WAL change on <code>businesses</code> (updated <code>avg_rating</code>) is picked up by the syncer and pushed to Elasticsearch, so search results reflect the new rating.</li>
+  <li><b>React</b> — On success, TanStack Query's <code>invalidateQueries(['business', id])</code> refetches the business detail. The user sees their new review and the updated aggregate rating immediately.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Reviews (one per user per business)</strong>
+CREATE TABLE reviews (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    business_id UUID NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    rating      SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    body        TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (business_id, user_id)
+);
+CREATE INDEX idx_reviews_business ON reviews (business_id, created_at DESC);</pre>
+
+<ul>
+  <li><code>UNIQUE (business_id, user_id)</code> — Enforces one review per user per business at the database level. A second review attempt returns a PostgreSQL unique constraint violation, which the Go handler maps to HTTP 409 Conflict.</li>
+  <li><code>CHECK (rating BETWEEN 1 AND 5)</code> — Validates star ratings at the database level, not just the API layer. Even if a client bypasses frontend validation, the database rejects invalid ratings.</li>
+  <li><code>ON DELETE CASCADE</code> — Deleting a business removes all its reviews. Deleting a user removes all their reviews. The rating trigger fires on each deletion, keeping the aggregate correct.</li>
+  <li>Composite index on <code>(business_id, created_at DESC)</code> — Supports fast paginated review lists sorted by recency without a filesort.</li>
+</ul>
+
+<h4>Rating Aggregation Trigger</h4>
+
+<p>The trigger fires on every INSERT, UPDATE, or DELETE on <code>reviews</code> and recalculates the business's aggregate rating. This is a synchronous operation within the same transaction, so the aggregate is always consistent with the underlying reviews.</p>
+
+<pre>
+CREATE OR REPLACE FUNCTION update_business_rating()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE businesses SET
+        avg_rating = COALESCE((
+            SELECT AVG(rating)::NUMERIC(3,2)
+            FROM reviews
+            WHERE business_id = COALESCE(NEW.business_id, OLD.business_id)
+        ), 0),
+        review_count = (
+            SELECT COUNT(*)
+            FROM reviews
+            WHERE business_id = COALESCE(NEW.business_id, OLD.business_id)
+        ),
+        updated_at = NOW()
+    WHERE id = COALESCE(NEW.business_id, OLD.business_id);
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_review_rating
+AFTER INSERT OR UPDATE OR DELETE ON reviews
+FOR EACH ROW EXECUTE FUNCTION update_business_rating();</pre>
+
+<h4>Cache Invalidation on Write</h4>
+
+<pre>
+// service/review.go — Write-invalidate pattern
+func (s *ReviewService) CreateReview(ctx context.Context, r *Review) error {
+    if err := s.repo.Create(ctx, r); err != nil {
+        return err
+    }
+    s.cache.Delete(ctx, fmt.Sprintf("business:%s", r.BusinessID))
+    return nil
+}</pre>
+
+<p>After a successful write, the service deletes the Redis <code>business:{id}</code> key. The next read triggers a cache miss, fetches the fresh data (with the trigger-updated <code>avg_rating</code>), and repopulates the cache. This ensures the user who just wrote the review sees their contribution immediately.</p>
+
+<h4>Edit and Delete</h4>
+
+<p><code>PUT /api/businesses/:id/reviews/:reviewId</code> and <code>DELETE /api/businesses/:id/reviews/:reviewId</code> follow the same pattern. The Go handler verifies ownership: it extracts the user ID from the JWT context and compares it to the review's <code>user_id</code>. If they don't match, it returns HTTP 403 Forbidden. After the update/delete, the same cache invalidation and trigger cascade occurs.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — One review per business enforced by unique constraint. Rating range enforced by CHECK. Aggregate always consistent via synchronous trigger. Foreign keys prevent orphaned records.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Denormalized <code>avg_rating</code> avoids aggregation queries on reads. Trigger cost is negligible (one UPDATE per review write in the same transaction).</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Reviews are ~5% of traffic (write path). The write-invalidate pattern keeps the read cache effective. CDC syncs the updated rating to ES without blocking the write path.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 AUTHENTICATION                                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-auth">5.4 Authentication</h3>
+
+<p>Authentication gates all write operations (reviews, photos, business management). The system uses stateless JWT tokens so API servers need no shared session store, enabling horizontal scaling. Rate limiting differentiates between anonymous and authenticated traffic.</p>
+
+<h4>How It Works — Registration</h4>
+
+<ol>
+  <li><b>React</b> — User fills the <code>/register</code> form (email, password, display name). Axios sends <code>POST /api/auth/register</code>.</li>
+  <li><b>Go handler</b> — <code>handler/auth.go</code> validates the email format and password strength.</li>
+  <li><b>Go service</b> — <code>service/auth.go</code> hashes the password with bcrypt (cost factor 12), then calls the repository to INSERT into <code>users</code>.</li>
+  <li><b>PostgreSQL</b> — The unique index on <code>email</code> rejects duplicate registrations at the database level. On success, the service generates a JWT and returns it.</li>
+  <li><b>React</b> — Stores the JWT in <code>localStorage</code>, updates the auth Context. The UI reflects the logged-in state across all components.</li>
+</ol>
+
+<h4>How It Works — Login</h4>
+
+<ol>
+  <li><b>React</b> — User fills the <code>/login</code> form. Axios sends <code>POST /api/auth/login</code>.</li>
+  <li><b>Go service</b> — Fetches the user row by email from PostgreSQL. Compares the submitted password against the stored bcrypt hash using <code>bcrypt.CompareHashAndPassword</code>. On match, generates a JWT with 24-hour expiry containing <code>{ sub: user_id, exp: ... }</code>.</li>
+  <li><b>React</b> — Same as registration: stores token, updates Context.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Users</strong>
+CREATE TABLE users (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email       VARCHAR(255) UNIQUE NOT NULL,
+    password    VARCHAR(255) NOT NULL,  -- bcrypt hash
+    name        VARCHAR(255) NOT NULL,
+    avatar_url  TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_users_email ON users (email);</pre>
+
+<ul>
+  <li><code>email UNIQUE</code> — Prevents duplicate accounts. The B-tree index on email makes login lookups fast (hash join on email).</li>
+  <li><code>password VARCHAR(255)</code> — Stores the bcrypt hash, not the plaintext password. bcrypt hashes are 60 characters, but VARCHAR(255) leaves room for future algorithm upgrades.</li>
+  <li>The <code>id</code> (UUID) becomes the JWT subject claim and the foreign key referenced by <code>reviews.user_id</code> and <code>photos.user_id</code>.</li>
+</ul>
+
+<h4>JWT Middleware — Protecting Endpoints</h4>
+
+<p>Every request passes through the middleware chain: <code>ratelimit → auth → handler</code>. The rate limit middleware runs first because it must count unauthenticated requests before the auth middleware rejects them.</p>
+
+<pre>
+// Middleware decides rate limit identity
+func extractIdentifier(r *http.Request) string {
+    if userID, ok := auth.UserIDFromContext(r.Context()); ok {
+        return "user:" + userID.String()
+    }
+    return "ip:" + realIP(r)
+}</pre>
+
+<p>The auth middleware validates the JWT signature and expiry, extracts the user ID, and sets it in the request context. Protected routes (review, photo upload, business management) return HTTP 401 if no valid token is present. The middleware also enables ownership checks downstream — handlers compare <code>auth.UserIDFromContext(ctx)</code> against the resource's <code>user_id</code> to enforce "edit/delete your own reviews only."</p>
+
+<h4>Rate Limiting — IP vs. User</h4>
+
+<p>Rate limiting uses Redis sliding window counters. The key insight is that the identifier changes based on authentication state:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Parameter</th><th>Unauthenticated (IP)</th><th>Authenticated (User)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Identifier</td><td><code>rate:ip:{ip}</code></td><td><code>rate:user:{id}</code></td></tr>
+    <tr><td>Window</td><td>1 minute</td><td>1 minute</td></tr>
+    <tr><td>Limit</td><td>30 requests</td><td>100 requests</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The sliding window counter uses two Redis keys per window to approximate continuous time: <code>previous_count × overlap% + current_count</code>. This avoids the burst-at-boundary problem of fixed windows without the memory cost of storing individual timestamps.</p>
+
+<p>Every response includes <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, and <code>X-RateLimit-Reset</code> headers. When exceeded: HTTP 429 with <code>Retry-After</code> and a JSON error body. Rate limit state lives in Redis so all API instances share the same counters — essential for horizontal scaling.</p>
+
+<h4>Frontend — React Auth Flow</h4>
+
+<p>Auth state lives in React Context with <code>localStorage</code> persistence. An Axios interceptor injects the JWT into every request:</p>
+
+<pre>
+// src/api/client.ts
+const api = axios.create({ baseURL: '/api' });
+
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});</pre>
+
+<p>Protected routes (<code>/write-review/:id</code>) use a route guard that redirects unauthenticated users to <code>/login</code> with a return URL. After login, the user is redirected back to their original destination.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Stateless JWT means no shared session store. Any API instance can validate any token. Adding pods behind Nginx requires zero coordination.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — IP-based (30/min) for anonymous traffic protects against scrapers and bots. User-based (100/min) for authenticated traffic prevents compromised account abuse. Redis-backed counters shared across all API instances.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Passwords are bcrypt-hashed (never stored in plaintext). Email uniqueness enforced at database level. JWT expiry (24h) limits token lifetime.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>This section covers the cross-cutting concerns shared by all functional requirements: how the Go backend is structured, how Nginx serves as the CDN/cache layer, and how the React frontend is organized.</p>
+
+<h4>Go Backend — Hexagonal Architecture</h4>
+
+<p>The Go backend uses a ports-and-adapters (hexagonal) pattern. <code>internal/domain/</code> defines pure entities and repository interfaces with no external dependencies. <code>internal/repository/</code> implements those interfaces for PostgreSQL and Elasticsearch. <code>internal/service/</code> orchestrates business logic, caching, and cross-cutting concerns. <code>internal/handler/</code> is thin: parse request, call service, write response.</p>
+
+<div class="file-tree"><span class="dir">system-design-go/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">server/</span>
+│   │   └── main.go              <span class="comment"># HTTP server entry point</span>
+│   └── <span class="dir">syncer/</span>
+│       └── main.go              <span class="comment"># ES sync worker</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go            <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── business.go          <span class="comment"># Entity + repository interface</span>
+│   │   ├── review.go
+│   │   ├── user.go
+│   │   ├── photo.go
+│   │   └── category.go
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go              <span class="comment"># Register, Login</span>
+│   │   ├── business.go          <span class="comment"># CRUD handlers</span>
+│   │   ├── review.go
+│   │   ├── search.go            <span class="comment"># Search + suggest</span>
+│   │   ├── photo.go
+│   │   └── category.go
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go              <span class="comment"># JWT validation</span>
+│   │   ├── ratelimit.go         <span class="comment"># Sliding window</span>
+│   │   ├── cors.go
+│   │   └── logging.go
+│   ├── <span class="dir">repository/</span>
+│   │   ├── <span class="dir">postgres/</span>
+│   │   │   ├── business.go
+│   │   │   ├── review.go
+│   │   │   ├── user.go
+│   │   │   ├── photo.go
+│   │   │   └── category.go
+│   │   └── <span class="dir">elasticsearch/</span>
+│   │       └── search.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go              <span class="comment"># JWT + bcrypt</span>
+│   │   ├── business.go          <span class="comment"># + cache orchestration</span>
+│   │   ├── review.go            <span class="comment"># + cache invalidation</span>
+│   │   ├── search.go
+│   │   └── photo.go
+│   └── <span class="dir">cache/</span>
+│       └── redis.go             <span class="comment"># Generic Get/Set/Delete</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_create_users.up.sql
+│   ├── 001_create_users.down.sql
+│   ├── 002_create_categories.up.sql
+│   ├── 003_create_businesses.up.sql
+│   ├── 004_create_reviews.up.sql
+│   └── 005_create_photos.up.sql
+├── <span class="dir">web/</span>                          <span class="comment"># React frontend</span>
+│   ├── Dockerfile               <span class="comment"># Multi-stage: dev + production</span>
+│   ├── package.json
+│   └── <span class="dir">src/</span>
+├── <span class="dir">nginx/</span>
+│   ├── nginx.conf
+│   └── <span class="dir">conf.d/</span>
+│       └── default.conf         <span class="comment"># Reverse proxy + cache rules</span>
+├── <span class="dir">scripts/</span>
+│   ├── seed.sh                  <span class="comment"># Populate test data</span>
+│   ├── migrate.sh               <span class="comment"># Run migrations via golang-migrate</span>
+│   └── es-index.sh              <span class="comment"># Create ES index with mapping</span>
+├── docker-compose.yml           <span class="comment"># All 7 services</span>
+├── Dockerfile                   <span class="comment"># Multi-stage: dev + dev-syncer + prod</span>
+├── .air.toml                    <span class="comment"># Live reload for API server</span>
+├── .air.syncer.toml             <span class="comment"># Live reload for syncer</span>
+├── .env.example                 <span class="comment"># Template for local env vars</span>
+├── Makefile                     <span class="comment"># Convenience targets</span>
+├── go.mod
+└── go.sum</div>
+
+<h4>Key Dependencies</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>Router (lightweight, stdlib-compatible)</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver + pool</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client</td></tr>
+    <tr><td><code>elastic/go-elasticsearch/v8</code></td><td>Elasticsearch client</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT auth</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>golang.org/x/crypto</code></td><td>bcrypt password hashing</td></tr>
+    <tr><td><code>golang-migrate/migrate/v4</code></td><td>Database migrations</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Nginx — CDN / Cache Layer</h4>
+
+<p>Nginx sits in front of both the Go API and the React dev server as a reverse proxy. It serves three roles: routing, caching, and static asset delivery.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Cache-Control</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /api/businesses/:id</code></td><td><code>public, max-age=60, stale-while-revalidate=30</code></td><td>Cache business detail; serve stale while revalidating</td></tr>
+    <tr><td><code>GET /api/search</code></td><td><code>public, max-age=30</code></td><td>Cache search results for repeated queries</td></tr>
+    <tr><td><code>GET /api/categories</code></td><td><code>public, max-age=3600</code></td><td>Category list rarely changes</td></tr>
+    <tr><td><code>POST/PUT/DELETE *</code></td><td><code>no-store</code></td><td>Never cache mutations</td></tr>
+    <tr><td>Static assets (JS/CSS)</td><td><code>public, max-age=31536000, immutable</code></td><td>Vite content-hashed filenames; cache forever</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Write requests and requests with an <code>Authorization</code> header bypass the cache via <code>proxy_cache_bypass</code>. The <code>X-Cache-Status</code> header provides observability (HIT/MISS/EXPIRED).</p>
+
+<h4>React Frontend Structure</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Route</th><th>Page</th><th>Functional Requirement</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>/</code></td><td>Home — search bar + featured businesses</td><td>Search</td></tr>
+    <tr><td><code>/search?q=</code></td><td>Search results + filters</td><td>Search</td></tr>
+    <tr><td><code>/businesses/:id</code></td><td>Business detail + reviews</td><td>Business Pages</td></tr>
+    <tr><td><code>/login</code></td><td>Login</td><td>Authentication</td></tr>
+    <tr><td><code>/register</code></td><td>Registration</td><td>Authentication</td></tr>
+    <tr><td><code>/write-review/:id</code></td><td>Review form (auth required)</td><td>Reviews &amp; Ratings</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><b>State management:</b> TanStack Query + React Context. Auth state lives in Context with <code>localStorage</code> persistence. All server data goes through TanStack Query with configurable stale times per query key (60s for business detail, 30s for search), aligned with server-side cache TTLs. Mutations automatically invalidate related queries. No Redux needed — the app is almost entirely server state.</p>
+
+<p><b>Code splitting:</b> Vite produces content-hashed chunks with automatic code splitting per route. Combined with Nginx's immutable caching, returning visitors load only the changed chunks.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6 — NON-FUNCTIONAL REQUIREMENT DEEP DIVES              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section flips the perspective: each non-functional requirement is examined across <em>all</em> services, showing how the full stack collaborates to meet performance, rate limiting, scalability, and data integrity targets.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Three-layer caching, denormalization, and latency budgets per endpoint</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Sliding window counters, IP vs user identity, and Redis-backed shared state</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">Stateless API, read:write optimization, decoupled services, and capacity math</span></span>
+  </a>
+  <a href="#nfr-integrity" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">Source of truth, eventual consistency, constraint enforcement, and cache coherence</span></span>
+  </a>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.1 PERFORMANCE                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<p>The performance target is aggressive: p95 latency under 200ms for search, under 150ms for business pages, and under 100ms for autocomplete — at 1K peak reads/s. This is achieved through three cooperating cache layers and strategic denormalization.</p>
+
+<h4>Latency Budget per Endpoint</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Target (p95)</th><th>Nginx Cache</th><th>Redis Cache</th><th>Database</th><th>Typical Actual</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /api/search</code></td><td>&lt; 200ms</td><td>30s — serves ~60% of search traffic</td><td>2 min — serves ~30%</td><td>ES multi_match — ~80ms uncached</td><td>~2ms cached, ~120ms uncached</td></tr>
+    <tr><td><code>GET /api/businesses/:id</code></td><td>&lt; 150ms</td><td>60s + stale-while-revalidate 30s</td><td>5 min — serves ~85% of reads</td><td>PG primary-key lookup — ~5ms</td><td>~2ms cached, ~15ms uncached</td></tr>
+    <tr><td><code>GET /api/search/suggest</code></td><td>&lt; 100ms</td><td>Not cached (prefix-specific)</td><td>Not cached (too many keys)</td><td>ES completion FST — ~20ms</td><td>~30ms</td></tr>
+    <tr><td><code>GET /api/businesses/:id/reviews</code></td><td>&lt; 200ms</td><td>30s</td><td>5 min</td><td>PG index scan — ~10ms</td><td>~2ms cached, ~20ms uncached</td></tr>
+    <tr><td><code>GET /api/categories</code></td><td>&lt; 100ms</td><td>1 hour</td><td>1 hour</td><td>PG full table scan — ~1ms (small table)</td><td>~1ms cached</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Three-Layer Cache Architecture</h4>
+
+<p>Each read request passes through up to three cache layers before hitting the database. A cache hit at any layer short-circuits the rest:</p>
+
+<pre>
+Client → <b>Nginx proxy_cache</b> (layer 1)
+           ↓ MISS
+         <b>Go API → Redis</b> (layer 2)
+           ↓ MISS
+         <b>PostgreSQL / Elasticsearch</b> (layer 3)
+           ↓ result
+         Redis SET (populate) → Response
+</pre>
+
+<ol>
+  <li><b>Nginx proxy_cache (layer 1)</b> — Operates at the HTTP level. Caches full responses by URL. Absorbs ~80% of peak reads/s. Zero application code involved. Configured with <code>proxy_cache_bypass $http_authorization</code> so authenticated users always get fresh data. Provides <code>X-Cache-Status</code> header for observability (HIT/MISS/STALE/EXPIRED).</li>
+  <li><b>Redis (layer 2)</b> — Application-level cache. The Go service layer implements read-through: check Redis key, return on hit, query database on miss, populate Redis for next request. TTLs are tuned per data type (5 min business, 2 min search, 1 hr categories). Write-invalidate on mutations ensures freshness after writes.</li>
+  <li><b>Database (layer 3)</b> — PostgreSQL for business data (primary key lookup, ~5ms). Elasticsearch for search (multi_match with filters, ~80ms). Only reached on double cache miss — at peak traffic, this is ~50 req/s for business pages and ~50 req/s for search.</li>
+</ol>
+
+<h4>Denormalization — Avoiding Expensive Aggregations</h4>
+
+<p>The <code>avg_rating</code> and <code>review_count</code> columns on <code>businesses</code> are denormalized from the <code>reviews</code> table via a PostgreSQL trigger. Without this, every business page load and every search result card would require <code>SELECT AVG(rating) FROM reviews WHERE business_id = ?</code> — an aggregation over potentially thousands of rows, multiplied by 20 results per search page. The trigger moves this cost to write time (one per review submission), where it's negligible.</p>
+
+<h4>Client-Side Caching</h4>
+
+<p>TanStack Query on the React frontend adds a fourth cache layer in the browser. Stale times are aligned with server-side TTLs (60s business, 30s search) so the client doesn't make redundant requests while the server-side cache is still fresh. Navigation between pages reuses cached data, making the app feel instant for previously viewed businesses.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.2 RATE LIMITING                                                -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting protects the API from abuse, ensures fair usage, and prevents a single user or bot from degrading the experience for everyone. The design differentiates between anonymous and authenticated traffic, uses a sliding window for smooth enforcement, and stores state in Redis for consistency across all API instances.</p>
+
+<h4>How It Works — End to End</h4>
+
+<ol>
+  <li><b>Request arrives at Nginx</b> — Nginx does not enforce rate limits itself; it proxies to the Go API. (Nginx-level rate limiting could be added as a coarse DDoS defense, but application-level gives finer control over identity.)</li>
+  <li><b>Go middleware chain</b> — <code>middleware/ratelimit.go</code> runs <em>before</em> the auth middleware for a reason: it must count requests from unauthenticated users by IP, and those requests haven't been identified by user ID yet. The middleware checks if a JWT is present (without fully validating it yet) to determine the identifier.</li>
+  <li><b>Identity extraction</b> — If a valid JWT is present, the identifier is <code>rate:user:{userId}</code>. Otherwise, it falls back to <code>rate:ip:{clientIP}</code> using the <code>X-Forwarded-For</code> header (Nginx sets this).</li>
+  <li><b>Redis sliding window check</b> — Two keys per window: <code>{identifier}:{current_minute}</code> and <code>{identifier}:{previous_minute}</code>. The effective count is <code>previous_count × (1 - elapsed_fraction) + current_count</code>. If this exceeds the limit, return HTTP 429.</li>
+  <li><b>Response headers</b> — Every response (whether allowed or denied) includes rate limit headers so clients can adapt proactively.</li>
+</ol>
+
+<h4>Sliding Window Counter Algorithm</h4>
+
+<p>Fixed windows have a burst problem: a user can send 30 requests at minute :59 and 30 more at :00, hitting 60 in 2 seconds. The sliding window smooths this by interpolating between the current and previous window counts:</p>
+
+<pre>
+func (rl *RateLimiter) Allow(ctx context.Context, id string, limit int) (bool, RateLimitInfo) {
+    now := time.Now()
+    currentWindow := now.Truncate(time.Minute).Unix()
+    previousWindow := currentWindow - 60
+    elapsedFraction := float64(now.Second()) / 60.0
+
+    // MULTI: get both counters + increment current in one round trip
+    pipe := rl.redis.Pipeline()
+    prevCmd := pipe.Get(ctx, fmt.Sprintf("%s:%d", id, previousWindow))
+    currCmd := pipe.Incr(ctx, fmt.Sprintf("%s:%d", id, currentWindow))
+    pipe.Expire(ctx, fmt.Sprintf("%s:%d", id, currentWindow), 2*time.Minute)
+    pipe.Exec(ctx)
+
+    prevCount, _ := prevCmd.Int()
+    currCount := currCmd.Val()
+    effective := float64(prevCount)*(1-elapsedFraction) + float64(currCount)
+
+    return effective &lt;= float64(limit), RateLimitInfo{
+        Limit:     limit,
+        Remaining: max(0, limit-int(effective)),
+        Reset:     currentWindow + 60,
+    }
+}</pre>
+
+<p>The entire check is a single Redis pipeline (one round trip, ~0.5ms). The 2-minute TTL on keys ensures automatic cleanup — no garbage collection needed.</p>
+
+<h4>Limits by Identity</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Identity</th><th>Limit</th><th>Window</th><th>Redis Key</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Unauthenticated (IP)</td><td>30 req/min</td><td>1 minute</td><td><code>rate:ip:{ip}:{minute}</code></td><td>Normal browsing is ~10–15 req/min. 30 catches scrapers without blocking real users.</td></tr>
+    <tr><td>Authenticated (User)</td><td>100 req/min</td><td>1 minute</td><td><code>rate:user:{id}:{minute}</code></td><td>Power users (business owners, heavy browsers) need more headroom. Per-user tracking prevents one account from hiding behind a shared IP.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Response Headers</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Header</th><th>Value</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>X-RateLimit-Limit</code></td><td><code>30</code> or <code>100</code></td><td>The limit for the current identity</td></tr>
+    <tr><td><code>X-RateLimit-Remaining</code></td><td><code>27</code></td><td>Requests remaining in the current window</td></tr>
+    <tr><td><code>X-RateLimit-Reset</code></td><td><code>1704067260</code></td><td>Unix timestamp when the window resets</td></tr>
+    <tr><td><code>Retry-After</code></td><td><code>23</code> (seconds)</td><td>Only on 429 — when to retry</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>How the React Frontend Handles 429</h4>
+
+<p>The Axios interceptor catches HTTP 429 responses and displays a user-friendly "Too many requests — please wait" message with a countdown based on the <code>Retry-After</code> header. It does not retry automatically to avoid a thundering herd when multiple tabs are open.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.3 SCALABILITY                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<p>The system is designed for a 95:5 read:write ratio at ~1K peak reads/s. The key scalability strategy is to push reads as close to the client as possible through caching, while keeping the write path simple and consistent through PostgreSQL.</p>
+
+<h4>How Traffic Flows at Peak Load</h4>
+
+<pre>
+1,000 reads/s → <b>Nginx proxy_cache</b> absorbs ~800/s (80%)
+                    ↓ 200/s MISS
+                <b>Redis cache</b> absorbs ~150/s (75% of misses)
+                    ↓ 50/s MISS
+                <b>PostgreSQL / Elasticsearch</b> handles ~50/s
+
+   50 writes/s → <b>Go API → PostgreSQL</b> (direct, no cache)
+                    ↓ trigger
+                <b>Cache invalidation</b> (Redis DELETE)
+                    ↓ WAL
+                <b>CDC syncer → Elasticsearch</b> (async)
+</pre>
+
+<h4>Stateless API — Horizontal Scaling</h4>
+
+<p>The Go API servers hold no in-memory state. JWT tokens carry session data, rate limit counters live in Redis, and cache lives in Redis. This means:</p>
+
+<ul>
+  <li>Any API instance can handle any request — no sticky sessions, no session replication</li>
+  <li>Scaling up = adding more pods behind the Nginx load balancer</li>
+  <li>Scaling down = removing pods with zero coordination or draining</li>
+  <li>A crashed instance loses nothing — another instance picks up the next request</li>
+</ul>
+
+<h4>Scaling Each Component</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current Capacity</th><th>Bottleneck</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td>~10K req/s</td><td>CPU (mostly idle at 1K)</td><td>Already overprovisioned; add instances or use a cloud LB</td></tr>
+    <tr><td>Go API</td><td>~200 req/s per instance (uncached)</td><td>Goroutine pool + DB connection pool</td><td>Add instances behind Nginx. 3 instances = 600 req/s uncached, far more than the 50/s that reach the API</td></tr>
+    <tr><td>Redis</td><td>~100K ops/s</td><td>Memory (~500MB at 500K businesses)</td><td>Single instance handles this workload. Next step: Redis Cluster for memory, not throughput</td></tr>
+    <tr><td>PostgreSQL</td><td>~5K simple queries/s</td><td>Disk I/O for complex queries</td><td>Read replicas for search-adjacent queries. Denormalization already eliminates the most expensive aggregations</td></tr>
+    <tr><td>Elasticsearch</td><td>~500 search/s (single node)</td><td>Heap memory, segment merges</td><td>Add data nodes; shard the index. The ~1GB index fits comfortably on one node</td></tr>
+    <tr><td>CDC Syncer</td><td>~1K changes/s</td><td>ES bulk indexing throughput</td><td>Partition by business ID, run multiple syncer instances</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Read:Write Optimization</h4>
+
+<p>At 95:5 read:write, the system is fundamentally read-optimized:</p>
+
+<ul>
+  <li><b>Reads are cheap:</b> Multiple cache layers mean most reads never touch the database. The cost of serving a cached read is ~0.5ms of Redis time or ~0ms for Nginx proxy cache.</li>
+  <li><b>Writes are simple:</b> All writes go directly to PostgreSQL (single source of truth). No distributed transactions, no two-phase commits. The trigger + cache invalidation + CDC pipeline happens in sequence, not in a distributed transaction.</li>
+  <li><b>Write amplification is bounded:</b> One review write triggers: 1 INSERT, 1 trigger UPDATE, 1 Redis DELETE, 1 CDC event → ES update. That's 4 operations, all on different systems, none blocking the user response after the INSERT + trigger.</li>
+</ul>
+
+<h4>What Changes at 10× Scale</h4>
+
+<p>At 10K reads/s and 500 writes/s (10× current targets):</p>
+
+<ul>
+  <li><b>Nginx</b> — Still handles it; proxy_cache becomes even more valuable</li>
+  <li><b>Redis</b> — Move to Redis Cluster (3 shards) for memory, not throughput</li>
+  <li><b>PostgreSQL</b> — Add 1–2 read replicas for review list queries. Write primary handles 500 writes/s easily</li>
+  <li><b>Elasticsearch</b> — Shard the index across 3 data nodes. The CDC syncer partitions by business ID</li>
+  <li><b>Go API</b> — Scale to 5–10 instances. Still stateless, still behind Nginx</li>
+</ul>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.4 RELIABILITY & DATA INTEGRITY                                 -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<p>Data integrity in this system means: every write is durable, every read reflects a consistent (if slightly delayed) state, and no invalid data can enter the system even if the application layer has bugs. The strategy is defense in depth — constraints at the database level, consistency guarantees at the application level, and eventual consistency for search.</p>
+
+<h4>PostgreSQL as Single Source of Truth</h4>
+
+<p>All writes go to PostgreSQL. No other data store accepts writes directly from the application. Elasticsearch is populated by CDC from the WAL, and Redis is populated by read-through cache from PostgreSQL queries. This means:</p>
+
+<ul>
+  <li>If Redis is down, the system still works (slower, but correct — reads fall through to PostgreSQL)</li>
+  <li>If Elasticsearch is down, search is unavailable but business pages, reviews, and auth still work</li>
+  <li>If PostgreSQL is down, the system is down — this is the only true single point of failure, mitigated by PostgreSQL's own replication and backup mechanisms</li>
+</ul>
+
+<h4>Database-Level Constraints</h4>
+
+<p>Every business rule that can be expressed as a database constraint is enforced at the database level, not just in application code. This prevents invalid data even if there's a bug in the Go handler or if someone writes directly to the database:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Business Rule</th><th>Database Constraint</th><th>Application Behavior</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>One review per user per business</td><td><code>UNIQUE (business_id, user_id)</code></td><td>Go handler catches constraint violation → HTTP 409 Conflict</td></tr>
+    <tr><td>Rating must be 1–5</td><td><code>CHECK (rating BETWEEN 1 AND 5)</code></td><td>Go handler validates before INSERT; DB rejects if bypassed</td></tr>
+    <tr><td>Price range must be 1–4</td><td><code>CHECK (price_range BETWEEN 1 AND 4)</code></td><td>Same pattern — validate in handler, enforce in DB</td></tr>
+    <tr><td>No duplicate email accounts</td><td><code>UNIQUE (email)</code></td><td>Go handler catches constraint violation → HTTP 409</td></tr>
+    <tr><td>Deleting a business removes reviews</td><td><code>ON DELETE CASCADE</code></td><td>No orphaned reviews or photos possible</td></tr>
+    <tr><td>Rating aggregates always consistent</td><td><code>AFTER INSERT/UPDATE/DELETE</code> trigger</td><td>Synchronous within the same transaction as the review write</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Consistency Model — Strong vs. Eventual</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data Path</th><th>Consistency</th><th>Latency</th><th>Acceptable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Write → PostgreSQL</td><td><b>Strong</b> (ACID transaction)</td><td>Immediate</td><td>Required — this is the source of truth</td></tr>
+    <tr><td>Write → Trigger → <code>avg_rating</code></td><td><b>Strong</b> (same transaction)</td><td>Immediate</td><td>Required — user expects to see their review reflected instantly</td></tr>
+    <tr><td>Write → Cache invalidation</td><td><b>Strong</b> (synchronous DELETE)</td><td>~1ms</td><td>Required — the reviewing user must see fresh data on their next read</td></tr>
+    <tr><td>Write → CDC → Elasticsearch</td><td><b>Eventual</b></td><td>1–5 seconds</td><td>Acceptable — a newly reviewed business may show a slightly stale rating in search results for a few seconds</td></tr>
+    <tr><td>Write → Nginx cache expiry</td><td><b>Eventual</b></td><td>Up to 60s (business) / 30s (search)</td><td>Acceptable — other users viewing the same business page may see the old rating for up to 60 seconds. The <code>stale-while-revalidate</code> pattern shortens this in practice.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Cache Coherence Strategy</h4>
+
+<p>The system uses a <b>write-invalidate</b> pattern, not write-through or write-behind:</p>
+
+<ul>
+  <li><b>On write:</b> After a successful PostgreSQL INSERT/UPDATE/DELETE, the Go service explicitly DELETEs the corresponding Redis key. This is synchronous — the write response isn't sent until invalidation completes.</li>
+  <li><b>On read (cache miss):</b> The Go service queries PostgreSQL, populates Redis with the fresh result, and returns. This is the read-through pattern.</li>
+  <li><b>Why not write-through?</b> Write-through would update Redis with the new value instead of deleting it. But the cached value is a denormalized aggregate (business detail + avg_rating + review_count), and the trigger that updates <code>avg_rating</code> runs in the database transaction after the INSERT. By the time the Go service could compute the cache value, the trigger has already run — but computing the full business detail JSON requires a fresh query anyway. Deleting is simpler and equally fast.</li>
+  <li><b>Why not write-behind?</b> Write-behind (async cache update) risks serving stale data to the user who just wrote. Synchronous invalidation ensures that user always sees their own write on the next read.</li>
+</ul>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis down</td><td>All reads fall through to PostgreSQL/ES. Latency increases. Rate limiting disabled.</td><td>Restart Redis. Cache rebuilds organically via read-through. No data loss.</td></tr>
+    <tr><td>Elasticsearch down</td><td>Search and autocomplete unavailable. Business pages, reviews, auth unaffected.</td><td>Restart ES. CDC syncer replays from last WAL position. Full reindex available via script.</td></tr>
+    <tr><td>CDC syncer crash</td><td>ES index falls behind PostgreSQL. Search shows stale data.</td><td>Restart syncer. It resumes from the last committed WAL LSN. No data lost.</td></tr>
+    <tr><td>Go API crash</td><td>Requests to that instance fail. Nginx routes to remaining instances.</td><td>Restart. Stateless — no recovery needed. Health check removes unhealthy instances from the Nginx upstream.</td></tr>
+    <tr><td>PostgreSQL down</td><td>All writes fail. Reads that miss cache fail. Auth login fails (password check). Cached reads continue working.</td><td>Restore from replica or backup. This is the critical path — standard PostgreSQL HA applies (streaming replication, pg_basebackup).</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 7 services. The Go API and syncer rebuild on code changes via volume mounts + Air live reload. The React dev server runs with Vite hot module replacement. All data stores are pre-configured with health checks so services wait for their dependencies.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: yelp
+      POSTGRES_PASSWORD: yelp_dev
+      POSTGRES_DB: yelp
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U yelp"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Application Services ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://yelp:yelp_dev@postgres:5432/yelp?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  syncer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-syncer
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: "postgres://yelp:yelp_dev@postgres:5432/yelp?sslmode=disable"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    environment:
+      VITE_API_URL: "http://localhost/api"
+
+  # ── Reverse Proxy / CDN ─────────────────────────
+
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - api
+      - web
+
+volumes:
+  pgdata:
+  redisdata:
+  esdata:</pre>
+
+<h3>Dockerfile (multi-stage for Go)</h3>
+<pre>
+# ── Dev stage: live reload with Air ────────────────
+FROM golang:1.22-alpine AS dev
+RUN go install github.com/air-verse/air@latest
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+CMD ["air", "-c", ".air.toml"]
+
+# ── Dev syncer stage ───────────────────────────────
+FROM dev AS dev-syncer
+CMD ["air", "-c", ".air.syncer.toml"]
+
+# ── Production build ───────────────────────────────
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /bin/server ./cmd/server
+RUN CGO_ENABLED=0 go build -o /bin/syncer ./cmd/syncer
+
+FROM alpine:3.19 AS production
+RUN apk add --no-cache ca-certificates
+COPY --from=build /bin/server /bin/server
+COPY --from=build /bin/syncer /bin/syncer
+ENTRYPOINT ["/bin/server"]</pre>
+
+<h3>web/Dockerfile (React dev)</h3>
+<pre>
+FROM node:20-alpine AS dev
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM nginx:1.25-alpine AS production
+COPY --from=build /app/dist /usr/share/nginx/html</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser goes here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>Vite dev</td><td><code>:5173</code></td><td>React HMR (proxied through Nginx)</td></tr>
+    <tr><td>PostgreSQL</td><td><code>:5432</code></td><td>Direct DB access (psql, pgAdmin, IDE)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+    <tr><td>Elasticsearch</td><td><code>:9200</code></td><td>Direct ES access (curl, Kibana)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed migrate test lint
+
+up:                              ## Start all services
+	docker compose up -d
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+logs-api:                        ## Tail API server logs
+	docker compose logs -f api
+
+seed:                            ## Seed test data
+	bash scripts/seed.sh
+
+migrate:                         ## Run database migrations
+	bash scripts/migrate.sh
+
+es-index:                        ## Create Elasticsearch index
+	bash scripts/es-index.sh
+
+psql:                            ## Open psql shell
+	docker compose exec postgres psql -U yelp
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+test:                            ## Run Go tests
+	docker compose exec api go test ./...
+
+lint:                            ## Run golangci-lint
+	docker compose exec api golangci-lint run</pre>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Clone and start everything
+git clone &lt;repo&gt; && cd system-design-go
+cp .env.example .env
+make up-build                     # builds + starts all 7 services
+
+# 2. Wait for health checks (first run downloads images ~2 min)
+docker compose ps                 # all should show "healthy"
+
+# 3. Run migrations and create ES index
+make migrate
+make es-index
+
+# 4. Seed test data
+make seed
+
+# 5. Open in browser
+open http://localhost              # → Nginx → React app
+# API available at http://localhost/api and http://localhost:8080/api
+
+# 6. Develop with live reload
+#    - Edit Go files → Air rebuilds API in ~1s
+#    - Edit React files → Vite HMR in &lt;100ms
+#    - Edit nginx config → docker compose restart nginx</pre>
+
+<h3>Testing Each Layer</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>What to Test</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>API endpoints</td><td><code>curl http://localhost:8080/api/businesses</code></td></tr>
+    <tr><td>Search</td><td><code>curl "http://localhost:8080/api/search?q=pizza"</code></td></tr>
+    <tr><td>Autocomplete</td><td><code>curl "http://localhost:8080/api/search/suggest?q=joe"</code></td></tr>
+    <tr><td>Nginx cache</td><td>Check <code>X-Cache-Status</code> header: <code>curl -v http://localhost/api/businesses/:id</code></td></tr>
+    <tr><td>Rate limiting</td><td><code>for i in $(seq 1 35); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/businesses; done</code></td></tr>
+    <tr><td>Redis cache</td><td><code>make redis-cli</code> → <code>KEYS business:*</code></td></tr>
+    <tr><td>ES index</td><td><code>curl http://localhost:9200/businesses/_count</code></td></tr>
+    <tr><td>DB state</td><td><code>make psql</code> → <code>SELECT * FROM businesses;</code></td></tr>
+    <tr><td>Auth flow</td><td>Register → login → use JWT to POST review</td></tr>
+    <tr><td>Go tests</td><td><code>make test</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Environment Variables (.env.example)</h3>
+<pre>
+# PostgreSQL
+POSTGRES_USER=yelp
+POSTGRES_PASSWORD=yelp_dev
+POSTGRES_DB=yelp
+DATABASE_URL=postgres://yelp:yelp_dev@postgres:5432/yelp?sslmode=disable
+
+# Redis
+REDIS_URL=redis://redis:6379
+
+# Elasticsearch
+ELASTICSEARCH_URL=http://elasticsearch:9200
+
+# API
+PORT=8080
+JWT_SECRET=dev-secret-change-in-production
+ALLOWED_ORIGINS=http://localhost,http://localhost:5173
+
+# React
+VITE_API_URL=http://localhost/api</pre>
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with PostgreSQL. Working API with live reload. All infrastructure up from day one.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 7 services (PG, Redis, ES, API, syncer, web, Nginx)</li>
+    <li>Create <code>Dockerfile</code> (multi-stage: dev with Air, production)</li>
+    <li>Create <code>web/Dockerfile</code> (dev with Vite, production)</li>
+    <li>Create <code>nginx/conf.d/default.conf</code> with reverse proxy rules</li>
+    <li>Create <code>.air.toml</code> and <code>.air.syncer.toml</code> for live reload</li>
+    <li>Create <code>Makefile</code> with convenience targets</li>
+    <li>Create <code>.env.example</code> and <code>internal/config/config.go</code></li>
+    <li>Write migration SQL files, create <code>scripts/migrate.sh</code></li>
+    <li>Implement domain entities and repository interfaces</li>
+    <li>Implement PostgreSQL repositories for all entities</li>
+    <li>Implement services with direct repository calls</li>
+    <li>Implement HTTP handlers and JWT auth middleware</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Run <code>make up-build</code> and test all CRUD endpoints with curl</li>
+    <li>Write <code>scripts/seed.sh</code> and run <code>make seed</code></li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Search (Elasticsearch)</h4>
+  <p>Full-text search and autocomplete. ES is already running in Docker Compose.</p>
+  <ol>
+    <li>Write <code>scripts/es-index.sh</code> to create index with mapping</li>
+    <li>Implement <code>internal/repository/elasticsearch/search.go</code></li>
+    <li>Implement <code>internal/service/search.go</code></li>
+    <li>Implement <code>internal/handler/search.go</code> (search + suggest)</li>
+    <li>Build <code>cmd/syncer/main.go</code> for PostgreSQL → ES sync</li>
+    <li>Run <code>make es-index</code>, then <code>make seed</code> to verify search</li>
+    <li>Test: <code>curl "http://localhost:8080/api/search?q=pizza"</code></li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Caching (Redis)</h4>
+  <p>Read-through cache for business details and categories. Redis is already running in Docker Compose.</p>
+  <ol>
+    <li>Implement <code>internal/cache/redis.go</code> with generic Get/Set/Delete</li>
+    <li>Add read-through logic to <code>BusinessService.Get</code></li>
+    <li>Add write-invalidation to <code>ReviewService.Create</code></li>
+    <li>Cache category list (1h TTL)</li>
+    <li>Test: <code>make redis-cli</code> → <code>KEYS business:*</code> after fetching a business</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Rate Limiting</h4>
+  <p>Redis-backed sliding window rate limiter as middleware.</p>
+  <ol>
+    <li>Implement <code>internal/middleware/ratelimit.go</code> with sliding window</li>
+    <li>Add IP-based limiting (30 req/min) as global middleware</li>
+    <li>Add user-based limiting (100 req/min) for authenticated routes</li>
+    <li>Add <code>X-RateLimit-*</code> response headers</li>
+    <li>Test: <code>for i in $(seq 1 35); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/businesses; done</code></li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Frontend (React)</h4>
+  <p>Full SPA with all pages. Vite dev server already running in Docker Compose with HMR.</p>
+  <ol>
+    <li>Bootstrap with Vite + TypeScript in <code>web/</code></li>
+    <li>Build API client layer with Axios + JWT interceptor</li>
+    <li>Build auth flow (register, login, context provider)</li>
+    <li>Home page with search bar and autocomplete</li>
+    <li>Search results with filters and pagination</li>
+    <li>Business detail page with reviews and photos</li>
+    <li>Review submission with star rating</li>
+    <li>Responsive styling</li>
+    <li>Test full flow at <code>http://localhost</code> (through Nginx)</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Nginx Cache Tuning + Production Build</h4>
+  <p>Fine-tune Nginx caching and add production Docker targets.</p>
+  <ol>
+    <li>Add <code>Cache-Control</code> headers in Go handlers per endpoint</li>
+    <li>Tune <code>proxy_cache</code> TTLs based on testing</li>
+    <li>Add <code>proxy_cache_bypass $http_authorization</code> for auth requests</li>
+    <li>Test cache hits: <code>curl -v http://localhost/api/businesses/:id</code> (check <code>X-Cache-Status</code>)</li>
+    <li>Build production images: <code>docker compose -f docker-compose.prod.yml build</code></li>
+    <li>Serve React static build from Nginx in production mode</li>
+  </ol>
+</div>
+
+<h2>Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>DB driver</td><td>pgx</td><td>Best performance, native PostgreSQL types</td></tr>
+    <tr><td>Ratings</td><td>Denormalized + trigger</td><td>Avoids expensive joins on every read</td></tr>
+    <tr><td>ES sync</td><td>CDC (WAL listener)</td><td>Consistency guarantee, no dual-write risk</td></tr>
+    <tr><td>Rate limiting</td><td>Sliding window</td><td>Good accuracy without per-request timestamps</td></tr>
+    <tr><td>Caching</td><td>Read-through + invalidate</td><td>Simple, predictable, avoids stale data</td></tr>
+    <tr><td>Frontend state</td><td>TanStack Query</td><td>Server-state dominance, no Redux overhead</td></tr>
+    <tr><td>Auth</td><td>Stateless JWT</td><td>Simple, no session store needed</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from infrastructure</td></tr>
+  </tbody>
+</table>
+</div>
