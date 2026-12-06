@@ -1,0 +1,407 @@
+:root {
+  --red: #d32323;
+  --red-dark: #af1c1c;
+  --bg: #f5f5f5;
+  --bg-card: #ffffff;
+  --fg: #333333;
+  --fg-muted: #666666;
+  --border: #e0e0e0;
+  --radius: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.1);
+  --max-width: 1100px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  line-height: 1.6;
+}
+
+a {
+  color: var(--red);
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+.app {
+  min-height: 100vh;
+}
+
+.main-content {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+/* Navbar */
+.navbar {
+  background: var(--red);
+  color: white;
+  padding: 0 16px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.15);
+}
+.navbar-inner {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 56px;
+}
+.navbar-brand {
+  color: white;
+  font-size: 1.3rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.navbar-brand:hover { text-decoration: none; }
+.navbar-search {
+  flex: 1;
+  max-width: 400px;
+  position: relative;
+}
+.navbar-search input {
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+.navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.navbar-actions a {
+  color: white;
+  font-weight: 500;
+}
+.navbar-actions button {
+  background: rgba(255,255,255,0.2);
+  color: white;
+  border: none;
+  padding: 6px 14px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.navbar-user { font-weight: 500; }
+
+/* Search suggestions dropdown */
+.suggestions-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  z-index: 10;
+  margin-top: 4px;
+}
+.suggestion-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  color: var(--fg);
+}
+.suggestion-item:hover {
+  background: var(--bg);
+}
+
+/* Business cards */
+.business-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 16px;
+}
+.business-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.2s;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.business-card:hover {
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+.business-card h3 {
+  font-size: 1.1rem;
+  color: var(--fg);
+}
+.business-card h3 a {
+  color: inherit;
+}
+.business-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--fg-muted);
+}
+.category-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.category-tag {
+  background: #f0f0f0;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  color: var(--fg-muted);
+}
+
+/* Star rating */
+.stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.star {
+  color: #e0e0e0;
+  font-size: 1rem;
+}
+.star.filled {
+  color: #f5a623;
+}
+.star.interactive {
+  cursor: pointer;
+}
+
+/* Price range */
+.price-range {
+  color: #48a14d;
+  font-weight: 600;
+}
+
+/* Hero section */
+.hero {
+  text-align: center;
+  padding: 60px 20px;
+  background: linear-gradient(135deg, var(--red), var(--red-dark));
+  color: white;
+  border-radius: var(--radius);
+  margin-bottom: 32px;
+}
+.hero h1 {
+  font-size: 2.2rem;
+  margin-bottom: 8px;
+}
+.hero p {
+  font-size: 1.1rem;
+  opacity: 0.9;
+  margin-bottom: 24px;
+}
+.hero-search {
+  max-width: 500px;
+  margin: 0 auto;
+}
+.hero-search input {
+  width: 100%;
+  padding: 14px 20px;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 1.05rem;
+}
+
+/* Section headings */
+.section-title {
+  font-size: 1.3rem;
+  margin-bottom: 16px;
+}
+
+/* Business detail page */
+.business-detail {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 32px;
+  box-shadow: var(--shadow);
+  margin-bottom: 24px;
+}
+.business-detail h1 {
+  font-size: 1.8rem;
+  margin-bottom: 8px;
+}
+.business-info {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 16px;
+}
+.business-info dt {
+  color: var(--fg-muted);
+  font-size: 0.85rem;
+}
+.business-info dd {
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+}
+
+/* Reviews */
+.reviews-section {
+  margin-top: 24px;
+}
+.review-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  margin-bottom: 12px;
+}
+.review-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.review-author {
+  font-weight: 600;
+}
+.review-date {
+  font-size: 0.8rem;
+  color: var(--fg-muted);
+}
+
+/* Review form */
+.review-form {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 24px;
+  box-shadow: var(--shadow);
+  margin-bottom: 24px;
+}
+.review-form h3 {
+  margin-bottom: 16px;
+}
+.review-form textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: inherit;
+  font-size: 0.95rem;
+  resize: vertical;
+  margin: 12px 0;
+}
+.review-form button[type="submit"] {
+  background: var(--red);
+  color: white;
+  border: none;
+  padding: 10px 24px;
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+.review-form button[type="submit"]:hover {
+  background: var(--red-dark);
+}
+
+/* Auth pages */
+.auth-page {
+  max-width: 400px;
+  margin: 40px auto;
+}
+.auth-form {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 32px;
+  box-shadow: var(--shadow);
+}
+.auth-form h2 {
+  margin-bottom: 24px;
+  text-align: center;
+}
+.form-group {
+  margin-bottom: 16px;
+}
+.form-group label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+  color: var(--fg-muted);
+}
+.form-group input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 0.95rem;
+}
+.auth-form button[type="submit"] {
+  width: 100%;
+  background: var(--red);
+  color: white;
+  border: none;
+  padding: 12px;
+  border-radius: var(--radius);
+  font-size: 1rem;
+  cursor: pointer;
+  margin-top: 8px;
+}
+.auth-form button[type="submit"]:hover {
+  background: var(--red-dark);
+}
+.auth-form .error {
+  color: var(--red);
+  font-size: 0.85rem;
+  margin-top: 8px;
+  text-align: center;
+}
+.auth-footer {
+  text-align: center;
+  margin-top: 16px;
+  font-size: 0.9rem;
+}
+
+/* Search results */
+.search-header {
+  margin-bottom: 20px;
+}
+.search-header h2 {
+  font-size: 1.4rem;
+}
+.search-info {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+}
+
+/* Loading & empty states */
+.loading {
+  text-align: center;
+  padding: 40px;
+  color: var(--fg-muted);
+}
+.empty-state {
+  text-align: center;
+  padding: 40px;
+  color: var(--fg-muted);
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+  .business-grid {
+    grid-template-columns: 1fr;
+  }
+  .business-info {
+    grid-template-columns: 1fr;
+  }
+  .hero h1 { font-size: 1.6rem; }
+  .navbar-search { max-width: 200px; }
+}
