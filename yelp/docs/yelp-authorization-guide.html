@@ -439,7 +439,7 @@
     <li><a href="#architecture">Architecture</a></li>
     <li><a href="#types">Core Types</a></li>
     <li><a href="#policies">Policies</a></li>
-    <li><a href="#evaluation">Evaluation</a></li>
+    <li><a href="#methods">Policy Methods</a></li>
     <li><a href="#handlers">Handlers</a></li>
     <li><a href="#frontend">Frontend</a></li>
     <li><a href="#flow">Request Flow</a></li>
@@ -449,22 +449,22 @@
 <div class="page">
 
 <header>
-  <h1>CanCan-Style Authorization</h1>
-  <p class="subtitle">A declarative, centralized authorization system for the Yelp clone, adapted from Ruby's CanCanCan gem to Go and React idioms.</p>
+  <h1>Pundit-Style Authorization</h1>
+  <p class="subtitle">A per-model policy authorization system for the Yelp clone, adapted from Ruby's Pundit gem to Go and React idioms. One policy struct per model, one method per action, plain if/else logic, no rule engine.</p>
   <div class="meta">
     <span>Yelp Clone</span>
     <span>Go + React</span>
     <span>4 roles</span>
-    <span>4 resources</span>
+    <span>4 policies</span>
   </div>
 </header>
 
 <section id="overview">
   <h2>Overview</h2>
-  <p>The authorization system mirrors <strong>CanCanCan</strong>'s core concepts: a central <code>Ability</code> object defines what a subject can do, built once per request from their role. Rules are declared with <code>Can</code>, <code>CanIf</code>, and <code>Cannot</code>. The <code>Authorize</code> function enforces them. The frontend reads class-level abilities from an API endpoint and gates UI with a declarative <code>&lt;Can&gt;</code> component.</p>
+  <p>The authorization system follows <strong>Pundit</strong>'s philosophy: each model has its own policy struct with one method per action. There is no rule engine, no declarative DSL, no last-match-wins evaluation. Each policy method is plain Go &mdash; an if/else chain that returns a boolean. The handler constructs the policy with the caller and the resource instance, then calls the method for the action it needs.</p>
 
   <div class="callout">
-    <strong>Key principle:</strong> Authorization rules are defined in one place (<code>policies.go</code>). Handlers enforce them. The frontend reflects them. No permission logic is scattered across the codebase.
+    <strong>Key principle:</strong> Authorization logic lives in typed policy structs &mdash; one per model. Each method answers a single question: "Can this subject perform this action on this resource?" No string enums, no type assertions, no implicit ordering.
   </div>
 
   <div class="layers">
@@ -475,8 +475,8 @@
     </div>
     <div class="layer">
       <div class="layer-label">Authz Package</div>
-      <div class="layer-title">Rules Engine</div>
-      <div class="layer-desc">Types, Ability, policies, and the Authorize function. The single source of truth.</div>
+      <div class="layer-title">Policy Structs</div>
+      <div class="layer-desc">One policy per model: <code>ReviewPolicy</code>, <code>BusinessPolicy</code>, <code>CategoryPolicy</code>, <code>UserPolicy</code>. Each with <code>CanRead</code>, <code>CanCreate</code>, <code>CanUpdate</code>, <code>CanDelete</code> methods.</div>
     </div>
     <div class="layer">
       <div class="layer-label">Middleware</div>
@@ -486,7 +486,7 @@
     <div class="layer">
       <div class="layer-label">Handlers</div>
       <div class="layer-title">Enforcement</div>
-      <div class="layer-desc">Load-and-authorize pattern. Load the resource, check the ability, return 403 if denied.</div>
+      <div class="layer-desc">Load-and-authorize pattern. Load the resource, construct the policy, call the method, return 403 if denied.</div>
     </div>
     <div class="layer">
       <div class="layer-label">Frontend</div>
@@ -498,7 +498,7 @@
 
 <section id="architecture">
   <h2>Architecture</h2>
-  <p>Authorization flows from JWT through middleware into the authz package, which makes the allow/deny decision. Handlers call a one-line <code>authorize()</code> helper. The frontend mirrors class-level abilities from a dedicated endpoint.</p>
+  <p>Authorization flows from JWT through middleware into the policy struct, which makes the allow/deny decision directly. Handlers construct the policy and call the relevant method. The frontend mirrors class-level abilities from a dedicated endpoint.</p>
 
   <div class="diagram">
     <div class="flow">
@@ -518,13 +518,13 @@
       </div>
       <div class="flow-arrow">&rarr;</div>
       <div class="flow-box">
-        <strong>DefineAbilities</strong>
-        <span>builds rule set</span>
+        <strong>Policy Struct</strong>
+        <span>subject + record</span>
       </div>
       <div class="flow-arrow">&rarr;</div>
       <div class="flow-box">
-        <strong>Authorize</strong>
-        <span>allow or 403</span>
+        <strong>CanDelete()</strong>
+        <span>true or 403</span>
       </div>
     </div>
   </div>
@@ -537,13 +537,15 @@
       </thead>
       <tbody>
         <tr><td><code>internal/domain/role.go</code></td><td>Role type with Guest, User, Moderator, Admin constants</td></tr>
-        <tr><td><code>internal/authz/types.go</code></td><td>Action, Resource, Subject, Rule type definitions</td></tr>
-        <tr><td><code>internal/authz/ability.go</code></td><td>Ability struct &mdash; Can, CanIf, Cannot, Allowed, AllowedActions</td></tr>
-        <tr><td><code>internal/authz/policies.go</code></td><td>DefineAbilities &mdash; the complete policy matrix</td></tr>
-        <tr><td><code>internal/authz/errors.go</code></td><td>AccessDeniedError and Authorize helper</td></tr>
+        <tr><td><code>internal/authz/policy.go</code></td><td>Policy interface, Subject type, AllowedActions helper</td></tr>
+        <tr><td><code>internal/authz/review_policy.go</code></td><td>ReviewPolicy &mdash; review-specific authorization with ownership</td></tr>
+        <tr><td><code>internal/authz/business_policy.go</code></td><td>BusinessPolicy &mdash; read-only, admin manage</td></tr>
+        <tr><td><code>internal/authz/category_policy.go</code></td><td>CategoryPolicy &mdash; read-only, admin manage</td></tr>
+        <tr><td><code>internal/authz/user_policy.go</code></td><td>UserPolicy &mdash; admin-only access</td></tr>
+        <tr><td><code>internal/authz/errors.go</code></td><td>AccessDeniedError type</td></tr>
         <tr><td><code>internal/middleware/auth.go</code></td><td>JWT parsing, role extraction, OptionalAuthMiddleware</td></tr>
         <tr><td><code>internal/middleware/authz.go</code></td><td>SubjectFromContext &mdash; builds Subject from request context</td></tr>
-        <tr><td><code>internal/handler/authz.go</code></td><td>authorize() helper used by all mutation handlers</td></tr>
+        <tr><td><code>internal/handler/authz.go</code></td><td>authorize() helper &mdash; thin bool-to-403 wrapper</td></tr>
         <tr><td><code>internal/handler/abilities.go</code></td><td>GET /api/abilities endpoint for frontend consumption</td></tr>
         <tr><td><code>web/src/hooks/useAbilities.ts</code></td><td>React hook wrapping the abilities API call</td></tr>
         <tr><td><code>web/src/components/Can.tsx</code></td><td>Declarative authorization component for JSX</td></tr>
@@ -554,7 +556,7 @@
 
 <section id="types">
   <h2>Core Types</h2>
-  <p>The authz package defines five core types that map directly to CanCanCan concepts.</p>
+  <p>The authz package is built on three concepts: a <strong>Subject</strong> (the caller), a <strong>Policy interface</strong> (the contract), and <strong>concrete policy structs</strong> (one per model).</p>
 
   <h3>Roles</h3>
   <span class="file">internal/domain/role.go</span>
@@ -568,51 +570,56 @@
     <span class="ty">RoleAdmin</span>     <span class="ty">Role</span> = <span class="st">"admin"</span>
 )</code></pre>
 
-  <h3>Actions &amp; Resources</h3>
-  <span class="file">internal/authz/types.go</span>
-  <p>Actions are the verbs (<code>read</code>, <code>create</code>, <code>update</code>, <code>delete</code>) plus the special <code>manage</code> which matches any action. Resources are the nouns (<code>Review</code>, <code>Business</code>, <code>Category</code>, <code>User</code>).</p>
-  <pre><code><span class="kw">type</span> <span class="ty">Action</span> <span class="ty">string</span>    <span class="cm">// "read" | "create" | "update" | "delete" | "manage"</span>
-<span class="kw">type</span> <span class="ty">Resource</span> <span class="ty">string</span>  <span class="cm">// "Review" | "Business" | "Category" | "User"</span></code></pre>
-
   <h3>Subject</h3>
-  <p>The subject is the caller &mdash; the equivalent of CanCanCan's <code>current_user</code>. Built from the JWT claims in middleware.</p>
+  <span class="file">internal/authz/policy.go</span>
+  <p>The subject is the caller &mdash; the equivalent of Pundit's <code>current_user</code>. Built from the JWT claims in middleware.</p>
   <pre><code><span class="kw">type</span> <span class="ty">Subject</span> <span class="kw">struct</span> {
     ID   uuid.<span class="ty">UUID</span>
     Role domain.<span class="ty">Role</span>
 }</code></pre>
 
-  <h3>Rule</h3>
-  <p>A single permission declaration. <code>Allow</code> determines if it grants or denies. The optional <code>Condition</code> closure enables instance-level checks like ownership.</p>
-  <pre><code><span class="kw">type</span> <span class="ty">Rule</span> <span class="kw">struct</span> {
-    Allow     <span class="ty">bool</span>
-    Action    <span class="ty">Action</span>
-    Resource  <span class="ty">Resource</span>
-    Condition <span class="kw">func</span>(<span class="ty">Subject</span>, <span class="ty">any</span>) <span class="ty">bool</span>
+  <h3>Policy Interface</h3>
+  <span class="file">internal/authz/policy.go</span>
+  <p>The shared interface that all policy structs implement. The action is the method name &mdash; no string enums needed:</p>
+  <pre><code><span class="kw">type</span> <span class="ty">Policy</span> <span class="kw">interface</span> {
+    <span class="fn">CanRead</span>()   <span class="ty">bool</span>
+    <span class="fn">CanCreate</span>() <span class="ty">bool</span>
+    <span class="fn">CanUpdate</span>() <span class="ty">bool</span>
+    <span class="fn">CanDelete</span>() <span class="ty">bool</span>
 }</code></pre>
 
-  <h3>Ability</h3>
-  <span class="file">internal/authz/ability.go</span>
-  <p>The Ability struct collects rules and evaluates them. It provides three methods for declaring rules and two for checking them:</p>
+  <h3>AllowedActions Helper</h3>
+  <span class="file">internal/authz/policy.go</span>
+  <p>Used by the abilities endpoint to list which actions a policy permits. Calls each method and collects the results:</p>
+  <pre><code><span class="kw">func</span> <span class="fn">AllowedActions</span>(p <span class="ty">Policy</span>) []<span class="ty">string</span> {
+    <span class="kw">var</span> actions []<span class="ty">string</span>
+    <span class="kw">if</span> p.<span class="fn">CanRead</span>()   { actions = <span class="fn">append</span>(actions, <span class="st">"read"</span>) }
+    <span class="kw">if</span> p.<span class="fn">CanCreate</span>() { actions = <span class="fn">append</span>(actions, <span class="st">"create"</span>) }
+    <span class="kw">if</span> p.<span class="fn">CanUpdate</span>() { actions = <span class="fn">append</span>(actions, <span class="st">"update"</span>) }
+    <span class="kw">if</span> p.<span class="fn">CanDelete</span>() { actions = <span class="fn">append</span>(actions, <span class="st">"delete"</span>) }
+    <span class="kw">return</span> actions
+}</code></pre>
+
+  <h3>Per-Model Policy Structs</h3>
+  <p>Each policy is a typed struct that receives the subject and an optional resource instance. No <code>any</code> type, no type assertions:</p>
   <div class="matrix-wrap">
     <table class="matrix">
       <thead>
-        <tr><th>Method</th><th>CanCanCan Equivalent</th><th>Purpose</th></tr>
+        <tr><th>Policy</th><th>File</th><th>Fields</th></tr>
       </thead>
       <tbody>
-        <tr><td><code>Can(action, resource)</code></td><td><code>can :action, Resource</code></td><td>Unconditional allow</td></tr>
-        <tr><td><code>CanIf(action, resource, fn)</code></td><td><code>can :action, Resource, condition</code></td><td>Conditional allow (ownership)</td></tr>
-        <tr><td><code>Cannot(action, resource)</code></td><td><code>cannot :action, Resource</code></td><td>Explicit deny</td></tr>
-        <tr><td><code>Allowed(action, resource, instance)</code></td><td><code>can? :action, @instance</code></td><td>Check one permission</td></tr>
-        <tr><td><code>AllowedActions(resource)</code></td><td>&mdash;</td><td>List all allowed actions for a resource</td></tr>
+        <tr><td><code>ReviewPolicy</code></td><td><code>review_policy.go</code></td><td><code>subject Subject</code>, <code>review *domain.Review</code></td></tr>
+        <tr><td><code>BusinessPolicy</code></td><td><code>business_policy.go</code></td><td><code>subject Subject</code></td></tr>
+        <tr><td><code>CategoryPolicy</code></td><td><code>category_policy.go</code></td><td><code>subject Subject</code></td></tr>
+        <tr><td><code>UserPolicy</code></td><td><code>user_policy.go</code></td><td><code>subject Subject</code></td></tr>
       </tbody>
     </table>
   </div>
 </section>
 
 <section id="policies">
-  <h2>Policy Matrix</h2>
-  <span class="file">internal/authz/policies.go</span>
-  <p><code>DefineAbilities</code> is the single source of truth. It builds rules by role, with each higher role inheriting all rules from below and adding its own. Rules are added in order &mdash; the last matching rule wins.</p>
+  <h2>Permission Matrix</h2>
+  <p>Each cell shows what the policy method returns. The logic is explicit in each struct's methods &mdash; no rule engine, no ordering dependencies.</p>
 
   <div class="matrix-wrap">
     <table class="matrix">
@@ -659,112 +666,120 @@
         </tr>
         <tr>
           <td><span class="role role-admin">admin</span></td>
-          <td><span class="perm perm-allow">manage</span></td>
-          <td><span class="perm perm-allow">manage</span></td>
-          <td><span class="perm perm-allow">manage</span></td>
-          <td><span class="perm perm-allow">manage</span></td>
+          <td>
+            <span class="perm perm-allow">read</span>
+            <span class="perm perm-allow">create</span>
+            <span class="perm perm-allow">update</span>
+            <span class="perm perm-allow">delete</span>
+          </td>
+          <td>
+            <span class="perm perm-allow">read</span>
+            <span class="perm perm-allow">create</span>
+            <span class="perm perm-allow">update</span>
+            <span class="perm perm-allow">delete</span>
+          </td>
+          <td>
+            <span class="perm perm-allow">read</span>
+            <span class="perm perm-allow">create</span>
+            <span class="perm perm-allow">update</span>
+            <span class="perm perm-allow">delete</span>
+          </td>
+          <td>
+            <span class="perm perm-allow">read</span>
+            <span class="perm perm-allow">create</span>
+            <span class="perm perm-allow">update</span>
+            <span class="perm perm-allow">delete</span>
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
   <p><span class="perm perm-cond">&#x2217; conditional</span> = own reviews only (where <code>review.UserID == subject.ID</code>)</p>
-  <p><span class="perm perm-allow">manage</span> = matches any action (read, create, update, delete)</p>
-
-  <h3>How Cascading Works</h3>
-  <p>Rules are added in role order. The function returns early for lower roles, so higher roles accumulate all prior rules plus their own additions:</p>
-  <pre><code><span class="kw">func</span> <span class="fn">DefineAbilities</span>(subject <span class="ty">Subject</span>) *<span class="ty">Ability</span> {
-    a := <span class="fn">NewAbility</span>(subject)
-
-    <span class="cm">// Everyone (including guests)</span>
-    a.<span class="fn">Can</span>(ActionRead, ResourceBusiness)
-    a.<span class="fn">Can</span>(ActionRead, ResourceCategory)
-    a.<span class="fn">Can</span>(ActionRead, ResourceReview)
-
-    <span class="kw">if</span> subject.Role == domain.RoleGuest {
-        <span class="kw">return</span> a  <span class="cm">// guests stop here</span>
-    }
-
-    <span class="cm">// Authenticated users</span>
-    a.<span class="fn">Can</span>(ActionCreate, ResourceReview)
-    a.<span class="fn">CanIf</span>(ActionUpdate, ResourceReview, <span class="kw">func</span>(s <span class="ty">Subject</span>, res <span class="ty">any</span>) <span class="ty">bool</span> {
-        r, ok := res.(*domain.<span class="ty">Review</span>); <span class="kw">return</span> ok && r.UserID == s.ID
-    })
-    a.<span class="fn">CanIf</span>(ActionDelete, ResourceReview, <span class="kw">func</span>(s <span class="ty">Subject</span>, res <span class="ty">any</span>) <span class="ty">bool</span> {
-        r, ok := res.(*domain.<span class="ty">Review</span>); <span class="kw">return</span> ok && r.UserID == s.ID
-    })
-
-    <span class="kw">if</span> subject.Role == domain.RoleUser {
-        <span class="kw">return</span> a  <span class="cm">// regular users stop here</span>
-    }
-
-    <span class="cm">// Moderators: unconditional update/delete overrides ownership</span>
-    a.<span class="fn">Can</span>(ActionUpdate, ResourceReview)
-    a.<span class="fn">Can</span>(ActionDelete, ResourceReview)
-
-    <span class="kw">if</span> subject.Role == domain.RoleModerator {
-        <span class="kw">return</span> a
-    }
-
-    <span class="cm">// Admins: manage everything</span>
-    a.<span class="fn">Can</span>(ActionManage, ResourceBusiness)
-    a.<span class="fn">Can</span>(ActionManage, ResourceReview)
-    a.<span class="fn">Can</span>(ActionManage, ResourceCategory)
-    a.<span class="fn">Can</span>(ActionManage, ResourceUser)
-
-    <span class="kw">return</span> a
-}</code></pre>
 </section>
 
-<section id="evaluation">
-  <h2>Rule Evaluation</h2>
-  <span class="file">internal/authz/ability.go</span>
-  <p>The <code>Allowed</code> method uses <strong>last-match-wins</strong> semantics. It scans rules in reverse order (newest first) and returns the first match. This is critical for the moderator override pattern.</p>
+<section id="methods">
+  <h2>Policy Methods</h2>
+  <p>Each policy method is plain Go logic. No rule engine, no implicit ordering. The decision tree is visible in the code.</p>
 
-  <pre><code><span class="kw">func</span> (a *<span class="ty">Ability</span>) <span class="fn">Allowed</span>(action <span class="ty">Action</span>, resource <span class="ty">Resource</span>, instance <span class="ty">any</span>) <span class="ty">bool</span> {
-    <span class="kw">for</span> i := len(a.rules) - 1; i >= 0; i-- {
-        r := a.rules[i]
-        <span class="kw">if</span> !<span class="fn">matchesAction</span>(r.Action, action) || r.Resource != resource {
-            <span class="kw">continue</span>
-        }
-        <span class="kw">if</span> r.Condition != nil {
-            <span class="kw">if</span> r.<span class="fn">Condition</span>(a.subject, instance) {
-                <span class="kw">return</span> r.Allow
-            }
-            <span class="kw">continue</span>  <span class="cm">// condition didn't match, keep scanning</span>
-        }
-        <span class="kw">return</span> r.Allow  <span class="cm">// unconditional rule: return immediately</span>
+  <h3>ReviewPolicy</h3>
+  <span class="file">internal/authz/review_policy.go</span>
+  <p>The most interesting policy &mdash; it handles ownership-based access for regular users, unconditional access for moderators, and full access for admins:</p>
+  <pre><code><span class="kw">type</span> <span class="ty">ReviewPolicy</span> <span class="kw">struct</span> {
+    subject <span class="ty">Subject</span>
+    review  *domain.<span class="ty">Review</span>
+}
+
+<span class="kw">func</span> <span class="fn">NewReviewPolicy</span>(subject <span class="ty">Subject</span>, review *domain.<span class="ty">Review</span>) *<span class="ty">ReviewPolicy</span> {
+    <span class="kw">return</span> &<span class="ty">ReviewPolicy</span>{subject: subject, review: review}
+}
+
+<span class="kw">func</span> (p *<span class="ty">ReviewPolicy</span>) <span class="fn">CanRead</span>() <span class="ty">bool</span>   { <span class="kw">return</span> <span class="kw">true</span> }
+
+<span class="kw">func</span> (p *<span class="ty">ReviewPolicy</span>) <span class="fn">CanCreate</span>() <span class="ty">bool</span> {
+    <span class="kw">return</span> p.subject.Role != domain.RoleGuest
+}
+
+<span class="kw">func</span> (p *<span class="ty">ReviewPolicy</span>) <span class="fn">CanUpdate</span>() <span class="ty">bool</span> {
+    <span class="kw">if</span> p.subject.Role == domain.RoleAdmin || p.subject.Role == domain.RoleModerator {
+        <span class="kw">return</span> <span class="kw">true</span>
     }
-    <span class="kw">return</span> <span class="kw">false</span>  <span class="cm">// no rule matched: deny by default</span>
+    <span class="kw">if</span> p.review == <span class="kw">nil</span> || p.subject.Role == domain.RoleGuest {
+        <span class="kw">return</span> <span class="kw">false</span>
+    }
+    <span class="kw">return</span> p.review.UserID == p.subject.ID
+}
+
+<span class="kw">func</span> (p *<span class="ty">ReviewPolicy</span>) <span class="fn">CanDelete</span>() <span class="ty">bool</span> {
+    <span class="kw">if</span> p.subject.Role == domain.RoleAdmin || p.subject.Role == domain.RoleModerator {
+        <span class="kw">return</span> <span class="kw">true</span>
+    }
+    <span class="kw">if</span> p.review == <span class="kw">nil</span> || p.subject.Role == domain.RoleGuest {
+        <span class="kw">return</span> <span class="kw">false</span>
+    }
+    <span class="kw">return</span> p.review.UserID == p.subject.ID
 }</code></pre>
 
   <div class="callout">
-    <strong>Why last-match-wins matters:</strong> A moderator's rules include both the user's conditional <code>CanIf(ActionUpdate, ...)</code> and the moderator's unconditional <code>Can(ActionUpdate, ...)</code>. Since the unconditional rule was added <em>after</em> the conditional one, it appears later in the slice and wins during reverse scan &mdash; even when the moderator doesn't own the review.
+    <strong>No rule engine needed:</strong> The moderator override that required careful rule ordering in CanCanCan is now a simple early return: check admin/moderator first, then check ownership. The logic is explicit and reads top to bottom.
   </div>
 
-  <h3>Conditional Rules</h3>
-  <p>When a rule has a <code>Condition</code> closure, the closure is called with the subject and the resource instance. If the condition returns <code>false</code>, the rule is skipped and scanning continues to the next matching rule. This means a conditional rule that doesn't match doesn't block &mdash; it falls through.</p>
+  <h3>BusinessPolicy &amp; CategoryPolicy</h3>
+  <span class="file">internal/authz/business_policy.go</span>
+  <p>Read-only for everyone, full access for admins only:</p>
+  <pre><code><span class="kw">type</span> <span class="ty">BusinessPolicy</span> <span class="kw">struct</span> {
+    subject <span class="ty">Subject</span>
+}
 
-  <h3>The <code>manage</code> Action</h3>
-  <p>The special <code>manage</code> action matches any requested action via <code>matchesAction</code>:</p>
-  <pre><code><span class="kw">func</span> <span class="fn">matchesAction</span>(ruleAction, requested <span class="ty">Action</span>) <span class="ty">bool</span> {
-    <span class="kw">return</span> ruleAction == ActionManage || ruleAction == requested
-}</code></pre>
-  <p>This lets admins declare <code>Can(ActionManage, ResourceBusiness)</code> once instead of four separate rules.</p>
+<span class="kw">func</span> (p *<span class="ty">BusinessPolicy</span>) <span class="fn">CanRead</span>() <span class="ty">bool</span>   { <span class="kw">return</span> <span class="kw">true</span> }
+<span class="kw">func</span> (p *<span class="ty">BusinessPolicy</span>) <span class="fn">CanCreate</span>() <span class="ty">bool</span> { <span class="kw">return</span> p.subject.Role == domain.RoleAdmin }
+<span class="kw">func</span> (p *<span class="ty">BusinessPolicy</span>) <span class="fn">CanUpdate</span>() <span class="ty">bool</span> { <span class="kw">return</span> p.subject.Role == domain.RoleAdmin }
+<span class="kw">func</span> (p *<span class="ty">BusinessPolicy</span>) <span class="fn">CanDelete</span>() <span class="ty">bool</span> { <span class="kw">return</span> p.subject.Role == domain.RoleAdmin }</code></pre>
+
+  <h3>UserPolicy</h3>
+  <span class="file">internal/authz/user_policy.go</span>
+  <p>Admin-only for all actions:</p>
+  <pre><code><span class="kw">type</span> <span class="ty">UserPolicy</span> <span class="kw">struct</span> {
+    subject <span class="ty">Subject</span>
+}
+
+<span class="kw">func</span> (p *<span class="ty">UserPolicy</span>) <span class="fn">CanRead</span>() <span class="ty">bool</span>   { <span class="kw">return</span> p.subject.Role == domain.RoleAdmin }
+<span class="kw">func</span> (p *<span class="ty">UserPolicy</span>) <span class="fn">CanCreate</span>() <span class="ty">bool</span> { <span class="kw">return</span> p.subject.Role == domain.RoleAdmin }
+<span class="kw">func</span> (p *<span class="ty">UserPolicy</span>) <span class="fn">CanUpdate</span>() <span class="ty">bool</span> { <span class="kw">return</span> p.subject.Role == domain.RoleAdmin }
+<span class="kw">func</span> (p *<span class="ty">UserPolicy</span>) <span class="fn">CanDelete</span>() <span class="ty">bool</span> { <span class="kw">return</span> p.subject.Role == domain.RoleAdmin }</code></pre>
 </section>
 
 <section id="handlers">
   <h2>Handler Enforcement</h2>
-  <p>Every mutation handler follows the <strong>load-and-authorize</strong> pattern: parse the ID, load the resource from the database, then call <code>authorize()</code> with the loaded instance.</p>
+  <p>Every mutation handler follows the <strong>load-and-authorize</strong> pattern: parse the ID, load the resource, construct the policy with the subject and the loaded instance, call the policy method, return 403 if denied.</p>
 
   <h3>The authorize() Helper</h3>
   <span class="file">internal/handler/authz.go</span>
+  <p>A thin wrapper that converts a boolean into a 403 response. The handler is responsible for constructing the policy and calling the right method &mdash; this helper just handles the HTTP plumbing:</p>
   <pre><code><span class="kw">func</span> <span class="fn">authorize</span>(w http.<span class="ty">ResponseWriter</span>, r *http.<span class="ty">Request</span>,
-    action authz.<span class="ty">Action</span>, resource authz.<span class="ty">Resource</span>, instance <span class="ty">any</span>,
+    allowed <span class="ty">bool</span>, action <span class="ty">string</span>,
 ) <span class="ty">bool</span> {
-    subject := middleware.<span class="fn">SubjectFromContext</span>(r.<span class="fn">Context</span>())
-    ability := authz.<span class="fn">DefineAbilities</span>(subject)
-    <span class="kw">if</span> err := authz.<span class="fn">Authorize</span>(ability, action, resource, instance); err != nil {
-        <span class="fn">writeError</span>(w, http.StatusForbidden, err.<span class="fn">Error</span>())
+    <span class="kw">if</span> !allowed {
+        <span class="fn">writeError</span>(w, http.StatusForbidden, <span class="st">"access denied: cannot "</span>+action)
         <span class="kw">return</span> <span class="kw">false</span>
     }
     <span class="kw">return</span> <span class="kw">true</span>
@@ -773,8 +788,10 @@
   <h3>Usage in Review Handlers</h3>
   <span class="file">internal/handler/review.go</span>
 
-  <p><strong>Create</strong> &mdash; class-level check (no instance needed):</p>
-  <pre><code><span class="kw">if</span> !<span class="fn">authorize</span>(w, r, authz.ActionCreate, authz.ResourceReview, <span class="kw">nil</span>) {
+  <p><strong>Create</strong> &mdash; class-level check (nil review):</p>
+  <pre><code>subject := middleware.<span class="fn">SubjectFromContext</span>(r.<span class="fn">Context</span>())
+policy := authz.<span class="fn">NewReviewPolicy</span>(subject, <span class="kw">nil</span>)
+<span class="kw">if</span> !<span class="fn">authorize</span>(w, r, policy.<span class="fn">CanCreate</span>(), <span class="st">"create review"</span>) {
     <span class="kw">return</span>
 }</code></pre>
 
@@ -783,7 +800,9 @@
 <span class="kw">if</span> err != <span class="kw">nil</span> { <span class="cm">/* handle error */</span> }
 <span class="kw">if</span> existing == <span class="kw">nil</span> { <span class="cm">/* 404 */</span> }
 
-<span class="kw">if</span> !<span class="fn">authorize</span>(w, r, authz.ActionUpdate, authz.ResourceReview, existing) {
+subject := middleware.<span class="fn">SubjectFromContext</span>(r.<span class="fn">Context</span>())
+policy := authz.<span class="fn">NewReviewPolicy</span>(subject, existing)
+<span class="kw">if</span> !<span class="fn">authorize</span>(w, r, policy.<span class="fn">CanUpdate</span>(), <span class="st">"update review"</span>) {
     <span class="kw">return</span>  <span class="cm">// 403 — not the owner (unless moderator/admin)</span>
 }</code></pre>
 
@@ -791,7 +810,9 @@
   <pre><code>existing, err := h.svc.<span class="fn">GetByID</span>(r.<span class="fn">Context</span>(), reviewID)
 <span class="cm">// ... nil checks ...</span>
 
-<span class="kw">if</span> !<span class="fn">authorize</span>(w, r, authz.ActionDelete, authz.ResourceReview, existing) {
+subject := middleware.<span class="fn">SubjectFromContext</span>(r.<span class="fn">Context</span>())
+policy := authz.<span class="fn">NewReviewPolicy</span>(subject, existing)
+<span class="kw">if</span> !<span class="fn">authorize</span>(w, r, policy.<span class="fn">CanDelete</span>(), <span class="st">"delete review"</span>) {
     <span class="kw">return</span>
 }</code></pre>
 
@@ -812,7 +833,18 @@
 
   <h3>Abilities API</h3>
   <span class="file">GET /api/abilities</span>
-  <p>Returns the caller's class-level permissions. Uses <code>OptionalAuthMiddleware</code> so it works for both guests and authenticated users.</p>
+  <p>Returns the caller's class-level permissions. The handler constructs each policy with a <code>nil</code> record and calls <code>AllowedActions</code>. Uses <code>OptionalAuthMiddleware</code> so it works for both guests and authenticated users.</p>
+  <pre><code><span class="cm">// Handler constructs one policy per resource</span>
+policies := <span class="kw">map</span>[<span class="ty">string</span>]authz.<span class="ty">Policy</span>{
+    <span class="st">"Review"</span>:   authz.<span class="fn">NewReviewPolicy</span>(subject, <span class="kw">nil</span>),
+    <span class="st">"Business"</span>: authz.<span class="fn">NewBusinessPolicy</span>(subject),
+    <span class="st">"Category"</span>: authz.<span class="fn">NewCategoryPolicy</span>(subject),
+    <span class="st">"User"</span>:     authz.<span class="fn">NewUserPolicy</span>(subject),
+}
+<span class="kw">for</span> name, policy := <span class="kw">range</span> policies {
+    result[name] = authz.<span class="fn">AllowedActions</span>(policy)
+}</code></pre>
+
   <pre><code><span class="cm">// Guest response</span>
 {
   <span class="st">"abilities"</span>: {
@@ -827,14 +859,15 @@
 <span class="cm">// Authenticated user response</span>
 {
   <span class="st">"abilities"</span>: {
-    <span class="st">"Review"</span>: [<span class="st">"read"</span>, <span class="st">"create"</span>, <span class="st">"update"</span>, <span class="st">"delete"</span>],
+    <span class="st">"Review"</span>:   [<span class="st">"read"</span>, <span class="st">"create"</span>],
+    <span class="st">"Business"</span>: [<span class="st">"read"</span>],
     ...
   },
   <span class="st">"role"</span>: <span class="st">"user"</span>
 }</code></pre>
 
   <div class="callout">
-    <strong>Class vs. instance abilities:</strong> The API returns class-level abilities (without an instance). For users, <code>update</code> and <code>delete</code> appear because the conditional rule evaluates to <code>true</code> when <code>instance</code> is <code>nil</code>... no, actually <code>AllowedActions</code> passes <code>nil</code> which makes the closure return <code>false</code> (type assertion fails). But since the rules are checked in reverse and the conditional rule skips on failure, it falls through. The frontend handles ownership checks locally by comparing <code>user.id</code> with <code>review.user_id</code>.
+    <strong>Class vs. instance abilities:</strong> With a <code>nil</code> review, <code>ReviewPolicy.CanUpdate()</code> returns <code>false</code> for regular users (no instance to check ownership against). So users see only <code>["read", "create"]</code> in the API response. The frontend handles instance-level visibility by comparing <code>user.id</code> with <code>review.user_id</code> locally.
   </div>
 
   <h3>useAbilities Hook</h3>
@@ -906,29 +939,29 @@
       <p><code>h.svc.GetByID(ctx, reviewID)</code> returns the review, which was written by user-B.</p>
     </li>
     <li>
-      <strong>Handler calls authorize()</strong>
-      <p><code>authorize(w, r, ActionDelete, ResourceReview, existing)</code></p>
+      <strong>Handler constructs ReviewPolicy</strong>
+      <p><code>authz.NewReviewPolicy(Subject{ID: "user-A", Role: "user"}, existing)</code></p>
     </li>
     <li>
-      <strong>SubjectFromContext builds Subject</strong>
-      <p><code>Subject{ID: "user-A", Role: "user"}</code></p>
+      <strong>Handler calls policy.CanDelete()</strong>
+      <p>First check: <code>Role == Admin || Role == Moderator</code> &rarr; <code>false</code> (role is "user").</p>
     </li>
     <li>
-      <strong>DefineAbilities builds rules</strong>
-      <p>For a <code>user</code> role: 3 read rules + 1 create rule + 2 conditional (update/delete own) rules = 6 rules total.</p>
+      <strong>Ownership check</strong>
+      <p><code>review != nil</code> &rarr; <code>true</code>. <code>review.UserID == subject.ID</code> &rarr; <code>"user-B" != "user-A"</code> &rarr; <code>false</code>.</p>
     </li>
     <li>
-      <strong>Allowed scans rules in reverse</strong>
-      <p>Rule 6 (CanIf delete Review): condition checks <code>review.UserID == subject.ID</code> &rarr; <code>"user-B" != "user-A"</code> &rarr; <code>false</code>. Condition didn't match, skip. No more matching rules found.</p>
+      <strong>CanDelete() returns false</strong>
+      <p>The method returns <code>false</code>. No rule engine, no scanning &mdash; a direct boolean result.</p>
     </li>
     <li>
-      <strong>Default deny</strong>
-      <p><code>Allowed</code> returns <code>false</code>. <code>Authorize</code> returns an <code>AccessDeniedError</code>. Handler writes <code>403 Forbidden</code>: <code>{"error": "access denied: cannot delete Review"}</code></p>
+      <strong>authorize() writes 403</strong>
+      <p><code>authorize(w, r, false, "delete review")</code> writes <code>403 Forbidden</code>: <code>{"error": "access denied: cannot delete review"}</code></p>
     </li>
   </ol>
 
   <div class="callout">
-    <strong>Compare with a moderator:</strong> If the same request came from a moderator, <code>DefineAbilities</code> would add two more rules: unconditional <code>Can(ActionUpdate, ResourceReview)</code> and <code>Can(ActionDelete, ResourceReview)</code>. The reverse scan hits the unconditional delete rule first (it was added after the conditional one), returns <code>true</code>, and the delete succeeds.
+    <strong>Compare with a moderator:</strong> If the same request came from a moderator, <code>CanDelete()</code> would hit the first check: <code>Role == Moderator</code> &rarr; <code>true</code>. It returns immediately without ever checking ownership. The logic is the same as before, but now it reads as a plain if/else chain instead of relying on rule ordering.
   </div>
 </section>
 
