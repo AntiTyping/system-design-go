@@ -57,7 +57,9 @@ func (h *ReviewHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !authorize(w, r, authz.ActionCreate, authz.ResourceReview, nil) {
+	subject := middleware.SubjectFromContext(r.Context())
+	policy := authz.NewReviewPolicy(subject, nil)
+	if !authorize(w, r, policy.CanCreate(), "create review") {
 		return
 	}
 
@@ -110,7 +112,9 @@ func (h *ReviewHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !authorize(w, r, authz.ActionUpdate, authz.ResourceReview, existing) {
+	subject := middleware.SubjectFromContext(r.Context())
+	policy := authz.NewReviewPolicy(subject, existing)
+	if !authorize(w, r, policy.CanUpdate(), "update review") {
 		return
 	}
 
@@ -153,7 +157,9 @@ func (h *ReviewHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !authorize(w, r, authz.ActionDelete, authz.ResourceReview, existing) {
+	subject := middleware.SubjectFromContext(r.Context())
+	policy := authz.NewReviewPolicy(subject, existing)
+	if !authorize(w, r, policy.CanDelete(), "delete review") {
 		return
 	}
 
