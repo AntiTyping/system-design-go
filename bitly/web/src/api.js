@@ -23,10 +23,14 @@ export const api = {
   login: (email, password) =>
     request('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
 
-  createUrl: (url, expiresAt) =>
+  createUrl: (url, customAlias, expiresAt) =>
     request('/urls', {
       method: 'POST',
-      body: JSON.stringify({ url, ...(expiresAt ? { expires_at: expiresAt } : {}) }),
+      body: JSON.stringify({
+        url,
+        ...(customAlias ? { custom_alias: customAlias } : {}),
+        ...(expiresAt ? { expires_at: expiresAt } : {}),
+      }),
     }),
 
   listUrls: (page = 1, limit = 20) =>

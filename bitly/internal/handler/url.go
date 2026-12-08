@@ -22,8 +22,9 @@ func NewURLHandler(urlSvc *service.URLService, clickSvc *service.ClickService) *
 }
 
 type createURLRequest struct {
-	URL       string     `json:"url"`
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	URL         string     `json:"url"`
+	CustomAlias string     `json:"custom_alias,omitempty"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
 }
 
 func (h *URLHandler) Create(w http.ResponseWriter, r *http.Request) {
@@ -38,9 +39,26 @@ func (h *URLHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.CustomAlias != "" {
+		if len(req.CustomAlias) < 3 || len(req.CustomAlias) > 10 {
+			writeError(w, http.StatusBadRequest, "custom alias must be 3-10 characters")
+			return
+		}
+		for _, c := range req.CustomAlias {
+			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+				writeError(w, http.StatusBadRequest, "custom alias must be alphanumeric")
+				return
+			}
+		}
+	}
+
 	userID := middleware.UserIDFromContext(r.Context())
-	u, err := h.urlSvc.Create(r.Context(), req.URL, &userID, req.ExpiresAt)
+	u, err := h.urlSvc.Create(r.Context(), req.URL, &userID, req.ExpiresAt, req.CustomAlias)
 	if err != nil {
+		if err.Error() == "alias already taken" {
+			writeError(w, http.StatusConflict, "custom alias is already taken")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to create short URL")
 		return
 	}

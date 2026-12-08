@@ -668,6 +668,11 @@ tr:last-child td { border-bottom: none; }
 </div>
 <div class="user-story">
   <span class="actor">As a user,</span>
+  <span class="action">I can create a short URL with a custom alias so I can use a memorable, branded short link.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
   <span class="action">I can list all my short URLs so I can manage and review them.</span>
   <span class="auth-badge auth">Auth</span>
 </div>
@@ -691,6 +696,8 @@ tr:last-child td { border-bottom: none; }
       <li>Generate unique 7-character Base62 short codes</li>
       <li>Cryptographically random codes via <code>crypto/rand</code></li>
       <li>Retry up to 3 times on collision</li>
+      <li>Optional custom alias: user-chosen short code (3–10 alphanumeric chars)</li>
+      <li>Custom alias validated for format and checked for availability</li>
       <li>Optional expiration time on URLs</li>
       <li>Expired URLs return 404 on redirect</li>
     </ul>

@@ -45,7 +45,30 @@ func NewURLService(repo domain.URLRepository, clickRepo domain.ClickRepository, 
 	return svc
 }
 
-func (s *URLService) Create(ctx context.Context, originalURL string, userID *uuid.UUID, expiresAt *time.Time) (*domain.URL, error) {
+func (s *URLService) Create(ctx context.Context, originalURL string, userID *uuid.UUID, expiresAt *time.Time, customAlias string) (*domain.URL, error) {
+	if customAlias != "" {
+		u := &domain.URL{
+			ID:          uuid.New(),
+			ShortCode:   customAlias,
+			OriginalURL: originalURL,
+			UserID:      userID,
+			ExpiresAt:   expiresAt,
+		}
+
+		if err := s.repo.Create(ctx, u); err != nil {
+			if err.Error() == "short code already exists" {
+				return nil, errors.New("alias already taken")
+			}
+			return nil, err
+		}
+
+		if data, err := json.Marshal(u.OriginalURL); err == nil {
+			_ = s.cache.Set(ctx, fmt.Sprintf("url:%s", customAlias), data, urlCacheTTL)
+		}
+
+		return u, nil
+	}
+
 	var lastErr error
 	for i := 0; i < maxRetries; i++ {
 		code := generateShortCode()
