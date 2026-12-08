@@ -11,6 +11,7 @@ export default function Dashboard() {
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [newUrl, setNewUrl] = useState('');
+  const [customAlias, setCustomAlias] = useState('');
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(null);
@@ -39,8 +40,9 @@ export default function Dashboard() {
     setError('');
     setCreating(true);
     try {
-      await api.createUrl(newUrl);
+      await api.createUrl(newUrl, customAlias || undefined);
       setNewUrl('');
+      setCustomAlias('');
       setPage(1);
       await fetchUrls();
     } catch (err) {
@@ -89,6 +91,15 @@ export default function Dashboard() {
           placeholder="Paste a long URL here…"
           required
           className="create-input"
+        />
+        <input
+          type="text"
+          value={customAlias}
+          onChange={e => setCustomAlias(e.target.value)}
+          placeholder="Custom alias (optional)"
+          pattern="[a-zA-Z0-9]{3,10}"
+          title="3-10 alphanumeric characters"
+          className="alias-input"
         />
         <button type="submit" className="btn btn-primary" disabled={creating}>
           {creating ? 'Shortening…' : 'Shorten'}

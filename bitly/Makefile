@@ -30,7 +30,7 @@ lint: vet
 up:
 	docker compose up -d
 	@echo "Opening http://localhost:81 ..."
-	@open http://localhost:81
+	@open http://localhost:5173/
 
 down:
 	docker compose down

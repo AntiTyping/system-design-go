@@ -238,9 +238,11 @@ input:focus {
   display: flex;
   gap: 10px;
   margin-bottom: 24px;
+  flex-wrap: wrap;
 }
 .create-input {
-  flex: 1;
+  flex: 2;
+  min-width: 200px;
   padding: 10px 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -249,10 +251,22 @@ input:focus {
   background: var(--bg);
   color: var(--fg);
 }
-.create-input:focus {
+.create-input:focus,
+.alias-input:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.alias-input {
+  flex: 1;
+  min-width: 150px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--fg);
 }
 
 .url-list {
