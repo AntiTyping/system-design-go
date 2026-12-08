@@ -29,6 +29,8 @@ lint: vet
 # --- Docker Compose ---
 up:
 	docker compose up -d
+	@echo "Opening http://localhost:81 ..."
+	@open http://localhost:81
 
 down:
 	docker compose down

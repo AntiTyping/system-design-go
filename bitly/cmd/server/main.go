@@ -77,6 +77,20 @@ func main() {
 		MaxAge:           300,
 	}))
 
+	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"service":"bitly","version":"1.0.0","endpoints":{` +
+			`"health":"GET /health",` +
+			`"redirect":"GET /{shortCode}",` +
+			`"register":"POST /api/auth/register",` +
+			`"login":"POST /api/auth/login",` +
+			`"create_url":"POST /api/urls",` +
+			`"list_urls":"GET /api/urls",` +
+			`"delete_url":"DELETE /api/urls/{id}",` +
+			`"url_stats":"GET /api/urls/{id}/stats"` +
+			`}}`))
+	})
+
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		w.Write([]byte(`{"status":"ok"}`))
