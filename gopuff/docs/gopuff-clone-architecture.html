@@ -613,13 +613,14 @@ tr:last-child td { border-bottom: none; }
 </nav>
 
 <h1>GoPuff Clone Architecture</h1>
-<p class="subtitle">Instant delivery from dark stores — React, Go, PostgreSQL + PostGIS, Redis, WebSocket, Nginx</p>
+<p class="subtitle">Instant delivery from dark stores — React, Go, PostgreSQL + PostGIS, Redis, Kafka, WebSocket, Nginx</p>
 
 <div class="tech-stack">
   <span class="tag primary">React</span>
   <span class="tag primary">Go</span>
   <span class="tag primary">PostgreSQL + PostGIS</span>
   <span class="tag primary">Redis</span>
+  <span class="tag primary">Kafka</span>
   <span class="tag">WebSocket</span>
   <span class="tag">Nginx</span>
   <span class="tag">JWT</span>
@@ -760,7 +761,7 @@ tr:last-child td { border-bottom: none; }
     <h4>Order Fulfillment</h4>
     <ul>
       <li>Order state machine: PLACED → PICKING → PICKED → PACKED → DRIVER_ASSIGNED → OUT_FOR_DELIVERY → DELIVERED</li>
-      <li>Picker queue via Redis List (BRPOP for instant assignment)</li>
+      <li>Fulfillment tasks via Kafka topic (durable task delivery with consumer crash recovery)</li>
       <li>Partial fulfillment when picker flags items as out-of-stock</li>
       <li>Driver assignment from per-store available driver pool</li>
       <li>Cancellation at any stage with inventory restoration</li>
@@ -770,7 +771,7 @@ tr:last-child td { border-bottom: none; }
   <div class="req-card">
     <h4>Delivery &amp; Tracking</h4>
     <ul>
-      <li>Real-time order status updates via WebSocket</li>
+      <li>Real-time order status updates via Kafka order events → WebSocket push</li>
       <li>Driver location tracking during delivery (Redis GEO)</li>
       <li>Dynamic ETA estimation based on queue depth, pick time, and distance</li>
       <li>Delivery confirmation with timestamp</li>
@@ -788,7 +789,7 @@ tr:last-child td { border-bottom: none; }
       <li>Browse catalog &lt; 50ms (Redis HGETALL for availability)</li>
       <li>Add to cart &lt; 10ms (single Redis HINCRBY)</li>
       <li>Checkout &lt; 200ms (Lua script + PostgreSQL INSERT)</li>
-      <li>Order status push &lt; 100ms (Redis Pub/Sub → WebSocket)</li>
+      <li>Order status push &lt; 200ms (Kafka → Notification Svc → WebSocket)</li>
       <li>Redis single-thread handles 100K+ ops/sec</li>
     </ul>
   </div>
@@ -809,7 +810,7 @@ tr:last-child td { border-bottom: none; }
     <ul>
       <li>Data naturally partitioned by store — one Redis hash per store</li>
       <li>Stateless API servers behind Nginx</li>
-      <li>WebSocket servers scale horizontally with Redis Pub/Sub</li>
+      <li>Kafka partitions scale linearly; WebSocket servers scale horizontally</li>
       <li>No cross-store queries — each store is self-contained</li>
     </ul>
   </div>
@@ -817,9 +818,9 @@ tr:last-child td { border-bottom: none; }
   <div class="req-card">
     <h4>Reliability &amp; Data Integrity</h4>
     <ul>
-      <li>Redis AOF + RDB persistence for sub-second durability</li>
+      <li>Kafka events are durable — survive broker restarts, consumer crash recovery via offset commit</li>
       <li>PostgreSQL as durable source of truth</li>
-      <li>Write-behind sync: Redis → PostgreSQL every 30 seconds</li>
+      <li>Kafka-driven inventory sync: Redis → Kafka → PostgreSQL (near-real-time)</li>
       <li>Lua scripts guarantee atomic multi-item checkout (no overselling)</li>
       <li>Compensating transactions restore inventory on checkout failure</li>
     </ul>
@@ -840,6 +841,7 @@ tr:last-child td { border-bottom: none; }
         <tr><td>Peak orders/hour</td><td>~2,000</td><td>~0.6/sec — PostgreSQL handles easily</td></tr>
         <tr><td>Cart operations</td><td>~10K/min peak</td><td>Redis HINCRBY at ~167/sec — trivial load</td></tr>
         <tr><td>Inventory checks</td><td>~50K/min peak</td><td>Redis HGETALL at ~833/sec — well under capacity</td></tr>
+        <tr><td>Kafka events</td><td>~5K/min peak</td><td>Order + inventory + fulfillment events — Kafka handles millions/sec</td></tr>
         <tr><td>Delivery radius</td><td>5–10 km</td><td>PostGIS ST_DWithin for store assignment</td></tr>
       </tbody>
     </table>
@@ -1006,7 +1008,8 @@ tr:last-child td { border-bottom: none; }
 <h3>Key Design Decisions</h3>
 <ul>
   <li><strong>Cart lives ONLY in Redis</strong> — it's ephemeral, high-frequency (add/remove constantly), and has a natural TTL. No PostgreSQL writes for abandoned carts.</li>
-  <li><strong>Inventory dual-write: Redis (hot) + PostgreSQL (cold)</strong> — Redis for real-time atomic operations during cart/checkout; PostgreSQL as durable source of truth. Write-behind sync every 30 seconds.</li>
+  <li><strong>Inventory dual-write: Redis (hot) + PostgreSQL (cold)</strong> — Redis for real-time atomic operations during cart/checkout; PostgreSQL as durable source of truth. Kafka-driven inventory sync replaces polling.</li>
+  <li><strong>Kafka event schemas</strong> — <code>OrderEvent</code> (order state transitions), <code>FulfillmentTask</code> (pick/pack/driver-assign tasks), and <code>InventoryEvent</code> (stock changes) are event schemas on Kafka topics, not stored in PostgreSQL.</li>
   <li><strong>Store assignment is determined once</strong> — when a customer provides their address, we assign the nearest store and show only that store's catalog. No cross-store queries.</li>
   <li><strong>Per-store partitioning</strong> — each store has its own Redis hash (<code>inventory:{store_id}</code>), its own picker queue, its own driver pool. Natural data isolation.</li>
 </ul>
@@ -1084,7 +1087,7 @@ tr:last-child td { border-bottom: none; }
   <div class="endpoint">
     <span class="method post">POST</span>
     <span class="endpoint-path">/api/orders</span>
-    <span class="endpoint-desc">— Checkout: Lua atomic decrement → PG insert → picker queue</span>
+    <span class="endpoint-desc">— Checkout: Lua atomic decrement → PG insert → Kafka events</span>
   </div>
   <div class="endpoint">
     <span class="method get">GET</span>
@@ -1113,7 +1116,7 @@ tr:last-child td { border-bottom: none; }
   <div class="endpoint">
     <span class="method get">GET</span>
     <span class="endpoint-path">/api/picker/orders</span>
-    <span class="endpoint-desc">— Current assigned order (BRPOP from queue)</span>
+    <span class="endpoint-desc">— Current assigned order (Kafka consumer)</span>
   </div>
   <div class="endpoint">
     <span class="method put">PUT</span>
@@ -1192,7 +1195,7 @@ tr:last-child td { border-bottom: none; }
 <h3>System Architecture</h3>
 
 <div style="overflow-x: auto; margin: 1.5rem 0;">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 680" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 780" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
   <style>
     .box { rx: 8; ry: 8; stroke-width: 2; }
     .client-box { fill: var(--accent-soft); stroke: var(--accent); }
@@ -1202,6 +1205,7 @@ tr:last-child td { border-bottom: none; }
     .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
     .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
     .redis-box { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; }
+    .kafka-box { fill: color-mix(in srgb, var(--accent) 12%, var(--bg-raised)); stroke: var(--accent); stroke-width: 3; }
     .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
     .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
     .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
@@ -1233,8 +1237,11 @@ tr:last-child td { border-bottom: none; }
   <text x="20" y="420" class="section-label">Data Stores</text>
   <line x1="115" y1="416" x2="860" y2="416" class="section-line"/>
 
-  <text x="20" y="580" class="section-label">Background</text>
-  <line x1="115" y1="576" x2="860" y2="576" class="section-line"/>
+  <text x="20" y="580" class="section-label">Event Backbone</text>
+  <line x1="140" y1="576" x2="860" y2="576" class="section-line"/>
+
+  <text x="20" y="680" class="section-label">Consumers</text>
+  <line x1="115" y1="676" x2="860" y2="676" class="section-line"/>
 
   <!-- Client Tier -->
   <rect x="230" y="44" width="180" height="52" class="box client-box"/>
@@ -1300,16 +1307,16 @@ tr:last-child td { border-bottom: none; }
   <text x="725" y="386" class="label-sm">Auth Svc</text>
 
   <!-- Data Stores — Redis prominent -->
-  <rect x="300" y="435" width="280" height="80" class="box redis-box"/>
-  <text x="440" y="460" class="label-bold">Redis</text>
-  <text x="440" y="476" class="label-xs">Inventory hashes · Cart · Queues</text>
-  <text x="440" y="490" class="label-xs">Pub/Sub · Driver GEO · Rate limits</text>
-  <text x="440" y="504" class="label-sm">:6379</text>
+  <rect x="300" y="435" width="280" height="70" class="box redis-box"/>
+  <text x="440" y="457" class="label-bold">Redis</text>
+  <text x="440" y="473" class="label-xs">Inventory hashes · Cart · Driver GEO</text>
+  <text x="440" y="487" class="label-xs">Rate limits · Available drivers</text>
+  <text x="440" y="500" class="label-sm">:6379</text>
 
-  <rect x="60" y="440" width="200" height="70" class="box store-box"/>
-  <text x="160" y="466" class="label-bold">PostgreSQL + PostGIS</text>
-  <text x="160" y="482" class="label-xs">Source of truth · Geofencing</text>
-  <text x="160" y="498" class="label-sm">:5432</text>
+  <rect x="60" y="440" width="200" height="60" class="box store-box"/>
+  <text x="160" y="462" class="label-bold">PostgreSQL + PostGIS</text>
+  <text x="160" y="478" class="label-xs">Source of truth · Geofencing</text>
+  <text x="160" y="492" class="label-sm">:5432</text>
 
   <!-- Arrows: Services → Stores -->
   <line x1="115" y1="398" x2="140" y2="438" class="arrow"/>
@@ -1319,32 +1326,60 @@ tr:last-child td { border-bottom: none; }
   <line x1="605" y1="398" x2="500" y2="433" class="arrow"/>
   <line x1="350" y1="398" x2="160" y2="438" class="arrow" style="stroke-dasharray: 4 3;"/>
 
-  <!-- WebSocket → Redis Pub/Sub -->
-  <line x1="620" y1="304" x2="560" y2="433" class="arrow-data"/>
-  <text x="610" y="380" class="label-xs">Pub/Sub</text>
+  <!-- Event Backbone — Kafka -->
+  <rect x="120" y="590" width="640" height="70" class="box kafka-box"/>
+  <text x="440" y="612" class="label-bold">Apache Kafka (KRaft)</text>
+  <text x="440" y="628" class="label-xs">order.events · fulfillment.tasks · inventory.events</text>
+  <text x="440" y="644" class="label-sm">:9092</text>
 
-  <!-- Background Workers -->
-  <rect x="100" y="592" width="260" height="48" class="box worker-box"/>
-  <text x="230" y="612" class="label-bold">Inventory Sync Worker</text>
-  <text x="230" y="628" class="label-xs">Redis → PostgreSQL · every 30s</text>
+  <!-- Arrows: API → Kafka -->
+  <line x1="350" y1="398" x2="350" y2="588" class="arrow-data"/>
+  <text x="380" y="540" class="label-xs">publish events</text>
 
-  <rect x="420" y="592" width="260" height="48" class="box worker-box"/>
-  <text x="550" y="612" class="label-bold">Cart Expiry Handler</text>
-  <text x="550" y="628" class="label-xs">Restores inventory on cart TTL expiry</text>
+  <!-- Arrow: WebSocket ← Kafka -->
+  <line x1="620" y1="304" x2="620" y2="588" class="arrow-data"/>
+  <text x="655" y="460" class="label-xs">order.events</text>
 
-  <!-- Arrows: Workers → Stores -->
-  <path d="M230,592 L230,530 Q230,520 200,515 L200,510" class="arrow-data"/>
-  <text x="260" y="556" class="label-xs">Write-behind</text>
-  <path d="M300,616 L380,616 Q400,616 440,530 L440,515" class="arrow-data"/>
-  <text x="420" y="558" class="label-xs">HINCRBY restore</text>
+  <!-- Background Consumers -->
+  <rect x="40" y="694" width="180" height="48" class="box worker-box"/>
+  <text x="130" y="714" class="label-bold">Notification Svc</text>
+  <text x="130" y="730" class="label-xs">order.events → WebSocket push</text>
+
+  <rect x="240" y="694" width="180" height="48" class="box worker-box"/>
+  <text x="330" y="714" class="label-bold">Inventory Sync</text>
+  <text x="330" y="730" class="label-xs">inventory.events → PostgreSQL</text>
+
+  <rect x="440" y="694" width="180" height="48" class="box worker-box"/>
+  <text x="530" y="714" class="label-bold">Fulfillment Workers</text>
+  <text x="530" y="730" class="label-xs">fulfillment.tasks → pick/pack/drive</text>
+
+  <rect x="640" y="694" width="180" height="48" class="box worker-box"/>
+  <text x="730" y="714" class="label-bold">Analytics Svc</text>
+  <text x="730" y="730" class="label-xs">all topics → metrics</text>
+
+  <!-- Cart Expiry (still Redis) -->
+  <rect x="630" y="435" width="200" height="60" class="box worker-box"/>
+  <text x="730" y="457" class="label-bold">Cart Expiry Handler</text>
+  <text x="730" y="473" class="label-xs">Restores inventory on</text>
+  <text x="730" y="487" class="label-xs">cart TTL expiry (Redis)</text>
+
+  <!-- Arrows: Kafka → Consumers -->
+  <line x1="200" y1="660" x2="140" y2="692" class="arrow-data"/>
+  <line x1="350" y1="660" x2="330" y2="692" class="arrow-data"/>
+  <line x1="500" y1="660" x2="530" y2="692" class="arrow-data"/>
+  <line x1="650" y1="660" x2="720" y2="692" class="arrow-data"/>
+
+  <!-- Arrow: Inventory Sync → PostgreSQL -->
+  <path d="M330,742 L330,760 Q330,768 200,768 Q70,768 70,510 L70,500" class="arrow-data"/>
+  <text x="140" y="765" class="label-xs">sync</text>
 </svg>
 </div>
 
 <h3>Request Flow</h3>
 <p><strong>Read path</strong> (browse catalog): Customer → Nginx → Go API → rate limiter → handler calls Catalog Svc → service reads product data from PostgreSQL + stock counts from Redis HGETALL <code>inventory:{store_id}</code> → merges availability into product response → returns.</p>
 <p><strong>Write path</strong> (add to cart): Customer → Nginx → Go API → auth middleware → Cart Svc → Redis HINCRBY <code>inventory:{store_id}</code> product_id -1 → check result >= 0 → Redis HSET <code>cart:{customer_id}</code> → EXPIRE 15min → returns. Entirely Redis — no PostgreSQL hit.</p>
-<p><strong>Checkout path</strong>: Customer → Go API → Cart Svc reads cart from Redis → Order Svc executes Lua script on Redis (atomic multi-item validation + decrement) → on success: PostgreSQL INSERT order + items → Redis LPUSH <code>picker_queue:{store_id}</code> → Redis DEL cart → Redis PUBLISH order status → WebSocket pushes to customer.</p>
-<p><strong>Fulfillment path</strong>: Picker calls BRPOP on <code>picker_queue:{store_id}</code> → gets order → picks items → marks complete → order status PACKED → Redis SPOP from <code>available_drivers:{store_id}</code> → driver assigned → WebSocket pushes to customer at each step.</p>
+<p><strong>Checkout path</strong>: Customer → Go API → Cart Svc reads cart from Redis → Order Svc executes Lua script on Redis (atomic multi-item validation + decrement) → on success: PostgreSQL INSERT order + items → Kafka produce to <code>order.events</code> + <code>fulfillment.tasks</code> + <code>inventory.events</code> → Redis DEL cart → Notification Svc consumes order event → WebSocket pushes to customer.</p>
+<p><strong>Fulfillment path</strong>: Fulfillment Worker consumes <code>fulfillment.tasks</code> from Kafka → assigns PickTask to picker → picker picks items → marks complete → order status PACKED → Kafka DriverAssignTask → Redis SPOP from <code>available_drivers:{store_id}</code> → driver assigned → Kafka order.events at each step → Notification Svc → WebSocket pushes to customer.</p>
 
 <h3>Component Responsibilities</h3>
 
@@ -1354,12 +1389,14 @@ tr:last-child td { border-bottom: none; }
     <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
   </thead>
   <tbody>
-    <tr><td><strong>Redis</strong></td><td>Real-time inventory, cart, picker/driver queues, Pub/Sub, rate limits</td><td>Atomic HINCRBY for inventory; Lua scripts for multi-item checkout; BRPOP for instant picker assignment; 100K+ ops/sec</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Real-time inventory, cart, driver GEO, available drivers, rate limits</td><td>Atomic HINCRBY for inventory; Lua scripts for multi-item checkout; GEO for driver location; 100K+ ops/sec</td></tr>
+    <tr><td><strong>Kafka</strong></td><td>Event streaming: order events, fulfillment tasks, inventory events</td><td>Durable event delivery with consumer crash recovery; fan-out to multiple independent consumers; partitioned by store_id</td></tr>
     <tr><td><strong>PostgreSQL + PostGIS</strong></td><td>Durable source of truth, geofencing, order history</td><td>ACID transactions for orders; PostGIS for delivery zone containment; reliable persistence</td></tr>
-    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, HTTP handlers</td><td>Stateless — horizontally scalable; orchestrates Redis + PostgreSQL</td></tr>
-    <tr><td><strong>Go WebSocket Server</strong></td><td>Real-time order tracking, driver location push</td><td>Persistent connections; Redis Pub/Sub for multi-instance broadcasting</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, HTTP handlers, Kafka producer</td><td>Stateless — horizontally scalable; orchestrates Redis + PostgreSQL + Kafka</td></tr>
+    <tr><td><strong>Notification Svc</strong></td><td>Kafka order.events consumer → WebSocket push</td><td>Decoupled from API; horizontally scalable via consumer groups; durable delivery</td></tr>
+    <tr><td><strong>Fulfillment Workers</strong></td><td>Kafka fulfillment.tasks consumer → picker/driver assignment</td><td>At-least-once delivery; crash recovery via offset commit; partitioned per-store</td></tr>
+    <tr><td><strong>Inventory Sync Consumer</strong></td><td>Kafka inventory.events → PostgreSQL sync</td><td>Near-real-time (&lt; 2s); no events lost on consumer crash</td></tr>
     <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static files</td><td>Routes /api/* to API, /ws to WebSocket; serves React build</td></tr>
-    <tr><td><strong>Inventory Sync Worker</strong></td><td>Write-behind: Redis → PostgreSQL every 30s</td><td>Keeps PostgreSQL in sync without blocking hot path</td></tr>
     <tr><td><strong>Cart Expiry Handler</strong></td><td>Restores inventory when cart TTL expires</td><td>Prevents inventory from being held by abandoned carts</td></tr>
     <tr><td><strong>React SPA</strong></td><td>Customer, picker, and driver views</td><td>Role-based routing; WebSocket for real-time updates</td></tr>
   </tbody>
@@ -1485,8 +1522,8 @@ tr:last-child td { border-bottom: none; }
   <line x1="460" y1="120" x2="488" y2="120" class="c-arr"/>
 
   <rect x="490" y="100" width="130" height="40" class="c-box c-active"/>
-  <text x="555" y="118" class="c-label">Redis LPUSH</text>
-  <text x="555" y="130" class="c-sub">picker_queue</text>
+  <text x="555" y="118" class="c-label">Kafka Produce</text>
+  <text x="555" y="130" class="c-sub">fulfillment.tasks</text>
 
   <!-- Failure path -->
   <rect x="330" y="180" width="130" height="40" class="c-box c-active"/>
@@ -1526,14 +1563,14 @@ tr:last-child td { border-bottom: none; }
   <line x1="110" y1="55" x2="128" y2="55" class="f-arr"/>
 
   <rect x="130" y="30" width="100" height="50" class="f-box f-active"/>
-  <text x="180" y="50" class="f-label">Picker Queue</text>
-  <text x="180" y="65" class="f-sub">Redis LPUSH</text>
+  <text x="180" y="50" class="f-label">Kafka Topic</text>
+  <text x="180" y="65" class="f-sub">fulfillment.tasks</text>
 
   <line x1="230" y1="55" x2="248" y2="55" class="f-arr"/>
 
   <rect x="250" y="30" width="100" height="50" class="f-box f-active"/>
   <text x="300" y="50" class="f-label">PICKING</text>
-  <text x="300" y="65" class="f-sub">BRPOP assign</text>
+  <text x="300" y="65" class="f-sub">Kafka consumer</text>
 
   <line x1="350" y1="55" x2="368" y2="55" class="f-arr"/>
 
@@ -1544,8 +1581,8 @@ tr:last-child td { border-bottom: none; }
   <line x1="460" y1="55" x2="478" y2="55" class="f-arr"/>
 
   <rect x="480" y="30" width="100" height="50" class="f-box f-active"/>
-  <text x="530" y="50" class="f-label">Driver Queue</text>
-  <text x="530" y="65" class="f-sub">Redis LPUSH</text>
+  <text x="530" y="50" class="f-label">Kafka Topic</text>
+  <text x="530" y="65" class="f-sub">fulfillment.tasks</text>
 
   <line x1="580" y1="55" x2="598" y2="55" class="f-arr"/>
 
@@ -1556,7 +1593,7 @@ tr:last-child td { border-bottom: none; }
   <!-- WebSocket notifications -->
   <rect x="250" y="140" width="260" height="40" class="f-box f-active"/>
   <text x="380" y="158" class="f-label">WebSocket → Customer</text>
-  <text x="380" y="170" class="f-sub">status push at every transition</text>
+  <text x="380" y="170" class="f-sub">Kafka order.events → push at every transition</text>
 
   <line x1="65" y1="80" x2="300" y2="138" class="f-arr" style="stroke-dasharray: 5 3;"/>
   <line x1="300" y1="80" x2="340" y2="138" class="f-arr" style="stroke-dasharray: 5 3;"/>
@@ -1600,8 +1637,8 @@ tr:last-child td { border-bottom: none; }
   <line x1="460" y1="42" x2="488" y2="42" class="d-arr"/>
 
   <rect x="490" y="20" width="130" height="44" class="d-box d-active"/>
-  <text x="555" y="38" class="d-label">Redis PUBLISH</text>
-  <text x="555" y="52" class="d-sub">order:{id}:status</text>
+  <text x="555" y="38" class="d-label">Kafka Produce</text>
+  <text x="555" y="52" class="d-sub">order.events</text>
 
   <line x1="555" y1="64" x2="555" y2="98" class="d-arr"/>
 
@@ -1640,11 +1677,11 @@ tr:last-child td { border-bottom: none; }
   </a>
   <a class="dd-link" href="#dd-fulfillment">
     <span class="dd-num">5.3</span>
-    <span><span class="dd-title">Order Fulfillment</span><br><span class="dd-desc">Picker queues, driver pool, state machine</span></span>
+    <span><span class="dd-title">Order Fulfillment</span><br><span class="dd-desc">Kafka fulfillment tasks, driver pool, state machine</span></span>
   </a>
   <a class="dd-link" href="#dd-delivery">
     <span class="dd-num">5.4</span>
-    <span><span class="dd-title">Delivery &amp; Tracking</span><br><span class="dd-desc">WebSocket, ETA estimation, driver location</span></span>
+    <span><span class="dd-title">Delivery &amp; Tracking</span><br><span class="dd-desc">Kafka events → WebSocket, ETA estimation, driver location</span></span>
   </a>
   <a class="dd-link" href="#dd-architecture">
     <span class="dd-num">5.5</span>
@@ -1663,7 +1700,7 @@ tr:last-child td { border-bottom: none; }
   <ul>
     <li><span class="tag-fr">FR</span> <b>Catalog &amp; Inventory</b> — Real-time stock counts, per-store availability, low-stock alerts</li>
     <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Browse catalog &lt; 50ms with Redis HGETALL</li>
-    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — No overselling via atomic HINCRBY; write-behind sync for durability</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — No overselling via atomic HINCRBY; Kafka-driven inventory sync for durability</li>
   </ul>
 </div>
 
@@ -1782,40 +1819,37 @@ func (s *InventoryService) AtomicCheckout(ctx context.Context, storeID uuid.UUID
 
 <p>The tradeoff is clear: Redis is 20-100× faster for inventory operations but is volatile. We solve this with the write-behind sync pattern — Redis for speed, PostgreSQL for durability.</p>
 
-<h4>Inventory Sync — Write-Behind Pattern</h4>
+<h4>Inventory Sync — Kafka-Driven Pattern</h4>
 
-<p>A background goroutine syncs Redis inventory back to PostgreSQL every 30 seconds:</p>
+<p>Instead of polling Redis every 30 seconds, every inventory change (checkout decrement, cart reservation, admin adjustment, cancellation restore) publishes an <code>InventoryEvent</code> to the <code>inventory.events</code> Kafka topic. The Inventory Sync consumer writes these changes to PostgreSQL in near-real-time:</p>
 
 <pre>
 func (w *InventorySyncWorker) Run(ctx context.Context) {
-    ticker := time.NewTicker(30 * time.Second)
-    defer ticker.Stop()
+    reader := kafka.NewReader(kafka.ReaderConfig{
+        Brokers:  w.kafkaBrokers,
+        Topic:    "inventory.events",
+        GroupID:  "inventory-sync",
+    })
+    defer reader.Close()
 
     for {
-        select {
-        case &lt;-ctx.Done():
-            return
-        case &lt;-ticker.C:
-            w.syncAllStores(ctx)
-        }
-    }
-}
-
-func (w *InventorySyncWorker) syncAllStores(ctx context.Context) {
-    stores, _ := w.storeRepo.ListActive(ctx)
-    for _, store := range stores {
-        key := fmt.Sprintf("inventory:%s", store.ID)
-        inventory, err := w.redis.HGetAll(ctx, key).Result()
+        msg, err := reader.ReadMessage(ctx)
         if err != nil {
+            if ctx.Err() != nil {
+                return
+            }
             continue
         }
-        for productID, qtyStr := range inventory {
-            qty, _ := strconv.Atoi(qtyStr)
-            _ = w.storeProductRepo.UpdateQuantity(ctx, store.ID, productID, qty)
-        }
+
+        var event InventoryEvent
+        json.Unmarshal(msg.Value, &amp;event)
+        _ = w.storeProductRepo.UpdateQuantity(ctx,
+            event.StoreID, event.ProductID, event.NewQuantity)
     }
 }
 </pre>
+
+<p>Kafka provides durability guarantees that the old polling approach lacked: if the sync consumer crashes, it resumes from its last committed offset — no inventory changes are lost. The <code>inventory.events</code> topic also feeds the Analytics service and a Low-Stock Alert service.</p>
 
 <p><strong>On store open</strong>: PostgreSQL → Redis (bulk load):</p>
 <pre>
@@ -1835,7 +1869,7 @@ func (s *InventoryService) LoadStoreInventory(ctx context.Context, storeID uuid.
 }
 </pre>
 
-<p><strong>On Redis crash/restart</strong>: same LoadStoreInventory runs for all active stores. Since PostgreSQL is at most 30 seconds behind, the worst case is losing 30 seconds of inventory changes — easily reconcilable from recent order records.</p>
+<p><strong>On Redis crash/restart</strong>: same LoadStoreInventory runs for all active stores. With Kafka-driven sync, PostgreSQL is near-real-time (typically &lt; 2 seconds behind). Any gap is reconcilable from the Kafka topic's retained events.</p>
 
 <h4>Overselling Prevention</h4>
 
@@ -1849,18 +1883,25 @@ func (s *InventoryService) LoadStoreInventory(ctx context.Context, storeID uuid.
 <h4>Low-Stock Alerts</h4>
 
 <pre>
-// After every HINCRBY, check if stock crossed the alert threshold
-func (s *InventoryService) checkLowStock(ctx context.Context, storeID, productID string, newQty int64) {
-    if newQty > 0 && newQty <= 5 {
-        s.redis.Publish(ctx,
-            fmt.Sprintf("alerts:store:%s", storeID),
-            fmt.Sprintf("low_stock:%s:%d", productID, newQty),
-        )
+// After every HINCRBY, publish inventory event to Kafka
+func (s *InventoryService) publishInventoryEvent(ctx context.Context, storeID, productID string, newQty int64, reason string) {
+    event := InventoryEvent{
+        StoreID:   storeID,
+        ProductID: productID,
+        NewQuantity: newQty,
+        Reason:    reason,
+        Timestamp: time.Now(),
     }
+    data, _ := json.Marshal(event)
+    s.kafkaWriter.WriteMessages(ctx, kafka.Message{
+        Key:   []byte(storeID),
+        Value: data,
+        Topic: "inventory.events",
+    })
 }
 </pre>
 
-<p>Admin dashboards subscribe to the <code>alerts:store:{id}</code> channel via WebSocket to receive real-time notifications when any product drops below the threshold.</p>
+<p>The <code>inventory.events</code> topic feeds multiple consumers: the Inventory Sync worker (→ PostgreSQL), a Low-Stock Alert service (pushes to admin dashboards via WebSocket when quantity drops below threshold), and the Analytics service (tracks stock levels over time).</p>
 
 </div>
 
@@ -1979,9 +2020,9 @@ func (w *CartExpiryWorker) processExpiredReservations(ctx context.Context) {
   <li><strong>Fetch current prices from PostgreSQL</strong> — <code>SELECT price_cents FROM store_products WHERE store_id = $1 AND product_id = ANY($2)</code>. Prices come from PostgreSQL at checkout time, not from the cart — prices could change between cart and checkout.</li>
   <li><strong>Calculate totals</strong> — <code>subtotal = Σ(price × qty)</code>, <code>delivery_fee = fixed_fee</code>, <code>total = subtotal + delivery_fee</code>.</li>
   <li><strong>PostgreSQL INSERT</strong> — single transaction: INSERT order + INSERT order_items. If this fails → compensating transaction (Lua script restores all quantities).</li>
-  <li><strong>Push to picker queue</strong> — <code>LPUSH picker_queue:{store_id} {order_id}</code>.</li>
+  <li><strong>Publish to Kafka</strong> — produce <code>OrderEvent{status: PLACED}</code> to <code>order.events</code> topic and <code>FulfillmentTask{type: PICK}</code> to <code>fulfillment.tasks</code> topic (keyed by store_id for partition-local ordering).</li>
   <li><strong>Delete cart</strong> — <code>DEL cart:{customer_id} cart_meta:{customer_id}</code>. Remove reservations: <code>ZREM reservations:{store_id} ...</code>.</li>
-  <li><strong>Publish order status</strong> — <code>PUBLISH order:{order_id}:status PLACED</code>. WebSocket server picks this up and pushes to the customer.</li>
+  <li><strong>Kafka consumers react</strong> — Notification Svc consumes <code>order.events</code> and pushes PLACED status to customer via WebSocket. Fulfillment worker consumes <code>fulfillment.tasks</code> and assigns the order to the next available picker.</li>
   <li><strong>Return order confirmation</strong> — order ID, estimated delivery time, total.</li>
 </ol>
 
@@ -2029,7 +2070,7 @@ return {1}
               ┌──────────┐
               │ PLACED   │  → customer confirmed checkout
               └────┬─────┘
-                   │ LPUSH picker_queue
+                   │ Kafka fulfillment.tasks (PickTask)
               ┌────▼─────┐
               │ PICKING  │  → picker is walking the shelves
               └────┬─────┘
@@ -2041,7 +2082,7 @@ return {1}
               ┌────▼─────┐
               │ PACKED   │  → ready for driver
               └────┬─────┘
-                   │ LPUSH driver_queue
+                   │ Kafka fulfillment.tasks (DriverAssignTask)
          ┌────────▼──────────┐
          │ DRIVER_ASSIGNED   │  → driver accepted delivery
          └────────┬──────────┘
@@ -2060,32 +2101,43 @@ return {1}
     DRIVER_ASSIGNED → CANCELLED (rare edge case)
 </pre>
 
-<p>Each transition is recorded in PostgreSQL with a timestamp column (<code>placed_at</code>, <code>picked_at</code>, <code>packed_at</code>, <code>dispatched_at</code>, <code>delivered_at</code>, <code>cancelled_at</code>). Every transition triggers a Redis PUBLISH to the order's status channel.</p>
+<p>Each transition is recorded in PostgreSQL with a timestamp column (<code>placed_at</code>, <code>picked_at</code>, <code>packed_at</code>, <code>dispatched_at</code>, <code>delivered_at</code>, <code>cancelled_at</code>). Every transition publishes an <code>OrderEvent</code> to the <code>order.events</code> Kafka topic, consumed by the Notification Svc (→ WebSocket push), Analytics, and Billing.</p>
 
-<h4>Picker Queue — Redis List</h4>
+<h4>Fulfillment Queue — Kafka Topic</h4>
 
 <pre>
-<strong># New order enters picker queue</strong>
-LPUSH picker_queue:store_42 "order_789"
+<strong>// Kafka fulfillment.tasks topic — partitioned by store_id</strong>
+// Producer (Order Service at checkout):
+writer.WriteMessages(ctx, kafka.Message{
+    Key:   []byte(storeID),         // partition by store for ordering
+    Value: marshalFulfillmentTask(FulfillmentTask{
+        Type:    "PICK",
+        OrderID: orderID,
+        StoreID: storeID,
+    }),
+    Topic: "fulfillment.tasks",
+})
 
-<strong># Picker fetches next order (blocking — waits if queue empty)</strong>
-BRPOP picker_queue:store_42 30   # 30-second timeout, returns oldest order
-
-<strong># Check queue depth (for ETA estimation)</strong>
-LLEN picker_queue:store_42       # → 3 orders waiting
+<strong>// Consumer (Picker Worker — one consumer per store):</strong>
+reader := kafka.NewReader(kafka.ReaderConfig{
+    Brokers: kafkaBrokers,
+    Topic:   "fulfillment.tasks",
+    GroupID: fmt.Sprintf("pickers-store-%s", storeID),
+})
+msg, _ := reader.ReadMessage(ctx)   // blocks until a task arrives
 </pre>
 
-<p>BRPOP is the ideal primitive for this: the picker's dashboard makes a request to <code>GET /api/picker/orders</code>, which calls BRPOP. If the queue is empty, the connection blocks (up to 30 seconds) until an order arrives — instant assignment, no polling. FIFO order ensures fairness: the first customer to check out gets picked first.</p>
+<p>Kafka partitioning by <code>store_id</code> ensures all tasks for a store land on the same partition, maintaining FIFO order within a store. Consumer groups provide at-least-once delivery — if a picker worker crashes mid-task, the unacknowledged message is redelivered to another consumer. For ETA estimation, the Fulfillment service tracks the consumer lag (uncommitted offsets) as a proxy for queue depth.</p>
 
 <h4>Picker Workflow</h4>
 
 <ol>
-  <li><strong>Picker receives order</strong> — BRPOP returns the order ID. API fetches order details from PostgreSQL, including <code>OrderItem.aisle_location</code> for each product (sorted by aisle for efficient walking).</li>
+  <li><strong>Picker receives order</strong> — Kafka consumer reads the next <code>FulfillmentTask{type: PICK}</code> from the partition. API fetches order details from PostgreSQL, including <code>OrderItem.aisle_location</code> for each product (sorted by aisle for efficient walking).</li>
   <li><strong>Picker walks the store</strong> — mobile dashboard shows a checklist of items with aisle locations.</li>
   <li><strong>Mark item as picked</strong> — <code>PUT /api/picker/orders/:id/pick-item</code> with <code>{product_id, picked_qty}</code>. Updates <code>OrderItem.picked_quantity</code> in PostgreSQL.</li>
   <li><strong>Item out of stock</strong> — if the shelf is empty despite Redis showing availability (a discrepancy), picker calls <code>PUT /api/picker/orders/:id/out-of-stock</code> with <code>{product_id}</code>. This sets <code>picked_quantity = 0</code>, adjusts the order total, and updates Redis inventory to 0 for that product.</li>
   <li><strong>All items picked</strong> — <code>PUT /api/picker/orders/:id/complete-pick</code>. Order status transitions to PICKED. If any items were flagged out-of-stock, the customer receives a WebSocket notification with the adjusted total.</li>
-  <li><strong>Packing</strong> — picker or dedicated packer bags the items. Status transitions to PACKED. Order enters driver queue: <code>LPUSH driver_queue:{store_id} {order_id}</code>.</li>
+  <li><strong>Packing</strong> — picker or dedicated packer bags the items. Status transitions to PACKED. A <code>FulfillmentTask{type: DRIVER_ASSIGN}</code> is published to the <code>fulfillment.tasks</code> Kafka topic.</li>
 </ol>
 
 <h4>Driver Assignment</h4>
@@ -2106,22 +2158,29 @@ SMEMBERS available_drivers:store_42    # → ["driver_567", "driver_890"]
 SPOP available_drivers:store_42        # → "driver_567" (random)
 </pre>
 
-<p>If no drivers are available, the order waits in <code>driver_queue:{store_id}</code>. When a driver comes online and completes their current delivery, they call BRPOP on the driver queue to pick up the next order.</p>
+<p>If no drivers are available, the Kafka message stays unconsumed until a driver worker instance becomes ready. The <code>available_drivers:{store_id}</code> Redis Set still tracks who is online; the Fulfillment worker checks this set when processing a <code>DRIVER_ASSIGN</code> task and retries with backoff if no driver is available.</p>
 
 <pre>
 func (s *FulfillmentService) AssignDriver(ctx context.Context, storeID, orderID uuid.UUID) error {
     driversKey := fmt.Sprintf("available_drivers:%s", storeID)
 
-    // Try to pop an available driver
+    // Try to pop an available driver from Redis set
     driverID, err := s.redis.SPop(ctx, driversKey).Result()
     if err == redis.Nil {
-        // No drivers available — push to driver queue
-        queueKey := fmt.Sprintf("driver_queue:%s", storeID)
-        return s.redis.LPush(ctx, queueKey, orderID.String()).Err()
+        // No drivers available — return error so Kafka retries after backoff
+        return ErrNoDriverAvailable
     }
 
-    // Driver found — assign to order
-    return s.orderRepo.AssignDriver(ctx, orderID, uuid.MustParse(driverID))
+    // Driver found — assign to order in PostgreSQL
+    if err := s.orderRepo.AssignDriver(ctx, orderID, uuid.MustParse(driverID)); err != nil {
+        // Restore driver to pool on failure
+        s.redis.SAdd(ctx, driversKey, driverID)
+        return err
+    }
+
+    // Publish order event for status push
+    s.publishOrderEvent(ctx, orderID, "DRIVER_ASSIGNED", driverID)
+    return nil
 }
 </pre>
 
@@ -2164,37 +2223,36 @@ func (s *OrderService) Cancel(ctx context.Context, orderID uuid.UUID, reason str
   <strong>Requirements fulfilled</strong>
   <ul>
     <li><span class="tag-fr">FR</span> <b>Delivery &amp; Tracking</b> — Real-time status updates, driver location, dynamic ETA</li>
-    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Status push &lt; 100ms via Redis Pub/Sub → WebSocket</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Status push &lt; 200ms via Kafka order.events → Notification Svc → WebSocket</li>
   </ul>
 </div>
 
 <h4>WebSocket Architecture</h4>
 
-<p>The Go WebSocket server maintains a connection map: <code>userID → *websocket.Conn</code>. When a customer opens the order tracking page, they connect to <code>/ws</code> with their JWT. The server authenticates the token, adds the connection to the map, and subscribes to the customer's order status channels in Redis.</p>
+<p>The Notification Service is a Kafka consumer that maintains a WebSocket connection map: <code>userID → *websocket.Conn</code>. When a customer opens the order tracking page, they connect to <code>/ws</code> with their JWT. The server authenticates the token and adds the connection to the map. The service consumes <code>order.events</code> from Kafka and routes status updates to the appropriate WebSocket connections.</p>
 
 <pre>
-type WSServer struct {
+type NotificationService struct {
     connections sync.Map // userID → *websocket.Conn
-    redis       *redis.Client
+    orderUsers  sync.Map // orderID → userID (for routing Kafka events)
 }
 
-func (ws *WSServer) HandleConnection(w http.ResponseWriter, r *http.Request) {
+func (ns *NotificationService) HandleConnection(w http.ResponseWriter, r *http.Request) {
     userID := middleware.UserIDFromContext(r.Context())
     conn, _ := upgrader.Upgrade(w, r, nil)
-    ws.connections.Store(userID.String(), conn)
+    ns.connections.Store(userID.String(), conn)
 
-    // Subscribe to this user's order updates
-    activeOrder, _ := ws.orderRepo.GetActiveByCustomer(r.Context(), userID)
+    // Track which orders this user is watching
+    activeOrder, _ := ns.orderRepo.GetActiveByCustomer(r.Context(), userID)
     if activeOrder != nil {
-        go ws.subscribeToOrderStatus(userID, activeOrder.ID, conn)
+        ns.orderUsers.Store(activeOrder.ID.String(), userID.String())
     }
 
     defer func() {
-        ws.connections.Delete(userID.String())
+        ns.connections.Delete(userID.String())
         conn.Close()
     }()
 
-    // Keep connection alive with ping/pong
     for {
         _, _, err := conn.ReadMessage()
         if err != nil {
@@ -2206,7 +2264,7 @@ func (ws *WSServer) HandleConnection(w http.ResponseWriter, r *http.Request) {
 
 <h4>Order Status Updates</h4>
 
-<p>Every order status transition publishes to Redis Pub/Sub:</p>
+<p>Every order status transition publishes to the <code>order.events</code> Kafka topic:</p>
 
 <pre>
 func (s *OrderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, status string) error {
@@ -2215,28 +2273,49 @@ func (s *OrderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
         return err
     }
 
-    // Publish status change
-    msg := StatusUpdate{
+    // Publish to Kafka order.events topic
+    event := OrderEvent{
         OrderID: orderID,
         Status:  status,
         Time:    time.Now(),
     }
-    data, _ := json.Marshal(msg)
-    s.redis.Publish(ctx, fmt.Sprintf("order:%s:status", orderID), data)
-    return nil
+    data, _ := json.Marshal(event)
+    return s.kafkaWriter.WriteMessages(ctx, kafka.Message{
+        Key:   []byte(orderID.String()),
+        Value: data,
+        Topic: "order.events",
+    })
 }
 </pre>
 
-<p>The WebSocket server subscribes to <code>order:{order_id}:status</code> and forwards messages to the connected customer:</p>
+<p>The Notification Service consumes <code>order.events</code> and routes updates to connected WebSocket clients:</p>
 
 <pre>
-func (ws *WSServer) subscribeToOrderStatus(userID, orderID uuid.UUID, conn *websocket.Conn) {
-    sub := ws.redis.Subscribe(context.Background(),
-        fmt.Sprintf("order:%s:status", orderID))
-    defer sub.Close()
+func (ns *NotificationService) ConsumeOrderEvents(ctx context.Context) {
+    reader := kafka.NewReader(kafka.ReaderConfig{
+        Brokers: ns.kafkaBrokers,
+        Topic:   "order.events",
+        GroupID: "notification-svc",
+    })
+    defer reader.Close()
 
-    for msg := range sub.Channel() {
-        conn.WriteMessage(websocket.TextMessage, []byte(msg.Payload))
+    for {
+        msg, err := reader.ReadMessage(ctx)
+        if err != nil {
+            if ctx.Err() != nil { return }
+            continue
+        }
+
+        var event OrderEvent
+        json.Unmarshal(msg.Value, &amp;event)
+
+        // Look up which user is watching this order
+        if userID, ok := ns.orderUsers.Load(event.OrderID.String()); ok {
+            if conn, ok := ns.connections.Load(userID); ok {
+                conn.(*websocket.Conn).WriteMessage(
+                    websocket.TextMessage, msg.Value)
+            }
+        }
     }
 }
 </pre>
@@ -2246,14 +2325,11 @@ func (ws *WSServer) subscribeToOrderStatus(userID, orderID uuid.UUID, conn *webs
 <p>Once a driver is assigned and en route, the driver app sends GPS coordinates every 10 seconds:</p>
 
 <pre>
-<strong># Driver location update</strong>
+<strong># Driver location update — still Redis GEO (high-frequency, ephemeral)</strong>
 GEOADD drivers:locations:{store_id} {lng} {lat} "driver_567"
-
-<strong># Publish to order channel for customer's live map</strong>
-PUBLISH order:{order_id}:location '{"lat": 40.7128, "lng": -74.0060, "heading": 180}'
 </pre>
 
-<p>The WebSocket server forwards location updates to the customer's connection, which renders the driver's position on a map.</p>
+<p>Driver GPS updates remain in Redis (not Kafka) because they are high-frequency (every 10 seconds), ephemeral (only the latest position matters), and don't need durable replay. The Go API receives the GPS update, writes to Redis GEO, and publishes a Kafka <code>OrderEvent{type: LOCATION_UPDATE}</code> to <code>order.events</code>. The Notification Service consumes this and forwards the location to the customer's WebSocket connection, which renders the driver's position on a map.</p>
 
 <h4>ETA Estimation</h4>
 
@@ -2277,8 +2353,7 @@ PUBLISH order:{order_id}:location '{"lat": 40.7128, "lng": -74.0060, "heading": 
 func (s *ETAService) Calculate(ctx context.Context, order *domain.Order) time.Duration {
     switch order.Status {
     case "PLACED":
-        queueDepth, _ := s.redis.LLen(ctx,
-            fmt.Sprintf("picker_queue:%s", order.StoreID)).Result()
+        queueDepth := s.getKafkaConsumerLag(ctx, order.StoreID) // consumer lag as queue depth proxy
         return time.Duration(queueDepth)*s.avgPickTime +
             s.avgPackTime + s.avgDriverWait +
             s.estimateDriveTime(order.StoreID, order.DeliveryLat, order.DeliveryLng)
@@ -2392,15 +2467,26 @@ func (s *ETAService) Calculate(ctx context.Context, order *domain.Order) time.Du
     <tr><td><code>cart:{customer_id}</code></td><td>Hash</td><td>15 min</td><td>Cart items (product_id → qty)</td></tr>
     <tr><td><code>cart_meta:{customer_id}</code></td><td>Hash</td><td>15 min</td><td>Cart metadata (store_id)</td></tr>
     <tr><td><code>reservations:{store_id}</code></td><td>Sorted Set</td><td>None</td><td>Reservation expiry tracking (score = timestamp)</td></tr>
-    <tr><td><code>picker_queue:{store_id}</code></td><td>List</td><td>None</td><td>FIFO order queue for pickers (BRPOP)</td></tr>
-    <tr><td><code>driver_queue:{store_id}</code></td><td>List</td><td>None</td><td>FIFO order queue for drivers (BRPOP)</td></tr>
     <tr><td><code>available_drivers:{store_id}</code></td><td>Set</td><td>None</td><td>Online drivers at this store</td></tr>
     <tr><td><code>drivers:locations:{store_id}</code></td><td>GEO</td><td>None</td><td>Driver GPS positions (for location push)</td></tr>
-    <tr><td><code>order:{order_id}:status</code></td><td>Pub/Sub</td><td>n/a</td><td>Order status change events</td></tr>
-    <tr><td><code>alerts:store:{store_id}</code></td><td>Pub/Sub</td><td>n/a</td><td>Low-stock alerts for admin</td></tr>
     <tr><td><code>store:{store_id}:metrics</code></td><td>Hash</td><td>None</td><td>Real-time metrics (orders_today, avg_fulfillment_ms)</td></tr>
     <tr><td><code>rate:{identifier}</code></td><td>String</td><td>1 min</td><td>Rate limiting counters</td></tr>
     <tr><td><code>idempotency:{key}</code></td><td>String</td><td>60s</td><td>Checkout idempotency keys</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Kafka Topics</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Topic</th><th>Partition Key</th><th>Retention</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>order.events</code></td><td>order_id</td><td>7 days</td><td>Order state transitions → Notification Svc, Analytics, Billing</td></tr>
+    <tr><td><code>fulfillment.tasks</code></td><td>store_id</td><td>24 hours</td><td>Pick/pack/driver-assign tasks → Fulfillment Workers</td></tr>
+    <tr><td><code>inventory.events</code></td><td>store_id</td><td>7 days</td><td>Stock changes → Inventory Sync, Low-Stock Alerts, Analytics</td></tr>
   </tbody>
 </table>
 </div>
@@ -2415,7 +2501,8 @@ func (s *ETAService) Calculate(ctx context.Context, order *domain.Order) time.Du
   <tbody>
     <tr><td><code>go-chi/chi/v5</code></td><td>HTTP router with middleware chain</td></tr>
     <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver (connection pooling)</td></tr>
-    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (pipelining, Lua scripting, Pub/Sub)</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (pipelining, Lua scripting)</td></tr>
+    <tr><td><code>segmentio/kafka-go</code></td><td>Kafka producer/consumer (order events, fulfillment tasks, inventory sync)</td></tr>
     <tr><td><code>gorilla/websocket</code></td><td>WebSocket connections</td></tr>
     <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT creation and validation</td></tr>
     <tr><td><code>google/uuid</code></td><td>UUID generation</td></tr>
@@ -2515,12 +2602,13 @@ func (s *ETAService) Calculate(ctx context.Context, order *domain.Order) time.Du
     <tr><td>WebSocket server crashes</td><td>Real-time updates stop</td><td>Customers reconnect automatically. Order state is in PG — no data loss.</td></tr>
     <tr><td>Checkout PG INSERT fails</td><td>Inventory decremented in Redis but no order</td><td>Compensating Lua script restores all quantities immediately.</td></tr>
     <tr><td>Picker flags wrong item</td><td>Partial fulfillment inaccuracy</td><td>Customer notified; admin can adjust. Physical inventory reconciliation during shift change.</td></tr>
-    <tr><td>Inventory Sync Worker down</td><td>Redis and PG diverge beyond 30s</td><td>Worker restarts and catches up. PG inventory is at most 30s stale.</td></tr>
+    <tr><td>Kafka down</td><td>Events not published; fulfillment tasks not delivered</td><td>Checkout still works (Redis Lua scripts). Orders in PG. On Kafka recovery, consumers resume from last offset. KRaft mode (no ZooKeeper) reduces failure modes.</td></tr>
+    <tr><td>Inventory Sync consumer down</td><td>Redis and PG diverge</td><td>Consumer restarts and replays from last committed Kafka offset. No events are lost.</td></tr>
   </tbody>
 </table>
 </div>
 
-<p><strong>Redis persistence configuration</strong>: RDB snapshots every 60 seconds + AOF (appendfsync everysec). This provides sub-second durability for Redis data. The worst case on Redis crash is losing &lt; 1 second of inventory changes — easily reconcilable from recent order records in PostgreSQL.</p>
+<p><strong>Redis persistence configuration</strong>: RDB snapshots every 60 seconds + AOF (appendfsync everysec). This provides sub-second durability for Redis data. On Redis crash, inventory is reloaded from PostgreSQL (which stays near-real-time via Kafka-driven sync). The worst case is losing &lt; 2 seconds of inventory changes — reconcilable from the Kafka <code>inventory.events</code> topic.</p>
 
 </div>
 
@@ -2538,7 +2626,8 @@ func (s *ETAService) Calculate(ctx context.Context, order *domain.Order) time.Du
   </thead>
   <tbody>
     <tr><td><strong>postgres</strong></td><td>postgis/postgis:16-3.4-alpine</td><td>5432</td><td>Source of truth + geospatial queries</td></tr>
-    <tr><td><strong>redis</strong></td><td>redis:7-alpine</td><td>6379</td><td>Inventory, cart, queues, Pub/Sub</td></tr>
+    <tr><td><strong>redis</strong></td><td>redis:7-alpine</td><td>6379</td><td>Inventory, cart, driver GEO, rate limits</td></tr>
+    <tr><td><strong>kafka</strong></td><td>apache/kafka:3.7.0</td><td>9092</td><td>Event streaming (orders, fulfillment, inventory)</td></tr>
     <tr><td><strong>api</strong></td><td>Custom (Go)</td><td>8080</td><td>HTTP API + WebSocket + background workers</td></tr>
     <tr><td><strong>nginx</strong></td><td>nginx:alpine</td><td>80</td><td>Reverse proxy, static files</td></tr>
     <tr><td><strong>redis-commander</strong></td><td>rediscommander/redis-commander</td><td>8082</td><td>Redis GUI (dev only)</td></tr>
@@ -2584,6 +2673,26 @@ services:
       interval: 5s
       retries: 5
 
+  kafka:
+    image: apache/kafka:3.7.0
+    ports: ["9092:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_LOG_RETENTION_HOURS: 168
+      CLUSTER_ID: gopuff-dev-cluster-001
+    volumes:
+      - kafkadata:/tmp/kraft-combined-logs
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      retries: 5
+
   api:
     build:
       context: .
@@ -2592,11 +2701,13 @@ services:
     environment:
       DATABASE_URL: postgres://gopuff:gopuff@postgres:5432/gopuff?sslmode=disable
       REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
       JWT_SECRET: dev-secret-change-in-production
       PORT: "8080"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
 
   nginx:
     image: nginx:alpine
@@ -2616,6 +2727,7 @@ services:
 volumes:
   pgdata:
   redisdata:
+  kafkadata:
 </pre>
 
 <h3>Dockerfile</h3>
@@ -2659,6 +2771,11 @@ seed:
 dev:
 	docker compose --profile dev up -d
 
+kafka-topics:
+	docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic order.events --partitions 6 --replication-factor 1
+	docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic fulfillment.tasks --partitions 6 --replication-factor 1
+	docker compose exec kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --topic inventory.events --partitions 6 --replication-factor 1
+
 redis-cli:
 	docker compose exec redis redis-cli
 </pre>
@@ -2668,13 +2785,13 @@ redis-cli:
 <pre>
 cd gopuff
 make up                # Start all services
+make kafka-topics      # Create Kafka topics (once)
 make dev               # Start with Redis Commander GUI
 # Wait for healthchecks...
 curl http://localhost/api/stores/nearest?lat=40.7128&amp;lng=-74.0060
 # → {"store": {"id": "...", "name": "Downtown Dark Store", ...}}
 make redis-cli         # Inspect Redis state
 > HGETALL inventory:store_1
-> LLEN picker_queue:store_1
 </pre>
 
 <!-- ═══════════════════════════════════════════════════════════════ -->
@@ -2686,7 +2803,7 @@ make redis-cli         # Inspect Redis state
   <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
   <p>Foundation: database schema, user/store/product models, auth.</p>
   <ol>
-    <li>Docker Compose with PostgreSQL (PostGIS), Redis, Nginx</li>
+    <li>Docker Compose with PostgreSQL (PostGIS), Redis, Kafka (KRaft), Nginx</li>
     <li>Database migrations: users, stores, products, store_products, orders, order_items</li>
     <li>Domain types and repository interfaces</li>
     <li>PostgreSQL repositories for users, stores, products</li>
@@ -2702,7 +2819,7 @@ make redis-cli         # Inspect Redis state
     <li>Redis inventory hashes: load from PostgreSQL on startup</li>
     <li>Lua checkout script: atomic multi-item validation + decrement</li>
     <li>Lua restore script: compensating transaction for rollback</li>
-    <li>Inventory sync worker: Redis → PostgreSQL write-behind (30s)</li>
+    <li>Kafka inventory.events topic + Inventory Sync consumer (Redis → Kafka → PostgreSQL)</li>
     <li>Drift detection: compare Redis vs PostgreSQL, alert on divergence</li>
     <li>Admin inventory management endpoints</li>
   </ol>
@@ -2724,9 +2841,9 @@ make redis-cli         # Inspect Redis state
   <h4><span class="phase-num">Phase 4</span> — Order Placement &amp; Fulfillment</h4>
   <p>Full checkout pipeline with picker and driver queues.</p>
   <ol>
-    <li>Checkout handler: cart → Lua validate → PG insert → picker queue</li>
-    <li>Order state machine with PostgreSQL transitions</li>
-    <li>Picker queue (Redis List with BRPOP)</li>
+    <li>Checkout handler: cart → Lua validate → PG insert → Kafka events</li>
+    <li>Order state machine with PostgreSQL transitions + Kafka order.events</li>
+    <li>Kafka fulfillment.tasks topic + Fulfillment Workers (pick/pack/driver-assign)</li>
     <li>Picker endpoints: pick-item, out-of-stock, complete-pick</li>
     <li>Driver pool management (Redis Set)</li>
     <li>Driver assignment from available pool or queue</li>
@@ -2738,10 +2855,10 @@ make redis-cli         # Inspect Redis state
   <h4><span class="phase-num">Phase 5</span> — Real-Time Tracking</h4>
   <p>WebSocket push for order status and driver location.</p>
   <ol>
+    <li>Notification Service: Kafka order.events consumer + WebSocket push</li>
     <li>WebSocket server with connection management</li>
-    <li>Redis Pub/Sub subscription per order</li>
-    <li>Order status push on every state transition</li>
-    <li>Driver location tracking (Redis GEO + Pub/Sub)</li>
+    <li>Order status push on every state transition (Kafka → WebSocket)</li>
+    <li>Driver location tracking (Redis GEO + Kafka order.events)</li>
     <li>ETA calculation service</li>
   </ol>
 </div>
@@ -2763,7 +2880,7 @@ make redis-cli         # Inspect Redis state
   <ol>
     <li>Catalog service: merge PostgreSQL products with Redis availability</li>
     <li>Category filtering and product search</li>
-    <li>Low-stock alerts via Redis Pub/Sub</li>
+    <li>Low-stock alerts via Kafka inventory.events consumer</li>
     <li>Store metrics tracking (orders/hour, avg fulfillment time)</li>
   </ol>
 </div>
@@ -2804,10 +2921,10 @@ make redis-cli         # Inspect Redis state
       <td>Cart state lost on Redis crash. Acceptable — customer can rebuild a cart in seconds.</td>
     </tr>
     <tr>
-      <td>Task queues</td>
-      <td>Redis Lists (not Kafka/RabbitMQ)</td>
-      <td>Simple FIFO within a single store. BRPOP gives instant assignment. Queue depth is small (&lt; 100 orders per store). No need for Kafka's multi-consumer replay — each order is processed exactly once.</td>
-      <td>No persistence across Redis restarts (but orders exist in PostgreSQL). No dead-letter queue (handled by application logic).</td>
+      <td>Event backbone</td>
+      <td>Kafka (KRaft mode)</td>
+      <td>Durable event streaming for order events, fulfillment tasks, and inventory changes. Partitioned by store_id for ordering. Consumer groups enable independent consumers (notification, analytics, inventory sync) to process at their own pace. Crash recovery via offset commit.</td>
+      <td>Adds operational complexity (Kafka cluster). Higher latency than Redis Pub/Sub (~50-200ms vs ~1ms). Worth it for durability, replay, and fan-out to multiple consumers.</td>
     </tr>
     <tr>
       <td>Partitioning strategy</td>
@@ -2817,15 +2934,15 @@ make redis-cli         # Inspect Redis state
     </tr>
     <tr>
       <td>Inventory sync</td>
-      <td>Write-behind (Redis → PG, 30s)</td>
-      <td>Decouples the hot path (Redis) from durable storage (PG). Write-behind means PG never blocks checkout. Background worker is simple and idempotent.</td>
-      <td>PostgreSQL is up to 30 seconds behind Redis. If Redis crashes, inventory must be reconciled from PG + recent orders.</td>
+      <td>Kafka-driven (Redis → Kafka → PG)</td>
+      <td>Every inventory change publishes to Kafka <code>inventory.events</code>. Sync consumer writes to PostgreSQL in near-real-time (&lt; 2s). Kafka provides durability — if consumer crashes, it replays from last committed offset. Same topic feeds analytics and low-stock alerts.</td>
+      <td>Depends on Kafka availability. If Kafka is down, Redis changes aren't synced (but checkout still works via Lua scripts). Recovery: replay topic from last offset.</td>
     </tr>
     <tr>
       <td>Real-time push</td>
-      <td>WebSocket + Redis Pub/Sub</td>
-      <td>Redis Pub/Sub enables multiple WebSocket server instances to broadcast to their local connections. Low latency (&lt; 100ms). No external message broker needed.</td>
-      <td>Pub/Sub is fire-and-forget — if no subscriber is listening, the message is lost. Acceptable for status updates (customer reconnects and gets current state from PG).</td>
+      <td>Kafka order.events → Notification Svc → WebSocket</td>
+      <td>Kafka provides durable delivery — if the Notification Svc restarts, it replays missed events from its last committed offset. Multiple Notification Svc instances can run in a consumer group for horizontal scaling. Customer reconnects get current state from PostgreSQL.</td>
+      <td>Higher latency than direct Redis Pub/Sub (~50-200ms vs ~1ms). Acceptable for order status updates. Driver GPS still uses Redis for low-latency writes.</td>
     </tr>
     <tr>
       <td>Geofencing</td>
@@ -2836,8 +2953,8 @@ make redis-cli         # Inspect Redis state
     <tr>
       <td>Primary database</td>
       <td>PostgreSQL (not Redis alone)</td>
-      <td>Redis is fast but volatile. PostgreSQL provides ACID transactions for orders (money), durable history, and complex queries (order analytics, inventory reports). Redis handles the speed-critical hot paths.</td>
-      <td>Two data stores to maintain and keep in sync. Complexity is justified by the performance gain on the hot path.</td>
+      <td>Redis is fast but volatile. PostgreSQL provides ACID transactions for orders (money), durable history, and complex queries (order analytics, inventory reports). Redis handles the speed-critical hot paths. Kafka provides the event backbone connecting them.</td>
+      <td>Three data systems to maintain (Redis, Kafka, PostgreSQL). Complexity is justified by the performance gain on the hot path and the durability + fan-out from Kafka.</td>
     </tr>
   </tbody>
 </table>
