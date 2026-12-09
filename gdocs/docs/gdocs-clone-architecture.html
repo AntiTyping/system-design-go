@@ -1,0 +1,2563 @@
+<meta charset="utf-8">
+<title>Google Docs Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #1d4ed8;
+  --accent-soft: #dbeafe;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #60a5fa;
+    --accent-soft: #172554;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #60a5fa;
+  --accent-soft: #172554;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>Google Docs Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React, Go, MongoDB, Redis, WebSocket, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">MongoDB</span>
+  <span class="tag">Redis</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-editing"><span class="num">4.1</span> Document Editing</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-collab"><span class="num">4.2</span> Real-Time Collaboration</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-comments"><span class="num">4.3</span> Comments &amp; Suggestions</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-sharing"><span class="num">4.4</span> Sharing &amp; Export</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-editing"><span class="num">5.1</span> Document Editing</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-collab"><span class="num">5.2</span> Real-Time Collaboration (CRDTs)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-comments"><span class="num">5.3</span> Comments &amp; Suggestions</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-sharing"><span class="num">5.4</span> Sharing, Export &amp; Search</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+</ul>
+</nav>
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view a publicly shared document in read-only mode so I can consume content without an account.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register an account so I can create and collaborate on documents.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create a new document with a title so I can start writing.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can type and format text (bold, italic, underline, strikethrough, font, size, color, links) so I can create rich documents.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can structure content with headings, paragraphs, bullet lists, numbered lists, and tables so my documents are well-organized.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can collaborate in real time — I see others' cursors, selections, and edits live — so we can work together.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can work offline and sync when reconnected because the CRDT guarantees conflict-free merges.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can add comments anchored to specific text ranges so I can give contextual feedback.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can use suggestion mode to propose edits that the owner can accept or reject so we can review changes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can view revision history and restore previous versions so I can recover from mistakes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can share documents with specific users (viewer/commenter/editor) or via public link so I can control access.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can export documents as PDF, DOCX, or plain text so I can use them outside the app.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can search across all my documents so I can find content quickly.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Document Editing</h4>
+    <ul>
+      <li>Rich text editing: bold, italic, underline, strikethrough, font family, font size, text color, background color, links</li>
+      <li>Paragraph styles: headings (H1–H6), bullet lists, numbered lists, normal paragraphs</li>
+      <li>Text alignment: left, center, right, justify</li>
+      <li>Tables with rows and columns, each cell containing rich text</li>
+      <li>Linear document model — continuous character stream with inline formatting runs (not blocks)</li>
+      <li>Auto-save on every keystroke via CRDT operations</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Real-Time Collaboration (CRDTs)</h4>
+    <ul>
+      <li>Multiple users editing the same document simultaneously</li>
+      <li>Conflict-free merging via sequence CRDT (LSEQ fractional indexing)</li>
+      <li>Live cursor positions and text selections broadcast to all collaborators</li>
+      <li>Presence indicators showing who is currently viewing/editing</li>
+      <li>Offline editing with automatic sync on reconnect</li>
+      <li>WebSocket-based real-time transport</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Comments &amp; Suggestions</h4>
+    <ul>
+      <li>Comments anchored to specific text ranges via CRDT position IDs</li>
+      <li>Comment threads with replies</li>
+      <li>Resolve/unresolve comment threads</li>
+      <li>Suggestion mode: propose insertions, deletions, and formatting changes</li>
+      <li>Accept or reject individual suggestions</li>
+      <li>Suggestions displayed inline (green for inserts, strikethrough for deletes)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Sharing &amp; Permissions</h4>
+    <ul>
+      <li>Share with specific users by email (viewer / commenter / editor)</li>
+      <li>Shareable public link with configurable permission level</li>
+      <li>Document owner can transfer ownership</li>
+      <li>Revision history with named versions ("Final Draft")</li>
+      <li>Restore previous versions</li>
+      <li>Export to PDF, DOCX, plain text, HTML</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Document load &lt; 100ms (p95) from MongoDB checkpoint</li>
+      <li>Keystroke-to-remote-cursor latency &lt; 150ms (WebSocket → Redis Pub/Sub → WebSocket)</li>
+      <li>Local keystroke response: instant (CRDT applies locally before network round-trip)</li>
+      <li>Compaction runs in background without blocking edits</li>
+      <li>Redis caching for document metadata and user lists</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>CRDT operations: 1000/min per user (typing is fast but bounded)</li>
+      <li>Document loads: 200/min per user</li>
+      <li>Comment creation: 60/min per user</li>
+      <li>Sliding window counter (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers and HTTP 429 when exceeded</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>MongoDB sharding by <code>owner_id</code> for horizontal scaling</li>
+      <li>WebSocket servers scale horizontally via Redis Pub/Sub</li>
+      <li>CRDT operations are commutative — no server coordination required</li>
+      <li>Stateless API servers behind Nginx load balancer</li>
+      <li>At 10× scale: shard MongoDB, add WebSocket instances, Redis Cluster</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>CRDT guarantees convergence even after network partitions</li>
+      <li>Operations stored in MongoDB operation log before broadcast</li>
+      <li>Checkpoints are the recovery mechanism — full document state materialized periodically</li>
+      <li>Offline clients buffer operations locally and replay on reconnect</li>
+      <li>MongoDB replica set for durability</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Users</td><td>~1M</td><td>JWT is stateless — no session store needed</td></tr>
+        <tr><td>Documents</td><td>~20M</td><td>MongoDB handles flexible schema; sharded by owner_id</td></tr>
+        <tr><td>Avg document size</td><td>~10 KB (5 pages)</td><td>Single MongoDB read returns full document with content, comments, shares</td></tr>
+        <tr><td>Concurrent editing sessions</td><td>~5K peak</td><td>Each session is a WebSocket connection; Redis Pub/Sub fan-out</td></tr>
+        <tr><td>Read:Write ratio</td><td>~80:20</td><td>Collaboration is write-heavy compared to typical apps</td></tr>
+        <tr><td>CRDT operations</td><td>~50K ops/sec total</td><td>5K sessions × 10 ops/sec avg (typing + formatting)</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">String UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span> <span class="field-type">String (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">Can own documents, collaborate, comment</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Document</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name">title</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name fk">owner_id → User</span> <span class="field-type">ObjectId</span></div>
+      <div class="field"><span class="field-name">content[]</span> <span class="field-type">Array&lt;Run&gt;</span></div>
+      <div class="field"><span class="field-name">paragraphs[]</span> <span class="field-type">Array&lt;Paragraph&gt;</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">comments[]</span> <span class="field-type">Array&lt;Comment&gt;</span></div>
+      <div class="field"><span class="field-name">suggestions[]</span> <span class="field-type">Array&lt;Suggestion&gt;</span></div>
+      <div class="field"><span class="field-name">shares[]</span> <span class="field-type">Array&lt;Share&gt;</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">word_count</span> <span class="field-type">Int</span></div>
+      <div class="field"><span class="field-name">version</span> <span class="field-type">Int</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">Central entity — single read loads full document with all embedded data</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Run (embedded)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">start_pos</span> <span class="field-type">String (CRDT ID)</span></div>
+      <div class="field"><span class="field-name">text</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">format.bold</span> <span class="field-type">Boolean</span></div>
+      <div class="field"><span class="field-name">format.italic</span> <span class="field-type">Boolean</span></div>
+      <div class="field"><span class="field-name">format.underline</span> <span class="field-type">Boolean</span></div>
+      <div class="field"><span class="field-name">format.font_family</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">format.font_size</span> <span class="field-type">Int</span></div>
+      <div class="field"><span class="field-name">format.color</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">format.link</span> <span class="field-type">String</span></div>
+    </div>
+    <div class="constraint">Contiguous text span sharing same formatting — the core document unit</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Paragraph (embedded)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">start_pos</span> <span class="field-type">String (CRDT ID)</span></div>
+      <div class="field"><span class="field-name">style</span> <span class="field-type">Enum (normal, h1–h6, bullet, numbered)</span></div>
+      <div class="field"><span class="field-name">indent_level</span> <span class="field-type">Int (0–8)</span></div>
+      <div class="field"><span class="field-name">alignment</span> <span class="field-type">Enum (left, center, right, justify)</span></div>
+    </div>
+    <div class="constraint">Paragraph-level formatting applied to runs between newlines</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Comment (embedded)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId</span></div>
+      <div class="field"><span class="field-name fk">author_id → User</span> <span class="field-type">ObjectId</span></div>
+      <div class="field"><span class="field-name">anchor_start</span> <span class="field-type">String (CRDT ID)</span></div>
+      <div class="field"><span class="field-name">anchor_end</span> <span class="field-type">String (CRDT ID)</span></div>
+      <div class="field"><span class="field-name">body</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">resolved</span> <span class="field-type">Boolean</span></div>
+      <div class="field"><span class="field-name">replies[]</span> <span class="field-type">Array&lt;Reply&gt;</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">Anchored to CRDT positions — survives concurrent edits</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Suggestion (embedded)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId</span></div>
+      <div class="field"><span class="field-name fk">author_id → User</span> <span class="field-type">ObjectId</span></div>
+      <div class="field"><span class="field-name">type</span> <span class="field-type">Enum (insert, delete, format)</span></div>
+      <div class="field"><span class="field-name">range_start</span> <span class="field-type">String (CRDT ID)</span></div>
+      <div class="field"><span class="field-name">range_end</span> <span class="field-type">String (CRDT ID)</span></div>
+      <div class="field"><span class="field-name">suggested_text</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">suggested_format</span> <span class="field-type">Object</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">Enum (pending, accepted, rejected)</span></div>
+    </div>
+    <div class="constraint">Separate layer — does not modify text until accepted</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Revision (separate collection)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name fk">document_id → Document</span> <span class="field-type">ObjectId</span></div>
+      <div class="field"><span class="field-name">version_number</span> <span class="field-type">Int</span></div>
+      <div class="field"><span class="field-name">label</span> <span class="field-type">String (optional)</span></div>
+      <div class="field"><span class="field-name">diff</span> <span class="field-type">Array&lt;Op&gt;</span></div>
+      <div class="field"><span class="field-name fk">author_id → User</span> <span class="field-type">ObjectId</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">Stored as diffs, not full snapshots — named versions like "Final Draft"</div>
+  </div>
+
+  <div class="entity-card">
+    <header>CRDTState (separate collection)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name fk">document_id → Document</span> <span class="field-type">ObjectId</span></div>
+      <div class="field"><span class="field-name">vector_clock</span> <span class="field-type">Object</span></div>
+      <div class="field"><span class="field-name">tombstones[]</span> <span class="field-type">Array&lt;String&gt;</span></div>
+      <div class="field"><span class="field-name">checkpoint_version</span> <span class="field-type">Int</span></div>
+    </div>
+    <div class="constraint">CRDT metadata for garbage collection and sync</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  User ──┬── 1:N ──── Document    (owner)
+         ├── 1:N ──── Comment     (author, embedded in Document)
+         └── 1:N ──── Suggestion  (author, embedded in Document)
+
+  Document ──┬── embeds ── Run[]          (content — formatting runs)
+             ├── embeds ── Paragraph[]    (paragraph styles)
+             ├── embeds ── Comment[]      (anchored to CRDT positions)
+             ├── embeds ── Suggestion[]   (pending edits)
+             ├── embeds ── Share[]        (permissions)
+             ├── 1:N ──── Revision        (separate collection)
+             └── 1:1 ──── CRDTState       (separate collection)
+
+  Key design:
+  • Document is a SINGLE MongoDB read — content, comments, suggestions, shares all embedded
+  • Revisions and CRDTState are separate collections (they grow independently)
+  • Comments and suggestions anchor to CRDT position IDs (stable across edits)
+  • Runs are the atomic unit — contiguous text with the same formatting</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Runs, not individual characters:</strong> Storing each character separately would create millions of array elements per document. Instead, contiguous characters sharing the same formatting are merged into <code>Run</code> subdocuments. A typical 5-page document has ~200 runs vs ~10,000 individual characters. The CRDT position IDs mark run boundaries, so the CRDT can still address individual characters for collaboration while MongoDB stores the efficient run representation.</p>
+<p><strong>Comments anchor to CRDT positions:</strong> Unlike positional offsets (which shift when text is inserted/deleted), CRDT position IDs are globally unique and permanently ordered. A comment anchored to positions <code>"D"</code> through <code>"D_end"</code> stays anchored to the correct text even if another user inserts text before it. This is a key advantage of the CRDT model for collaborative commenting.</p>
+<p><strong>Suggestions as a separate layer:</strong> Suggestions don't modify the actual document text until accepted. An insert suggestion stores the proposed text separately; a delete suggestion marks a range for removal but doesn't remove it. The editor renders suggestions as overlays (green text, strikethrough) on top of the actual content. This keeps the document clean and allows per-suggestion accept/reject.</p>
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /auth/register</code> and <code>POST /auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>exp</code> (24h expiry), <code>iat</code>.</p>
+
+<h3>WebSocket: Real-Time Collaboration</h3>
+<p><code>WS /ws/documents/:id</code> — per-document WebSocket connection for CRDT sync, cursor positions, and presence. JWT is passed as a query parameter on the WebSocket handshake: <code>ws://host/ws/documents/:id?token=&lt;jwt&gt;</code>.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register new user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>Documents</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/documents</span> <span class="endpoint-desc">— Create new document</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/documents</span> <span class="endpoint-desc">— List my documents (paginated)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/documents/:id</span> <span class="endpoint-desc">— Full document with content, comments, shares</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/documents/:id</span> <span class="endpoint-desc">— Update title, metadata</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/documents/:id</span> <span class="endpoint-desc">— Delete document (owner only)</span></div>
+
+  <h4>Collaboration</h4>
+  <div class="endpoint"><span class="method ws">WS</span> <span class="endpoint-path">/ws/documents/:id</span> <span class="endpoint-desc">— Real-time CRDT sync, cursors, presence</span></div>
+
+  <h4>Comments</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/documents/:id/comments</span> <span class="endpoint-desc">— Add comment (anchor_start, anchor_end, body)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/documents/:id/comments/:commentId/resolve</span> <span class="endpoint-desc">— Resolve thread</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/documents/:id/comments/:commentId/replies</span> <span class="endpoint-desc">— Reply to comment</span></div>
+
+  <h4>Suggestions</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/documents/:id/suggestions</span> <span class="endpoint-desc">— Create suggestion</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/documents/:id/suggestions/:suggestionId/accept</span> <span class="endpoint-desc">— Accept (applies change)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/documents/:id/suggestions/:suggestionId/reject</span> <span class="endpoint-desc">— Reject (discards)</span></div>
+
+  <h4>Revisions</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/documents/:id/revisions</span> <span class="endpoint-desc">— Revision history (paginated)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/documents/:id/revisions/:revisionId/restore</span> <span class="endpoint-desc">— Restore previous version</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/documents/:id/revisions/label</span> <span class="endpoint-desc">— Name current version</span></div>
+
+  <h4>Sharing</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/documents/:id/share</span> <span class="endpoint-desc">— Share with user or create public link</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/documents/:id/share/:shareId</span> <span class="endpoint-desc">— Revoke access</span></div>
+
+  <h4>Export &amp; Search</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/documents/:id/export?format=pdf|docx|txt|html</span> <span class="endpoint-desc">— Export document</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/search?q=</span> <span class="endpoint-desc">— Full-text search across user's documents</span></div>
+</div>
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 580" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="130" class="section-label">Edge / Proxy</text>
+  <line x1="120" y1="126" x2="860" y2="126" class="section-line"/>
+
+  <text x="20" y="240" class="section-label">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line"/>
+
+  <text x="20" y="420" class="section-label">Data Stores</text>
+  <line x1="115" y1="416" x2="860" y2="416" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="280" y="44" width="320" height="52" class="box client-box"/>
+  <text x="440" y="66" class="label-bold">React SPA (Rich Text Editor + CRDT Client)</text>
+  <text x="440" y="82" class="label-sm">contenteditable + LSEQ CRDT</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">Reverse proxy · Static files · WS upgrade</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrow: Client → Nginx -->
+  <line x1="440" y1="96" x2="440" y2="138" class="arrow"/>
+
+  <!-- Application Tier: Go API + WS Server -->
+  <rect x="160" y="252" width="240" height="52" class="box api-box"/>
+  <text x="280" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="280" y="290" class="label-sm">:8080</text>
+
+  <rect x="480" y="252" width="240" height="52" class="box api-box"/>
+  <text x="600" y="274" class="label-bold">Go WebSocket Server</text>
+  <text x="600" y="290" class="label-sm">:8081 (CRDT sync)</text>
+
+  <!-- Arrows: Nginx → API, Nginx → WS -->
+  <line x1="400" y1="200" x2="320" y2="250" class="arrow"/>
+  <text x="340" y="228" class="label-xs">/api/*</text>
+  <line x1="480" y1="200" x2="560" y2="250" class="arrow"/>
+  <text x="540" y="228" class="label-xs">/ws/*</text>
+
+  <!-- Service boxes row -->
+  <rect x="80" y="330" width="120" height="32" class="box svc-box"/>
+  <text x="140" y="350" class="label-sm">Document Svc</text>
+
+  <rect x="220" y="330" width="130" height="32" class="box svc-box"/>
+  <text x="285" y="350" class="label-sm">Collaboration Svc</text>
+
+  <rect x="370" y="330" width="110" height="32" class="box svc-box"/>
+  <text x="425" y="350" class="label-sm">Comment Svc</text>
+
+  <rect x="500" y="330" width="100" height="32" class="box svc-box"/>
+  <text x="550" y="350" class="label-sm">Export Svc</text>
+
+  <rect x="620" y="330" width="100" height="32" class="box svc-box"/>
+  <text x="670" y="350" class="label-sm">Auth Svc</text>
+
+  <!-- Data Stores -->
+  <rect x="80" y="440" width="260" height="70" class="box store-box"/>
+  <text x="210" y="466" class="label-bold">MongoDB (replica set)</text>
+  <text x="210" y="482" class="label-xs">Documents · Revisions · CRDT ops · Users</text>
+  <text x="210" y="498" class="label-sm">:27017</text>
+
+  <rect x="400" y="440" width="200" height="70" class="box store-box"/>
+  <text x="500" y="466" class="label-bold">Redis</text>
+  <text x="500" y="482" class="label-xs">Pub/Sub · Presence · Cache</text>
+  <text x="500" y="498" class="label-sm">:6379</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="140" y1="362" x2="160" y2="438" class="arrow"/>
+  <line x1="285" y1="362" x2="250" y2="438" class="arrow"/>
+  <line x1="425" y1="362" x2="300" y2="438" class="arrow"/>
+  <line x1="670" y1="362" x2="300" y2="438" class="arrow"/>
+
+  <!-- WS Server → Redis Pub/Sub -->
+  <line x1="600" y1="304" x2="500" y2="438" class="arrow-data"/>
+  <text x="570" y="380" class="label-xs">Pub/Sub</text>
+
+  <!-- Collaboration Svc → Redis -->
+  <path d="M350,346 Q400,380 500,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Background: Compaction Worker -->
+  <rect x="620" y="440" width="200" height="70" class="box worker-box"/>
+  <text x="720" y="466" class="label-bold">Compaction Worker</text>
+  <text x="720" y="482" class="label-xs">CRDT → Document checkpoint</text>
+  <text x="720" y="498" class="label-sm">Background goroutine</text>
+
+  <!-- Arrow: Worker → MongoDB -->
+  <path d="M620,475 L342,475" class="arrow-data"/>
+  <text x="480" y="468" class="label-xs">checkpoint</text>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (open document): Browser → Nginx → Go API → handler checks permissions → service loads document from Redis cache (or falls through to MongoDB) → returns full document JSON (content runs, comments, suggestions, shares) → React renders the rich text editor.</p>
+<p><strong>Collaboration path</strong> (typing): User types → React CRDT client generates CRDT operation locally (immediate render, no lag) → operation sent via WebSocket to Go WS Server → server stores operation in MongoDB <code>crdt_operations</code> collection → server publishes operation to Redis Pub/Sub channel <code>doc:{id}</code> → all other connected WebSocket servers receive and forward to their clients → each client merges the operation into local CRDT state (automatic, conflict-free).</p>
+<p><strong>Write path</strong> (add comment, accept suggestion): Browser → Nginx → Go API → auth middleware → handler modifies embedded array in MongoDB document → broadcasts update via Redis Pub/Sub to all connected clients.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static files, WebSocket upgrade</td><td>Handles HTTP → WS upgrade, serves React build, TLS termination</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>REST endpoints, auth, rate limiting, document CRUD</td><td>Stateless — horizontally scalable behind load balancer</td></tr>
+    <tr><td><strong>Go WebSocket Server</strong></td><td>Real-time CRDT sync, cursor broadcast, presence</td><td>Persistent connections; scales via Redis Pub/Sub fan-out</td></tr>
+    <tr><td><strong>MongoDB</strong></td><td>Primary data store: documents, revisions, CRDT ops, users</td><td>Flexible document model matches the variable-format run structure; embedded arrays for comments/suggestions</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Pub/Sub for WS fan-out, presence tracking, cache, rate limits</td><td>Sub-millisecond pub/sub for real-time collaboration; natural fit for ephemeral presence data</td></tr>
+    <tr><td><strong>Compaction Worker</strong></td><td>Background: materializes CRDT operations into document checkpoints</td><td>Keeps operation log bounded; provides fast document load from checkpoint</td></tr>
+    <tr><td><strong>React SPA</strong></td><td>Rich text editor with CRDT client, presence UI, comments sidebar</td><td>contenteditable-based editor with custom CRDT integration for real-time sync</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-editing">4.1 Document Editing &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-e" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-e); }
+  </style>
+
+  <rect x="20" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="85" y="38" class="h-label">React Editor</text>
+  <text x="85" y="52" class="h-sub">contenteditable</text>
+
+  <line x1="150" y1="42" x2="178" y2="42" class="h-arr"/>
+
+  <rect x="180" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Nginx</text>
+  <text x="235" y="52" class="h-sub">pass-through</text>
+
+  <line x1="290" y1="42" x2="318" y2="42" class="h-arr"/>
+
+  <rect x="320" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="385" y="38" class="h-label">Go API</text>
+  <text x="385" y="52" class="h-sub">document CRUD</text>
+
+  <line x1="450" y1="42" x2="478" y2="42" class="h-arr"/>
+
+  <rect x="480" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="535" y="38" class="h-label">Redis</text>
+  <text x="535" y="52" class="h-sub">doc:{id} cache</text>
+
+  <line x1="590" y1="42" x2="618" y2="42" class="h-arr"/>
+
+  <rect x="620" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="680" y="38" class="h-label">MongoDB</text>
+  <text x="680" y="52" class="h-sub">documents coll</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Opening a document flows through Nginx to the Go API, which checks Redis for a cached document (5-min TTL). Cache miss queries MongoDB for a single document read that returns the full content (runs, paragraphs, comments, suggestions, shares) in one round-trip. The React editor renders the runs as rich text in a <code>contenteditable</code> div. All formatting operations (bold, italic, heading changes) are applied as CRDT operations and synced via the WebSocket path.</p>
+
+<h3 id="hld-collab">4.2 Real-Time Collaboration &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-c" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-c2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- User A typing -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">User A</text>
+  <text x="80" y="52" class="h-sub">CRDT op → WS</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="240" y="38" class="h-label">WS Server</text>
+  <text x="240" y="52" class="h-sub">CRDT engine</text>
+
+  <line x1="310" y1="42" x2="338" y2="42" class="h-arr"/>
+
+  <rect x="340" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">MongoDB</text>
+  <text x="400" y="52" class="h-sub">ops log append</text>
+
+  <line x1="460" y1="42" x2="488" y2="42" class="h-arr"/>
+
+  <rect x="490" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="555" y="38" class="h-label">Redis Pub/Sub</text>
+  <text x="555" y="52" class="h-sub">doc:{id} channel</text>
+
+  <line x1="620" y1="42" x2="648" y2="42" class="h-arr"/>
+
+  <rect x="650" y="20" width="90" height="44" class="h-box h-active"/>
+  <text x="695" y="38" class="h-label">User B</text>
+  <text x="695" y="52" class="h-sub">merge + render</text>
+
+  <!-- Compaction path -->
+  <rect x="340" y="120" width="140" height="44" class="h-box h-active"/>
+  <text x="410" y="138" class="h-label">Compaction</text>
+  <text x="410" y="152" class="h-sub">every 100 ops / 30s</text>
+
+  <path d="M400,64 L400,118" class="h-arr" style="stroke: var(--border); stroke-dasharray: 5 3; marker-end: url(#ah-c2);"/>
+  <text x="430" y="92" class="h-sub">ops log</text>
+
+  <rect x="340" y="190" width="140" height="20" class="h-box h-active"/>
+  <text x="410" y="204" class="h-sub">Document checkpoint in MongoDB</text>
+
+  <path d="M410,164 L410,188" class="h-arr" style="stroke: var(--border); stroke-dasharray: 5 3; marker-end: url(#ah-c2);"/>
+</svg>
+</div>
+
+<p><b>Active components:</b> This is the core real-time path. User A types → the React CRDT client generates an <code>Insert</code> operation with a unique LSEQ position ID → the operation is applied locally (instant) and sent via WebSocket to the Go WS Server → the server appends the operation to the MongoDB <code>crdt_operations</code> collection and publishes it to Redis Pub/Sub channel <code>doc:{id}</code> → User B's WebSocket server receives the publish and forwards to User B → User B's CRDT client merges the operation (automatic, conflict-free, commutative). The compaction worker periodically materializes all pending operations into a fresh document checkpoint in MongoDB.</p>
+
+<h3 id="hld-comments">4.3 Comments &amp; Suggestions &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-cm" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">select text → comment</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">auth + validate</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">MongoDB</text>
+  <text x="400" y="52" class="h-sub">$push to comments[]</text>
+
+  <line x1="470" y1="42" x2="498" y2="42" class="h-arr"/>
+
+  <rect x="500" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="565" y="38" class="h-label">Redis Pub/Sub</text>
+  <text x="565" y="52" class="h-sub">broadcast to editors</text>
+
+  <line x1="630" y1="42" x2="648" y2="42" class="h-arr"/>
+
+  <rect x="650" y="20" width="90" height="44" class="h-box h-active"/>
+  <text x="695" y="38" class="h-label">Other Users</text>
+  <text x="695" y="52" class="h-sub">real-time update</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> The user selects text in the editor and clicks "Add comment". React captures the CRDT position IDs for the selection start and end (not character offsets). The Go API receives the comment with these stable anchors and uses MongoDB's <code>$push</code> to append to the document's embedded <code>comments</code> array. The comment is then broadcast via Redis Pub/Sub to all connected editors, who see it appear in their comments sidebar in real time. Suggestions follow the same path but push to the <code>suggestions</code> array instead.</p>
+
+<h3 id="hld-sharing">4.4 Sharing &amp; Export &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-sh" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">share dialog / export</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">permission check</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">MongoDB</text>
+  <text x="400" y="52" class="h-sub">$push to shares[]</text>
+
+  <line x1="470" y1="42" x2="498" y2="42" class="h-arr"/>
+
+  <rect x="500" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="565" y="38" class="h-label">Export Svc</text>
+  <text x="565" y="52" class="h-sub">PDF / DOCX / TXT</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Sharing adds an entry to the document's embedded <code>shares</code> array — either a user-specific share <code>{user_id, permission}</code> or a public link <code>{link_token, permission}</code>. The API enforces that only the owner can modify shares. For export, the Go Export Service reads the document's content runs and converts them to the requested format: PDF (via a Go PDF library), DOCX (XML template), plain text (strip formatting), or HTML (run-to-tag conversion). MongoDB text index on <code>content.text</code> enables full-text search across the user's documents.</p>
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the React editor through Nginx, the Go API or WebSocket server, Redis, and down to MongoDB. This shows how every service works together and how the CRDT-based collaboration model — the core differentiator from block-based systems like Notion — enables real-time, conflict-free, offline-capable editing.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-editing" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Document Editing</span><br><span class="dd-desc">Run-based linear model, MongoDB storage, formatting — React → Go → MongoDB</span></span>
+  </a>
+  <a href="#dd-collab" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Real-Time Collaboration</span><br><span class="dd-desc">CRDTs, LSEQ, offline sync, compaction — React → WS → Redis Pub/Sub → MongoDB</span></span>
+  </a>
+  <a href="#dd-comments" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Comments &amp; Suggestions</span><br><span class="dd-desc">CRDT-anchored comments, suggestion mode — React → Go → MongoDB → Pub/Sub</span></span>
+  </a>
+  <a href="#dd-sharing" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Sharing, Export &amp; Search</span><br><span class="dd-desc">Permissions, PDF/DOCX export, full-text search — React → Go → MongoDB</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Project layout, hexagonal design, cross-cutting concerns</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 DOCUMENT EDITING                                            -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-editing">5.1 Document Editing</h3>
+
+<p>The document model is the foundation of the entire system. Unlike Notion's block-tree approach (where each paragraph, heading, or image is a discrete block with a type), the Google Docs clone uses a <b>linear document model with formatting runs</b> — a continuous stream of characters where formatting is applied as inline properties on contiguous spans. This mirrors how traditional word processors work and enables character-level collaborative editing.</p>
+
+<h4>How It Works — The Run Model</h4>
+
+<p>A "run" is a contiguous span of text that shares the same formatting. When you type "Hello <b>world</b>", the document stores two runs: <code>{text: "Hello ", format: {}}</code> and <code>{text: "world", format: {bold: true}}</code>. Each run has a <code>start_pos</code> which is a CRDT position ID — a globally unique, permanently ordered identifier used for collaboration.</p>
+
+<p><b>How runs differ from blocks (Notion vs Google Docs):</b></p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Aspect</th><th>Notion (Block Model)</th><th>Google Docs (Run Model)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Atomic unit</td><td>Block (paragraph, heading, image, toggle)</td><td>Run (contiguous text with same formatting)</td></tr>
+    <tr><td>Structure</td><td>Tree of blocks, each with a type</td><td>Flat array of runs (linear stream)</td></tr>
+    <tr><td>A heading</td><td>A block with <code>type: "heading_1"</code></td><td>A run whose paragraph has <code>style: "heading_1"</code></td></tr>
+    <tr><td>Bold text</td><td>Block contains rich text spans</td><td>A run with <code>format.bold: true</code></td></tr>
+    <tr><td>Collaboration granularity</td><td>Block-level (OT transforms per block)</td><td>Character-level (CRDT per character, stored as runs)</td></tr>
+    <tr><td>Drag and drop</td><td>Natural — reorder blocks</td><td>Cut and paste — continuous text</td></tr>
+    <tr><td>Best for</td><td>Structured content, databases, wikis</td><td>Long-form documents, prose, word processing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>MongoDB Document Structure</h4>
+
+<p>The full document is stored as a single MongoDB document. One read returns everything: content, formatting, comments, suggestions, and sharing permissions. No joins required.</p>
+
+<pre>
+{
+  "_id": ObjectId("507f1f77bcf86cd799439011"),
+  "title": "Q4 Planning Document",
+  "owner_id": ObjectId("507f1f77bcf86cd799439012"),
+  "content": [
+    { "start_pos": "A",   "text": "Q4 Planning",
+      "format": { "bold": true, "font_size": 24 } },
+    { "start_pos": "B",   "text": "\n",
+      "format": {} },
+    { "start_pos": "C",   "text": "Our goals for Q4 include ",
+      "format": { "font_size": 12 } },
+    { "start_pos": "D",   "text": "increasing revenue",
+      "format": { "font_size": 12, "bold": true } },
+    { "start_pos": "E",   "text": " by 20% and reducing churn.\n",
+      "format": { "font_size": 12 } },
+    { "start_pos": "F",   "text": "Key initiatives:\n",
+      "format": { "font_size": 12, "bold": true } },
+    { "start_pos": "G",   "text": "Launch enterprise tier\n",
+      "format": { "font_size": 12 } },
+    { "start_pos": "H",   "text": "Improve onboarding flow\n",
+      "format": { "font_size": 12 } }
+  ],
+  "paragraphs": [
+    { "start_pos": "A", "style": "heading_1", "alignment": "left" },
+    { "start_pos": "C", "style": "normal",    "alignment": "left" },
+    { "start_pos": "F", "style": "normal",    "alignment": "left" },
+    { "start_pos": "G", "style": "bullet_list", "indent_level": 0 },
+    { "start_pos": "H", "style": "bullet_list", "indent_level": 0 }
+  ],
+  "comments": [
+    {
+      "_id": ObjectId("507f1f77bcf86cd799439020"),
+      "author_id": ObjectId("507f1f77bcf86cd799439013"),
+      "anchor_start": "D",
+      "anchor_end": "D_end",
+      "body": "Should we be more specific about the revenue target?",
+      "resolved": false,
+      "replies": [
+        { "author_id": ObjectId("507f1f77bcf86cd799439012"),
+          "body": "Good point, I'll update with exact numbers.",
+          "created_at": ISODate("2024-01-15T10:30:00Z") }
+      ],
+      "created_at": ISODate("2024-01-15T10:00:00Z")
+    }
+  ],
+  "suggestions": [],
+  "shares": [
+    { "user_id": ObjectId("507f1f77bcf86cd799439013"), "permission": "editor" },
+    { "link_token": "xK9mP2", "permission": "commenter" }
+  ],
+  "word_count": 42,
+  "character_count": 230,
+  "version": 157,
+  "updated_at": ISODate("2024-01-15T14:30:00Z"),
+  "created_at": ISODate("2024-01-10T09:00:00Z")
+}</pre>
+
+<h4>Run Merging</h4>
+
+<p>When a user types consecutive characters with the same formatting, the CRDT generates individual <code>Insert</code> operations (one per character), but the compaction worker merges adjacent characters with identical formatting into a single run. This is a critical optimization: a 5-page document might have 10,000 characters but only ~200 runs, reducing the MongoDB array size by 50×.</p>
+
+<p>When formatting changes (e.g., the user toggles bold), the current run is split at the cursor position, creating a new run with the updated format. The CRDT handles this as a <code>FormatChange</code> operation that records the range and the formatting delta.</p>
+
+<h4>Paragraph Model</h4>
+
+<p>Paragraphs are defined by newline characters in the content stream. The <code>paragraphs</code> array maps each paragraph's start position to its style (heading, list type, etc.) and alignment. Unlike Notion's blocks, paragraphs don't own their content — they're metadata overlaid on the continuous run stream. A paragraph is simply "the text between this newline and the next one, styled as heading_1."</p>
+
+<h4>Table Model</h4>
+
+<p>Tables are stored as a special structure within the content — a table marker run with metadata <code>{rows, cols}</code>, followed by cell runs. Each cell is a mini-document containing its own runs. The CRDT handles table operations (add row, add column, edit cell) as operations on the table structure and cell content respectively.</p>
+
+<h4>Why MongoDB</h4>
+
+<p>The document is a <b>single read</b> with all its content, comments, suggestions, and shares — no joins, no N+1 queries. MongoDB's flexible schema accommodates the variable <code>format</code> object on each run (some runs have <code>bold</code> and <code>font_size</code>, others have <code>link</code>, others have nothing). Embedded arrays for comments and suggestions ensure everything loads in one round-trip. The <code>$push</code> operator adds comments without rewriting the entire document.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Single MongoDB read returns the full document in &lt;&nbsp;100ms. No joins, no aggregation. Redis cache (5-min TTL) absorbs repeated reads.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — MongoDB sharding by <code>owner_id</code> distributes documents across shards. Each document is self-contained (no cross-document queries for rendering).</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — MongoDB replica set provides durability. The document is the checkpoint — always a valid, complete state.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 REAL-TIME COLLABORATION (CRDTs)                             -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-collab">5.2 Real-Time Collaboration with CRDTs</h3>
+
+<p>This is the core system design challenge. Multiple users editing the same document simultaneously must see each other's changes in real time, without conflicts, without data loss, and ideally without any coordination server. We solve this with <b>CRDTs (Conflict-free Replicated Data Types)</b> — specifically, a sequence CRDT using LSEQ fractional indexing. This is the key differentiator from the Notion clone, which uses Operational Transforms (OT).</p>
+
+<h4>What is a CRDT?</h4>
+
+<p>A CRDT is a data structure where concurrent modifications always converge to the same final state without coordination. The mathematical guarantee: if two replicas apply the same set of operations (in any order), they arrive at identical states. For text editing, we use a <b>sequence CRDT</b> — a data structure that represents an ordered sequence of characters where insertions and deletions at any position are conflict-free.</p>
+
+<p>The key insight: instead of characters having positional indexes (like array positions, which shift on every insert), each character gets a <b>unique, globally-ordered position ID</b>. These IDs never change, even when other characters are inserted or deleted around them.</p>
+
+<h4>LSEQ — Fractional Indexing</h4>
+
+<p>LSEQ (Linear Sequence) assigns each character a position ID that is a sequence of integers — essentially a fractional index in an infinitely divisible number line:</p>
+
+<pre>
+Position IDs are arrays of integers that define a total order:
+
+  [1]       &lt; [1, 5]     &lt; [2]       &lt; [3]
+  "first"     "between      "second"    "third"
+               1 and 2"
+
+Inserting between [1] and [2]:
+  → allocate [1, 5]  (halfway between [1] and [2])
+
+Inserting between [1] and [1, 5]:
+  → allocate [1, 2]  (between [1] and [1, 5])
+
+Inserting between [1, 2] and [1, 5]:
+  → allocate [1, 3]  (between [1, 2] and [1, 5])
+
+The IDs are DENSE — you can always insert between any two IDs.
+The IDs are IMMUTABLE — once assigned, a character's ID never changes.
+The IDs are GLOBALLY UNIQUE — includes a site ID (user) for tiebreaking.</pre>
+
+<p>Each position ID is actually a tuple <code>(path, site_id)</code> where <code>site_id</code> is the user who created it. When two users insert at the exact same position, the site IDs provide a deterministic tiebreaker — both clients resolve to the same character order without communicating.</p>
+
+<h4>CRDT Operations</h4>
+
+<p>The CRDT supports three operations, all of which are <b>commutative</b> (order doesn't matter) and <b>idempotent</b> (applying the same operation twice has no additional effect):</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Parameters</th><th>Effect</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>Insert</code></td><td><code>(position_id, character, format)</code></td><td>Insert a character at the given position with formatting</td></tr>
+    <tr><td><code>Delete</code></td><td><code>(position_id)</code></td><td>Mark character as tombstone (not physically removed — CRDTs are append-only)</td></tr>
+    <tr><td><code>FormatChange</code></td><td><code>(start_pos, end_pos, format_delta)</code></td><td>Change formatting of a range (e.g., toggle bold from start to end)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>How Concurrent Edits Work — Walkthrough</h4>
+
+<p>Consider two users editing simultaneously, with the document initially containing "The cat":</p>
+
+<pre>
+Initial state: "The cat"
+  Position IDs: [1]='T', [2]='h', [3]='e', [4]=' ', [5]='c', [6]='a', [7]='t'
+
+User A types " sat" after "cat" (position after [7]):
+  → Insert([7,1], ' ')   — between [7] and end
+  → Insert([7,2], 's')
+  → Insert([7,3], 'a')
+  → Insert([7,4], 't')
+
+User B simultaneously types "big " before "cat" (position between [4] and [5]):
+  → Insert([4,1], 'b')   — between [4] and [5]
+  → Insert([4,2], 'i')
+  → Insert([4,3], 'g')
+  → Insert([4,4], ' ')
+
+Both send their operations via WebSocket.
+
+When A receives B's operations:
+  B's characters have position IDs [4,1]–[4,4], which sort BETWEEN [4] and [5].
+  Result: "The big cat sat"  ✓
+
+When B receives A's operations:
+  A's characters have position IDs [7,1]–[7,4], which sort AFTER [7].
+  Result: "The big cat sat"  ✓
+
+SAME RESULT on both clients — no conflicts, no transformation needed.
+
+What if both insert at the SAME position?
+  User A inserts 'X' between [4] and [5] → position [4,5,A]  (site_id=A)
+  User B inserts 'Y' between [4] and [5] → position [4,5,B]  (site_id=B)
+
+  If A &lt; B in site ordering: X comes before Y.
+  Deterministic — both clients agree without communication.</pre>
+
+<h4>CRDT vs OT — Why CRDT for Google Docs (not OT like Notion)</h4>
+
+<p>The Notion clone uses Operational Transforms (OT), where the server is the authority that transforms concurrent operations against each other. The Google Docs clone uses CRDTs instead. Here's the comparison:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Aspect</th><th>OT (Notion Clone)</th><th>CRDT (Google Docs Clone)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Server role</strong></td><td>Authority — receives operations, transforms them against each other, broadcasts the transformed result</td><td>Relay — receives operations, stores them, broadcasts unchanged. No transformation logic on the server</td></tr>
+    <tr><td><strong>Offline support</strong></td><td>No — operations must reach the server for transformation before they can be applied by other clients</td><td>Yes — each client applies operations locally. On reconnect, buffered operations are sent and merged automatically</td></tr>
+    <tr><td><strong>Conflict resolution</strong></td><td>Transform functions (complex, error-prone — Google's OT paper has known edge cases)</td><td>Automatic — position IDs provide a total order. No conflicts possible by construction</td></tr>
+    <tr><td><strong>Latency</strong></td><td>Server round-trip required before remote user sees the edit</td><td>Local-first: edit is applied instantly, sync happens asynchronously</td></tr>
+    <tr><td><strong>Tombstones</strong></td><td>None — operations are transformed</td><td>Deleted characters remain as tombstones until garbage collected</td></tr>
+    <tr><td><strong>Storage overhead</strong></td><td>Smaller — only current state is stored</td><td>Larger — position IDs per character + tombstones for deleted chars</td></tr>
+    <tr><td><strong>Server complexity</strong></td><td>High — transform functions for every pair of operation types (insert×insert, insert×delete, delete×delete, format×insert, ...)</td><td>Low — server just stores and relays. CRDT logic is on the client</td></tr>
+    <tr><td><strong>Consistency guarantee</strong></td><td>Requires all operations to pass through a single server</td><td>Eventual consistency is mathematical — any set of operations, in any order, converges</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><b>Why CRDT for this project:</b> The Google Docs use case demands offline support (users expect to type on a plane and sync later), low-latency local editing (no waiting for server round-trips), and the ability to scale WebSocket servers horizontally without shared state. CRDTs provide all three. The tradeoff is higher storage (tombstones, position IDs) and more complex client-side data structures, but for a document editor where users type continuously, the local-first experience is worth it.</p>
+
+<h4>Server-Side CRDT Flow</h4>
+
+<ol>
+  <li><b>Client generates operations locally</b> — the React CRDT client applies the operation to its local state immediately. The user sees their keystroke rendered with zero network latency.</li>
+  <li><b>Client sends operations via WebSocket</b> — each operation is a JSON message: <code>{type: "operation", op: {kind: "insert", pos: [4,1], char: "b", format: {}, site: "user_A", clock: 42}}</code></li>
+  <li><b>Server stores operations in MongoDB</b> — appended to the <code>crdt_operations</code> collection with document ID and timestamp. This is the durable operation log.</li>
+  <li><b>Server broadcasts via Redis Pub/Sub</b> — published to channel <code>doc:{id}</code>. All WebSocket server instances subscribing to this channel receive the operation and forward it to their connected clients.</li>
+  <li><b>Receiving clients merge</b> — each client's CRDT library applies the remote operation to its local state. Because CRDTs are commutative, the order operations arrive doesn't matter. The result is always the same.</li>
+  <li><b>Compaction</b> — every 100 operations or 30 seconds (whichever comes first), the server materializes the current document state from the CRDT by applying all pending operations to the MongoDB document, creating a new "checkpoint." The operation log is truncated to only operations after the checkpoint.</li>
+</ol>
+
+<h4>Compaction / Checkpointing</h4>
+
+<p>The CRDT operation log grows unboundedly — every keystroke generates an operation. Without compaction, loading a document would require replaying millions of operations. Checkpointing solves this:</p>
+
+<pre>
+Compaction cycle (every 100 ops or 30s):
+
+1. Lock the document for compaction (optimistic: set compacting=true)
+2. Read all operations since the last checkpoint from crdt_operations
+3. Apply them in order to the document's content[] runs:
+   - Insert: add character at the correct position, merge into adjacent run if same format
+   - Delete: remove character (or mark as tombstone if other clients might reference it)
+   - FormatChange: split runs at range boundaries, update format on affected runs
+4. Write the updated content[] to the documents collection (this IS the checkpoint)
+5. Increment the document's version number
+6. Create a revision entry in the revisions collection (diff from previous version)
+7. Delete operations older than the checkpoint from crdt_operations
+8. Run tombstone GC: remove tombstones older than the oldest connected client's vector clock
+9. Release the compaction lock</pre>
+
+<p>When a new client connects, it loads the latest checkpoint (the document's <code>content[]</code> from MongoDB) plus any operations logged after the checkpoint. This is typically &lt;&nbsp;100 operations — fast to replay.</p>
+
+<h4>Tombstone Garbage Collection</h4>
+
+<p>When a character is deleted in a CRDT, it isn't physically removed — it becomes a "tombstone." This is necessary because a remote client might send an operation that references the deleted character's position ID (e.g., "insert after position [4,2]" where [4,2] was deleted). Without the tombstone, the system wouldn't know where to place the insertion.</p>
+
+<p>Tombstones are garbage collected during compaction: tombstones older than the oldest connected client's vector clock can be safely removed because no client will ever reference them. If no clients are connected, all tombstones can be GC'd. The <code>CRDTState</code> collection tracks the vector clocks.</p>
+
+<h4>Cursor Synchronization</h4>
+
+<p>Each user's cursor position is a CRDT position ID (not a character offset). Cursor positions are broadcast via Redis Pub/Sub as <code>{type: "cursor", user_id: "...", position: [4,2], selection_end: [5,1], color: "#e11d48", name: "Alice"}</code>. Cursors are ephemeral — they're not stored in MongoDB, only broadcast in real time. Each collaborator sees colored carets and selection highlights for other editors.</p>
+
+<h4>Offline Editing</h4>
+
+<p>This is where CRDTs shine over OT. When a user goes offline:</p>
+
+<ol>
+  <li>The user continues typing. The React CRDT client generates operations and applies them locally (instant feedback).</li>
+  <li>Operations are buffered in an in-memory queue (backed by IndexedDB for crash recovery).</li>
+  <li>When the network reconnects, the WebSocket re-establishes and the client sends all buffered operations.</li>
+  <li>The server stores and broadcasts them as normal.</li>
+  <li>Other clients merge the offline operations into their CRDT state — automatically, with no conflicts.</li>
+</ol>
+
+<p>This works because CRDT merge is <b>commutative</b> (order doesn't matter) and <b>associative</b> (grouping doesn't matter). Whether User A's operations arrive before or after User B's, the final document state is identical.</p>
+
+<h4>WebSocket Protocol</h4>
+
+<pre>
+WebSocket message types:
+
+{ "type": "operation",
+  "op": { "kind": "insert|delete|format",
+           "pos": [4, 1],
+           "char": "b",
+           "format": { "bold": true },
+           "site": "user_507f1f77",
+           "clock": 42 }}
+
+{ "type": "cursor",
+  "user_id": "507f1f77bcf86cd799439012",
+  "position": [4, 2],
+  "selection_end": null,
+  "color": "#e11d48",
+  "name": "Alice" }
+
+{ "type": "presence",
+  "action": "join|leave",
+  "user_id": "507f1f77bcf86cd799439012",
+  "name": "Alice",
+  "avatar_url": "..." }
+
+{ "type": "ack",
+  "clock": 42 }
+  — Server acknowledges receipt of operation (for delivery guarantees)</pre>
+
+<h4>Multi-Instance Scaling</h4>
+
+<p>When multiple WebSocket server instances are running behind a load balancer, they coordinate via Redis Pub/Sub. Each server subscribes to channel <code>doc:{id}</code> for every document with active connections. When Server 1 receives an operation from User A, it publishes to Redis. Server 2 (which has User B connected to the same document) receives the publish and forwards to User B.</p>
+
+<p>This is why CRDTs are ideal for horizontal scaling: the servers don't need shared state or coordination. Each server is a stateless relay. The only shared state is in MongoDB (operation log) and Redis (pub/sub channels, presence). Adding more WebSocket servers is just a matter of starting new instances — no rebalancing, no leader election.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Keystroke-to-remote-cursor &lt;&nbsp;150ms. Local apply is instant (0ms). Compaction runs in background goroutine without blocking edits.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — WebSocket servers scale horizontally via Redis Pub/Sub. CRDT operations are commutative — no server coordination. 5K concurrent sessions with 10 ops/sec each = 50K ops/sec, distributed across N servers.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — CRDT guarantees convergence after any network partition. Operations stored in MongoDB before broadcast. Offline editing works because CRDT merge is order-independent. If a WebSocket server crashes, clients reconnect to another server and resume from the last checkpoint.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 COMMENTS & SUGGESTIONS                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-comments">5.3 Comments &amp; Suggestions</h3>
+
+<p>Comments and suggestions are core collaboration features that benefit directly from the CRDT model. Because each character has a stable, globally-unique position ID, comments and suggestions can anchor to specific text ranges that survive concurrent edits.</p>
+
+<h4>How Comments Work</h4>
+
+<p>When a user selects text and clicks "Add comment", the React editor captures the CRDT position IDs for the selection start and end — not character offsets. This is critical: if another user inserts text before the commented range, traditional offset-based anchors would drift. CRDT position IDs are stable.</p>
+
+<pre>
+User selects "increasing revenue" and adds a comment:
+  anchor_start: "D"      (position ID of 'i' in "increasing")
+  anchor_end:   "D_end"  (position ID after 'e' in "revenue")
+
+Another user simultaneously inserts "dramatically " before "increasing":
+  New position IDs [D,0.1]–[D,0.4] are created for the new text.
+  But the comment still anchors to "D" and "D_end".
+
+  Original: "Our goals for Q4 include [increasing revenue] by 20%"
+  After edit: "Our goals for Q4 include dramatically [increasing revenue] by 20%"
+
+  The comment bracket still wraps exactly "increasing revenue"  ✓</pre>
+
+<p>Comments are stored as an embedded array in the MongoDB document. Creating a comment uses <code>$push</code> to append to the array — an atomic operation that doesn't rewrite the entire document. Comment threads support replies via a nested <code>replies[]</code> array.</p>
+
+<h4>How Suggestions Work</h4>
+
+<p>Suggestion mode tracks proposed edits as a separate layer that doesn't modify the actual document content until accepted:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Suggestion Type</th><th>What's Stored</th><th>How It's Rendered</th><th>Accept Action</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Insert</strong></td><td><code>type: "insert"</code>, <code>range_start</code>, <code>suggested_text</code>, <code>suggested_format</code></td><td>Green text at the insertion point</td><td>Apply as CRDT Insert operations → merge into document</td></tr>
+    <tr><td><strong>Delete</strong></td><td><code>type: "delete"</code>, <code>range_start</code>, <code>range_end</code></td><td>Strikethrough on the original text</td><td>Apply as CRDT Delete operations → remove characters</td></tr>
+    <tr><td><strong>Format</strong></td><td><code>type: "format"</code>, <code>range_start</code>, <code>range_end</code>, <code>suggested_format</code></td><td>Both old and new formatting shown side by side</td><td>Apply as CRDT FormatChange operation</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Accepting a suggestion converts it into actual CRDT operations that are applied to the document and broadcast to all collaborators. Rejecting simply removes the suggestion from the embedded array. All suggestions use CRDT position IDs for their ranges, so they survive concurrent edits.</p>
+
+<h4>Real-Time Broadcast</h4>
+
+<p>When a comment or suggestion is created, the Go API writes it to MongoDB and publishes a notification via Redis Pub/Sub. All connected editors see the comment appear in their sidebar in real time. Comment replies and resolution updates follow the same pattern.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Comments &amp; Suggestions</b> — CRDT-anchored comments survive concurrent edits. Suggestion mode preserves the clean document while tracking proposed changes. Accept/reject converts to CRDT operations.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Comment anchors are CRDT position IDs, not offsets. They never drift or become stale, even after extensive concurrent editing.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 SHARING, EXPORT & SEARCH                                    -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-sharing">5.4 Sharing, Export &amp; Search</h3>
+
+<h4>Sharing &amp; Permissions</h4>
+
+<p>Document sharing is modeled as an embedded <code>shares[]</code> array within the document. There are two sharing modes:</p>
+
+<ul>
+  <li><b>User-specific share</b>: <code>{user_id: ObjectId("..."), permission: "editor", shared_at: ISODate(...)}</code> — grants a specific user access.</li>
+  <li><b>Public link</b>: <code>{link_token: "xK9mP2", permission: "viewer", created_at: ISODate(...)}</code> — anyone with the link gets the specified permission level.</li>
+</ul>
+
+<p>Permission levels: <b>viewer</b> (read only), <b>commenter</b> (read + add comments), <b>editor</b> (full access including editing, commenting, and suggestion mode). Only the document owner can modify shares or delete the document.</p>
+
+<p>Permission checks happen at two levels: (1) the Go API checks permissions on every REST request via middleware, and (2) the WebSocket server checks permissions on connection handshake — a viewer cannot send CRDT operations.</p>
+
+<h4>Revision History</h4>
+
+<p>The compaction worker creates a revision entry in the <code>revisions</code> collection every time it checkpoints. Each revision stores a diff (the operations that transform the previous version into this one), not a full document snapshot. This keeps storage bounded — a document with 10,000 revisions stores 10,000 small diffs, not 10,000 full copies.</p>
+
+<p>Users can name specific revisions ("Final Draft", "Pre-review version") via <code>POST /api/documents/:id/revisions/label</code>. Restoring a revision applies the inverse diff chain to roll the document back to that version, then creates a new revision entry (so the restore itself is tracked).</p>
+
+<h4>Export</h4>
+
+<p>The Go Export Service converts the document's run-based content to external formats:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Format</th><th>Conversion Strategy</th><th>Go Library</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>PDF</strong></td><td>Iterate runs, apply formatting as PDF text operations, handle paragraph styles and page breaks</td><td><code>jung-kurt/gofpdf</code> or <code>unidoc/unipdf</code></td></tr>
+    <tr><td><strong>DOCX</strong></td><td>Generate Office Open XML: runs map to <code>&lt;w:r&gt;</code> elements with <code>&lt;w:rPr&gt;</code> formatting, paragraphs to <code>&lt;w:p&gt;</code></td><td>Custom XML template + <code>encoding/xml</code></td></tr>
+    <tr><td><strong>Plain Text</strong></td><td>Concatenate all run texts, strip formatting, preserve newlines</td><td>Built-in string operations</td></tr>
+    <tr><td><strong>HTML</strong></td><td>Convert runs to <code>&lt;span&gt;</code> with inline styles, paragraphs to <code>&lt;p&gt;/&lt;h1&gt;/&lt;li&gt;</code></td><td><code>html/template</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Full-Text Search</h4>
+
+<p>MongoDB text index on the <code>content.text</code> field enables full-text search across the user's documents. The search endpoint filters by <code>owner_id</code> or documents shared with the user, then runs a <code>$text</code> query against the content. Results are ranked by MongoDB's text score and return document title, a snippet of matching content, and last-modified date.</p>
+
+<pre>
+// MongoDB text index
+db.documents.createIndex(
+  { "content.text": "text", "title": "text" },
+  { weights: { "title": 10, "content.text": 1 } }
+)
+
+// Search query
+db.documents.find({
+  $and: [
+    { $or: [
+      { owner_id: userId },
+      { "shares.user_id": userId }
+    ]},
+    { $text: { $search: "quarterly revenue" } }
+  ]
+}, {
+  score: { $meta: "textScore" },
+  title: 1, updated_at: 1
+}).sort({ score: { $meta: "textScore" } })</pre>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Sharing</b> — Three permission levels enforced at API and WebSocket layers. Public links with configurable access.</li>
+    <li><span class="tag-fr">FR</span> <b>Export</b> — Run model converts directly to PDF, DOCX, TXT, HTML without intermediate representations.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — MongoDB text index returns search results in &lt;&nbsp;200ms for typical query volumes.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>The project follows a hexagonal (ports and adapters) architecture. Domain logic is at the center, independent of infrastructure. MongoDB, Redis, and WebSocket are adapters that plug in through interfaces.</p>
+
+<h4>File Tree</h4>
+
+<div class="file-tree"><span class="dir">gdocs/</span>
+├── <span class="dir">cmd/</span>
+│   └── <span class="dir">server/</span>
+│       └── main.go                   <span class="comment"># Wire up chi router, WS server, services</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go                 <span class="comment"># Env var parsing</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── document.go               <span class="comment"># Document, Run, Paragraph, Comment, Suggestion</span>
+│   │   ├── user.go                   <span class="comment"># User entity</span>
+│   │   ├── revision.go               <span class="comment"># Revision entity</span>
+│   │   └── repository.go             <span class="comment"># Repository interfaces (ports)</span>
+│   ├── <span class="dir">crdt/</span>
+│   │   ├── lseq.go                   <span class="comment"># LSEQ position ID allocation</span>
+│   │   ├── document.go               <span class="comment"># CRDT document state machine</span>
+│   │   ├── operations.go             <span class="comment"># Insert, Delete, FormatChange operations</span>
+│   │   └── compaction.go             <span class="comment"># Checkpoint materialization + tombstone GC</span>
+│   ├── <span class="dir">service/</span>
+│   │   ├── document.go               <span class="comment"># Document CRUD + run management</span>
+│   │   ├── collaboration.go          <span class="comment"># WebSocket hub, CRDT sync, presence</span>
+│   │   ├── comment.go                <span class="comment"># Comment + suggestion operations</span>
+│   │   ├── export.go                 <span class="comment"># PDF, DOCX, TXT, HTML conversion</span>
+│   │   ├── auth.go                   <span class="comment"># Register, login, JWT</span>
+│   │   └── revision.go               <span class="comment"># History, restore, label</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── document.go               <span class="comment"># REST endpoints</span>
+│   │   ├── comment.go                <span class="comment"># Comment + suggestion endpoints</span>
+│   │   ├── revision.go               <span class="comment"># Revision endpoints</span>
+│   │   ├── sharing.go                <span class="comment"># Share + export endpoints</span>
+│   │   ├── search.go                 <span class="comment"># Full-text search endpoint</span>
+│   │   ├── auth.go                   <span class="comment"># Register, login</span>
+│   │   ├── websocket.go              <span class="comment"># WS upgrade + message routing</span>
+│   │   └── helpers.go                <span class="comment"># writeJSON, writeError, queryInt</span>
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go                   <span class="comment"># JWT validation</span>
+│   │   ├── ratelimit.go              <span class="comment"># Redis sliding window</span>
+│   │   └── permission.go             <span class="comment"># Document access control</span>
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">mongodb/</span>
+│   │       ├── document.go           <span class="comment"># Document collection operations</span>
+│   │       ├── user.go               <span class="comment"># User collection operations</span>
+│   │       ├── revision.go           <span class="comment"># Revision collection operations</span>
+│   │       └── crdt_ops.go           <span class="comment"># CRDT operation log collection</span>
+│   └── <span class="dir">cache/</span>
+│       └── redis.go                  <span class="comment"># Get/Set/Delete + Pub/Sub + presence</span>
+├── <span class="dir">web/</span>
+│   ├── <span class="dir">src/</span>
+│   │   ├── <span class="dir">crdt/</span>                     <span class="comment"># Client-side CRDT (LSEQ, merge, state)</span>
+│   │   ├── <span class="dir">editor/</span>                   <span class="comment"># Rich text editor (contenteditable)</span>
+│   │   ├── <span class="dir">components/</span>               <span class="comment"># Comments sidebar, presence bar, toolbar</span>
+│   │   └── <span class="dir">pages/</span>                    <span class="comment"># Dashboard, Editor, Login, Register</span>
+│   └── Dockerfile
+├── <span class="dir">nginx/</span>
+│   └── <span class="dir">conf.d/</span>
+│       └── default.conf              <span class="comment"># Reverse proxy + WS upgrade rules</span>
+├── <span class="dir">scripts/</span>
+│   ├── mongo-init.js                 <span class="comment"># Create collections + indexes</span>
+│   └── seed.js                       <span class="comment"># Test data</span>
+├── docker-compose.yml
+├── Dockerfile
+├── Makefile
+└── go.mod</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Dependency</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi</code></td><td>HTTP router — lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td><code>mongo-driver</code></td><td>Official MongoDB Go driver</td></tr>
+    <tr><td><code>go-redis/redis</code></td><td>Redis client — Pub/Sub, cache, rate limiting, presence</td></tr>
+    <tr><td><code>gorilla/websocket</code></td><td>WebSocket implementation for real-time collaboration</td></tr>
+    <tr><td><code>golang-jwt/jwt</code></td><td>JWT token creation and validation</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation for external IDs</td></tr>
+    <tr><td><code>jung-kurt/gofpdf</code></td><td>PDF export generation</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>MongoDB Collections</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Collection</th><th>Purpose</th><th>Key Indexes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>users</code></td><td>User accounts</td><td>Unique on <code>email</code></td></tr>
+    <tr><td><code>documents</code></td><td>Full documents with embedded content, comments, suggestions, shares</td><td><code>owner_id</code>, text index on <code>content.text + title</code>, <code>shares.user_id</code>, <code>shares.link_token</code></td></tr>
+    <tr><td><code>revisions</code></td><td>Document revision history (diffs)</td><td>Compound: <code>{document_id, version_number}</code></td></tr>
+    <tr><td><code>crdt_operations</code></td><td>CRDT operation log (append-only, TTL after compaction)</td><td>Compound: <code>{document_id, clock}</code>, TTL index on <code>created_at</code></td></tr>
+    <tr><td><code>crdt_state</code></td><td>CRDT metadata (vector clocks, tombstones)</td><td>Unique on <code>document_id</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Hexagonal architecture means MongoDB can be swapped for another document store without touching domain logic. Services are stateless — scale horizontally.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Repository interfaces allow easy testing with in-memory implementations. CRDT logic is a pure library with no I/O dependencies.</li>
+  </ul>
+</div>
+
+</div>
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 6.1 PERFORMANCE                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<p>The performance profile of a collaborative document editor is unusual: the read path (open document) must be fast, but the write path (typing) must be even faster — every keystroke generates an operation that must be applied locally at zero latency and propagated to remote users in under 150ms.</p>
+
+<h4>Latency Budget</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Path</th><th>Target</th><th>How Achieved</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Local keystroke render</td><td>0 ms</td><td>CRDT applies locally before network — no server round-trip needed</td></tr>
+    <tr><td>Keystroke → remote cursor</td><td>&lt; 150 ms</td><td>WebSocket → Go WS Server → Redis Pub/Sub → Go WS Server → WebSocket (~50ms per hop × 3)</td></tr>
+    <tr><td>Open document</td><td>&lt; 100 ms</td><td>Redis cache (5-min TTL) for recent documents; MongoDB single-read for cache miss</td></tr>
+    <tr><td>Search</td><td>&lt; 200 ms</td><td>MongoDB text index on <code>content.text</code> field</td></tr>
+    <tr><td>Comment creation</td><td>&lt; 100 ms</td><td>MongoDB <code>$push</code> to embedded array — no full document rewrite</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Caching Strategy</h4>
+
+<p><b>Redis read-through cache</b> for document metadata and document content. When a document is opened, the Go API checks Redis key <code>doc:{id}</code> (5-min TTL). Cache hit returns immediately. Cache miss loads from MongoDB, populates Redis, and returns. Cache is invalidated on every compaction checkpoint (since the document content changes).</p>
+
+<p><b>Nginx caching</b> is minimal for a collaborative editor — most requests are WebSocket (not cacheable) or authenticated POST/PUT. Static assets (React build) are cached aggressively. Document list (<code>GET /api/documents</code>) is cached for 30s.</p>
+
+<h4>Compaction Performance</h4>
+
+<p>Compaction runs in a background goroutine and doesn't block editing. The compaction cycle acquires a per-document lock (using MongoDB's <code>findOneAndUpdate</code> with optimistic concurrency) so only one server compacts a given document at a time. While compaction runs, incoming operations continue to be stored in the operation log and broadcast — they'll be included in the next compaction cycle.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 6.2 RATE LIMITING                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting for a collaborative editor must balance allowing fast typing (many operations per second) with preventing abuse. The limits are intentionally generous for CRDT operations because typing naturally generates bursts.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint Category</th><th>Limit</th><th>Key</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>CRDT operations (WebSocket)</td><td>1000/min</td><td>User ID</td><td>Fast typing is ~300 chars/min; 1000/min allows bursts with formatting changes</td></tr>
+    <tr><td>Document loads (GET)</td><td>200/min</td><td>User ID</td><td>Opening/switching between documents frequently</td></tr>
+    <tr><td>Comment creation</td><td>60/min</td><td>User ID</td><td>Prevents comment spam</td></tr>
+    <tr><td>Auth endpoints</td><td>10/min</td><td>IP address</td><td>Brute-force protection</td></tr>
+    <tr><td>Export</td><td>20/min</td><td>User ID</td><td>PDF generation is CPU-intensive</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Implementation: Redis sliding window counter. Each request increments a Redis key <code>rate:{user_id}:{endpoint_category}:{window}</code> with a TTL of 60 seconds. The Go middleware checks the counter before processing the request and returns HTTP 429 with <code>Retry-After</code> when exceeded. <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, and <code>X-RateLimit-Reset</code> headers are included on every response.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 6.3 SCALABILITY                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<p>The system is designed to scale from a single Docker Compose stack to a distributed deployment without architectural changes.</p>
+
+<h4>Scaling Each Layer</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current</th><th>At 10× Scale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Go API Servers</strong></td><td>1 instance</td><td>N instances behind Nginx. Stateless — no coordination needed.</td></tr>
+    <tr><td><strong>Go WebSocket Servers</strong></td><td>1 instance</td><td>N instances. Redis Pub/Sub provides fan-out. No shared state between servers.</td></tr>
+    <tr><td><strong>MongoDB</strong></td><td>Replica set (1 primary)</td><td>Sharded by <code>owner_id</code>. Each document is self-contained — no cross-shard queries for rendering.</td></tr>
+    <tr><td><strong>Redis</strong></td><td>1 instance</td><td>Redis Cluster for Pub/Sub and cache. Pub/Sub channels (one per active document) distribute naturally across cluster nodes.</td></tr>
+    <tr><td><strong>Nginx</strong></td><td>1 instance</td><td>Multiple instances or cloud load balancer. Sticky sessions for WebSocket (by document ID).</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><b>Why CRDTs help scalability:</b> CRDT operations are commutative and don't require a central authority. This means WebSocket servers don't need to coordinate with each other — each server independently stores operations in MongoDB and publishes to Redis. There's no leader election, no distributed locking for the edit path, no single point of serialization. This is in contrast to OT (used in the Notion clone), where operations must pass through a single server for transformation.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 6.4 RELIABILITY                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="nfr-reliability">6.4 Reliability &amp; Data Integrity</h3>
+
+<p>Reliability in a collaborative editor means: no user ever loses their edits, the document always converges to a consistent state, and the system recovers gracefully from any failure.</p>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>WebSocket server crash</td><td>Connected users disconnected. Local edits buffered.</td><td>Clients reconnect to another WS server (Nginx routes). Buffer replayed. CRDT merges automatically.</td></tr>
+    <tr><td>Redis down</td><td>No real-time Pub/Sub — users can still edit locally but don't see each other's changes. Rate limiting disabled.</td><td>Restart Redis. Pub/Sub channels re-established on next operation. Cache rebuilds via read-through.</td></tr>
+    <tr><td>MongoDB down</td><td>Operations cannot be persisted. New documents cannot be created. Document opens from Redis cache still work (read-only).</td><td>Restore from replica set. Operation log has all pending operations. Compaction resumes from last checkpoint.</td></tr>
+    <tr><td>Network partition (user offline)</td><td>User continues editing locally. No sync with other users.</td><td>On reconnect, all buffered operations sent. CRDT guarantee: merge is commutative and associative. No conflicts.</td></tr>
+    <tr><td>Compaction crash mid-checkpoint</td><td>Checkpoint not written. Operation log not truncated.</td><td>Next compaction cycle reads all operations since last successful checkpoint and retries. No data loss — operation log is the source of truth.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Consistency Model</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data Path</th><th>Consistency</th><th>Latency</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>CRDT operation → local apply</td><td><b>Immediate</b> (local state)</td><td>0 ms</td></tr>
+    <tr><td>CRDT operation → MongoDB log</td><td><b>Strong</b> (write concern majority)</td><td>5–20 ms</td></tr>
+    <tr><td>CRDT operation → remote user</td><td><b>Eventual</b> (via Redis Pub/Sub)</td><td>50–150 ms</td></tr>
+    <tr><td>Compaction → document checkpoint</td><td><b>Eventual</b> (background, every 100 ops / 30s)</td><td>Up to 30 seconds behind live state</td></tr>
+    <tr><td>Comment/suggestion → other users</td><td><b>Eventual</b> (via Redis Pub/Sub)</td><td>50–100 ms</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The key insight: <b>the CRDT guarantees eventual convergence regardless of operation ordering or network conditions</b>. Even if two users make conflicting edits while offline for hours, their documents will converge to the same state when they reconnect. This is a mathematical property of the CRDT, not an application-level guarantee — it cannot be violated by bugs in the sync code.</p>
+
+</div>
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 5 services. The Go API and WebSocket server rebuild on code changes via volume mounts + Air live reload. The React dev server runs with Vite hot module replacement. MongoDB is pre-configured as a replica set (required for change streams).</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  mongodb:
+    image: mongo:7
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "rs.status().ok || rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]}).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Application Services ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    volumes:
+      - .:/app
+    environment:
+      PORT: "8080"
+      WS_PORT: "8081"
+      MONGODB_URI: "mongodb://mongodb:27017/gdocs?replicaSet=rs0"
+      REDIS_URL: "redis://redis:6379"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    environment:
+      VITE_API_URL: "http://localhost/api"
+      VITE_WS_URL: "ws://localhost/ws"
+
+  # ── Reverse Proxy ───────────────────────────────
+
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - api
+      - web
+
+  # ── Admin UI ────────────────────────────────────
+
+  mongo-express:
+    image: mongo-express:1.0
+    ports:
+      - "8082:8081"
+    environment:
+      ME_CONFIG_MONGODB_URL: "mongodb://mongodb:27017/?replicaSet=rs0"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+volumes:
+  mongodata:
+  redisdata:</pre>
+
+<h3>Dockerfile (multi-stage for Go)</h3>
+<pre>
+# ── Dev stage: live reload with Air ────────────────
+FROM golang:1.22-alpine AS dev
+RUN go install github.com/air-verse/air@latest
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+CMD ["air", "-c", ".air.toml"]
+
+# ── Production build ───────────────────────────────
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /bin/server ./cmd/server
+
+FROM alpine:3.19 AS production
+RUN apk add --no-cache ca-certificates
+COPY --from=build /bin/server /bin/server
+ENTRYPOINT ["/bin/server"]</pre>
+
+<h3>web/Dockerfile (React dev)</h3>
+<pre>
+FROM node:20-alpine AS dev
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM nginx:1.25-alpine AS production
+COPY --from=build /app/dist /usr/share/nginx/html</pre>
+
+<h3>MongoDB Init Script (scripts/mongo-init.js)</h3>
+<pre>
+// Create collections with schema validation
+db = db.getSiblingDB('gdocs');
+
+db.createCollection('users');
+db.users.createIndex({ email: 1 }, { unique: true });
+
+db.createCollection('documents');
+db.documents.createIndex({ owner_id: 1, updated_at: -1 });
+db.documents.createIndex({ "shares.user_id": 1 });
+db.documents.createIndex({ "shares.link_token": 1 });
+db.documents.createIndex(
+  { "content.text": "text", title: "text" },
+  { weights: { title: 10, "content.text": 1 } }
+);
+
+db.createCollection('revisions');
+db.revisions.createIndex({ document_id: 1, version_number: -1 });
+
+db.createCollection('crdt_operations');
+db.crdt_operations.createIndex({ document_id: 1, clock: 1 });
+db.crdt_operations.createIndex(
+  { created_at: 1 },
+  { expireAfterSeconds: 86400 }  // TTL: 24h safety net
+);
+
+db.createCollection('crdt_state');
+db.crdt_state.createIndex({ document_id: 1 }, { unique: true });</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser goes here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct REST API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>Go WebSocket</td><td><code>:8081</code></td><td>Direct WebSocket access</td></tr>
+    <tr><td>Vite dev</td><td><code>:5173</code></td><td>React HMR (proxied through Nginx)</td></tr>
+    <tr><td>MongoDB</td><td><code>:27017</code></td><td>Direct DB access (mongosh, Compass)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+    <tr><td>Mongo Express</td><td><code>:8082</code></td><td>MongoDB admin UI</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed test lint
+
+up:                              ## Start all services
+	docker compose up -d
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+logs-api:                        ## Tail API server logs
+	docker compose logs -f api
+
+seed:                            ## Seed test data
+	docker compose exec mongodb mongosh gdocs /app/scripts/seed.js
+
+mongosh:                         ## Open MongoDB shell
+	docker compose exec mongodb mongosh gdocs
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+test:                            ## Run Go tests
+	docker compose exec api go test ./...
+
+lint:                            ## Run golangci-lint
+	docker compose exec api golangci-lint run</pre>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Clone and start everything
+git clone &lt;repo&gt; && cd system-design-go/gdocs
+cp .env.example .env
+make up-build                     # builds + starts all 6 services
+
+# 2. Wait for health checks (first run downloads images ~2 min)
+docker compose ps                 # all should show "healthy"
+
+# 3. MongoDB replica set initializes automatically via healthcheck
+make mongosh                      # verify: rs.status() shows "rs0"
+
+# 4. Seed test data
+make seed
+
+# 5. Open in browser
+open http://localhost              # → Nginx → React app
+# API available at http://localhost/api and http://localhost:8080/api
+# WebSocket at ws://localhost/ws/documents/:id
+
+# 6. Develop with live reload
+#    - Edit Go files → Air rebuilds API in ~1s
+#    - Edit React files → Vite HMR in &lt;100ms</pre>
+
+<h3>Environment Variables (.env.example)</h3>
+<pre>
+# MongoDB
+MONGODB_URI=mongodb://mongodb:27017/gdocs?replicaSet=rs0
+
+# Redis
+REDIS_URL=redis://redis:6379
+
+# API
+PORT=8080
+WS_PORT=8081
+JWT_SECRET=dev-secret-change-in-production
+ALLOWED_ORIGINS=http://localhost,http://localhost:5173
+
+# React
+VITE_API_URL=http://localhost/api
+VITE_WS_URL=ws://localhost/ws</pre>
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with MongoDB replica set. Working API with live reload. All infrastructure up from day one.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 6 services (MongoDB, Redis, API, web, Nginx, Mongo Express)</li>
+    <li>Create <code>Dockerfile</code> (multi-stage: dev with Air, production)</li>
+    <li>Create <code>web/Dockerfile</code> (dev with Vite, production)</li>
+    <li>Create <code>nginx/conf.d/default.conf</code> with reverse proxy + WebSocket upgrade rules</li>
+    <li>Create <code>.air.toml</code> for live reload</li>
+    <li>Create <code>Makefile</code> with convenience targets</li>
+    <li>Create <code>.env.example</code> and <code>internal/config/config.go</code></li>
+    <li>Write <code>scripts/mongo-init.js</code> with collections and indexes</li>
+    <li>Implement domain entities: Document, User, Run, Paragraph, Comment, Suggestion</li>
+    <li>Implement repository interfaces and MongoDB implementations</li>
+    <li>Implement Document service with CRUD operations (create, list, get, update, delete)</li>
+    <li>Implement Auth service (register, login, JWT)</li>
+    <li>Implement HTTP handlers and JWT middleware</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Run <code>make up-build</code> and test endpoints with curl</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Rich Text Editing (Run Model)</h4>
+  <p>Implement the run-based document model and content operations.</p>
+  <ol>
+    <li>Define the Run struct with formatting properties (bold, italic, font, size, color, link)</li>
+    <li>Define the Paragraph struct with style and alignment</li>
+    <li>Implement run merging (adjacent runs with same format → single run)</li>
+    <li>Implement run splitting (insert format change mid-run)</li>
+    <li>Implement paragraph style operations (change heading level, toggle list)</li>
+    <li>Implement table structure (table marker, cells with embedded runs)</li>
+    <li>Update document CRUD to handle content and paragraphs arrays</li>
+    <li>Test: create document with formatted content, verify MongoDB structure</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — CRDT Collaboration</h4>
+  <p>The core feature: real-time collaborative editing with CRDTs via WebSocket.</p>
+  <ol>
+    <li>Implement LSEQ position ID allocation in <code>internal/crdt/lseq.go</code></li>
+    <li>Implement CRDT operations (Insert, Delete, FormatChange) in <code>internal/crdt/operations.go</code></li>
+    <li>Implement CRDT document state machine in <code>internal/crdt/document.go</code></li>
+    <li>Implement WebSocket handler with message routing in <code>internal/handler/websocket.go</code></li>
+    <li>Implement collaboration hub in <code>internal/service/collaboration.go</code> (per-document rooms, Pub/Sub)</li>
+    <li>Implement Redis Pub/Sub for multi-instance broadcasting</li>
+    <li>Implement cursor and presence broadcasting</li>
+    <li>Implement compaction worker in <code>internal/crdt/compaction.go</code></li>
+    <li>Implement tombstone garbage collection</li>
+    <li>Test: two WebSocket clients editing simultaneously, verify convergence</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Comments &amp; Suggestions</h4>
+  <p>CRDT-anchored comments and suggestion mode.</p>
+  <ol>
+    <li>Implement comment creation with CRDT position anchors</li>
+    <li>Implement comment replies and resolution</li>
+    <li>Implement suggestion creation (insert, delete, format change types)</li>
+    <li>Implement suggestion accept (convert to CRDT operations, apply to document)</li>
+    <li>Implement suggestion reject (remove from embedded array)</li>
+    <li>Broadcast comment and suggestion changes via Redis Pub/Sub</li>
+    <li>Test: add comment, verify anchor survives concurrent edit</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Revision History &amp; Export</h4>
+  <p>Version history with named versions and multi-format export.</p>
+  <ol>
+    <li>Generate revision entries during compaction (store diffs)</li>
+    <li>Implement revision listing (paginated, most recent first)</li>
+    <li>Implement version labeling ("Final Draft", "Pre-review")</li>
+    <li>Implement version restore (apply inverse diff chain)</li>
+    <li>Implement PDF export with <code>jung-kurt/gofpdf</code></li>
+    <li>Implement DOCX export with XML templates</li>
+    <li>Implement plain text and HTML export</li>
+    <li>Test: create revisions, restore, verify content; test each export format</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Sharing &amp; Permissions</h4>
+  <p>User-specific sharing and public links with permission levels.</p>
+  <ol>
+    <li>Implement share creation (user-specific and public link)</li>
+    <li>Implement permission middleware for REST endpoints</li>
+    <li>Implement permission check on WebSocket handshake</li>
+    <li>Enforce viewer cannot send CRDT operations, commenter can only add comments</li>
+    <li>Implement share revocation</li>
+    <li>Test: share document, verify permission enforcement at API and WebSocket layers</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Caching &amp; Rate Limiting</h4>
+  <p>Redis-backed caching and rate limiting for all endpoints.</p>
+  <ol>
+    <li>Implement Redis read-through cache for document content</li>
+    <li>Invalidate cache on compaction checkpoint</li>
+    <li>Implement sliding window rate limiter as middleware</li>
+    <li>Add per-category rate limits (operations, loads, comments, auth, export)</li>
+    <li>Add <code>X-RateLimit-*</code> response headers</li>
+    <li>Test rate limiting: exceed limits, verify 429 responses</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Frontend (React Rich Text Editor)</h4>
+  <p>Full SPA with CRDT-integrated rich text editor, comments sidebar, and presence bar.</p>
+  <ol>
+    <li>Bootstrap with Vite + React in <code>web/</code></li>
+    <li>Build auth flow (register, login, context provider)</li>
+    <li>Build document dashboard (list, create, delete)</li>
+    <li>Implement CRDT client library (LSEQ, merge, state) in <code>web/src/crdt/</code></li>
+    <li>Build rich text editor with <code>contenteditable</code> and CRDT integration</li>
+    <li>Implement formatting toolbar (bold, italic, headings, lists, alignment)</li>
+    <li>Implement WebSocket connection with reconnection logic and offline buffer</li>
+    <li>Implement remote cursor rendering (colored carets and selection highlights)</li>
+    <li>Implement presence bar (who is editing)</li>
+    <li>Implement comments sidebar with reply threads</li>
+    <li>Implement suggestion mode UI (green inserts, strikethrough deletes)</li>
+    <li>Implement share dialog and permission management</li>
+    <li>Implement revision history viewer</li>
+    <li>Responsive styling</li>
+    <li>Test full collaborative flow at <code>http://localhost</code> (through Nginx)</li>
+  </ol>
+</div>
+
+<h2>Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Collaboration model</td><td>CRDT (not OT)</td><td>Offline support, simpler server (relay only), automatic convergence, horizontal scaling without coordination. Tradeoff: higher storage (tombstones + position IDs)</td></tr>
+    <tr><td>CRDT algorithm</td><td>LSEQ (fractional indexing)</td><td>Dense position IDs, efficient allocation, simple total ordering. Avoids the tree overhead of RGA or the interleaving issues of Logoot</td></tr>
+    <tr><td>Database</td><td>MongoDB</td><td>Flexible document model matches variable formatting runs; embedded arrays for comments/suggestions/shares; single read returns everything; no joins</td></tr>
+    <tr><td>Content model</td><td>Runs (not characters)</td><td>10K characters = 10K array elements; ~200 runs for the same content. 50× storage reduction. CRDT addresses characters; runs are a storage optimization</td></tr>
+    <tr><td>Real-time transport</td><td>WebSocket + Redis Pub/Sub</td><td>Persistent connections for low-latency sync; Redis Pub/Sub enables multi-server fan-out without shared state</td></tr>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>Auth</td><td>Stateless JWT</td><td>Simple, no session store, works with WebSocket query param auth</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from infrastructure — CRDT logic is a pure library with no I/O</td></tr>
+    <tr><td>Checkpointing</td><td>Periodic compaction (100 ops / 30s)</td><td>Bounds operation log growth; provides fast document load; enables tombstone GC</td></tr>
+  </tbody>
+</table>
+</div>
