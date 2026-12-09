@@ -1,0 +1,2575 @@
+<meta charset="utf-8">
+<title>eBay Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #dc2626;
+  --accent-soft: #fef2f2;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #f87171;
+    --accent-soft: #450a0a;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #f87171;
+  --accent-soft: #450a0a;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>eBay Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React, Go, PostgreSQL, Elasticsearch, Redis, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag">Elasticsearch</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-search"><span class="num">4.1</span> Search &amp; Browse</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-bidding"><span class="num">4.2</span> Auctions &amp; Bidding</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-bin"><span class="num">4.3</span> Buy It Now</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-feedback"><span class="num">4.4</span> Feedback &amp; Reputation</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-search"><span class="num">5.1</span> Search &amp; Browse</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-bidding"><span class="num">5.2</span> Auctions &amp; Bidding</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-bin"><span class="num">5.3</span> Buy It Now</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-feedback"><span class="num">5.4</span> Feedback &amp; Reputation</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 1 — REQUIREMENTS                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can search for items by keyword, category, price range, and condition so I can find what I want to buy.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can browse items by category with faceted filtering so I can narrow results progressively.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view an item page with photos, description, seller info, bid history, and countdown timer so I can decide whether to bid or buy.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register and log in so I can bid on items, buy, or sell.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can place a bid on an auction item, with proxy bidding up to my maximum, so the system bids for me automatically.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can purchase a Buy It Now item instantly so I don't have to wait for an auction to end.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can add items to my watchlist so I can track auctions and price changes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can leave feedback for a seller after a completed transaction so other buyers know what to expect.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a seller,</span>
+  <span class="action">I can create a listing (auction, buy-it-now, or both) with photos, description, and category so buyers can find my items.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a seller,</span>
+  <span class="action">I can view my active listings, sold items, and earnings so I can manage my selling activity.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Search &amp; Browse</h4>
+    <ul>
+      <li>Full-text search across listing titles and descriptions</li>
+      <li>Filter by category, condition, price range, listing type (auction/buy-now), and seller rating</li>
+      <li>Hierarchical category browsing with breadcrumbs (3–4 levels deep)</li>
+      <li>Faceted search: aggregations for category tree, condition distribution, price histogram</li>
+      <li>Sort by relevance, price, ending soonest, newly listed</li>
+      <li>Autocomplete suggestions as the user types</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Auctions &amp; Bidding</h4>
+    <ul>
+      <li>Timed auctions with configurable duration (1, 3, 5, 7, or 10 days)</li>
+      <li>Proxy bidding: user sets a maximum, system auto-bids minimum increments</li>
+      <li>Bid increment enforcement based on current price tier</li>
+      <li>Anti-sniping: last-minute bids extend the auction by 2 minutes (max 3 extensions)</li>
+      <li>Real-time countdown timer on listing pages</li>
+      <li>Outbid notifications to previous high bidder</li>
+      <li>Optional reserve price — auction ends without sale if reserve not met</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Buy It Now</h4>
+    <ul>
+      <li>Fixed-price instant purchase for buy-it-now listings</li>
+      <li>Hybrid listings: auction + BIN price (BIN disappears after first bid)</li>
+      <li>Atomic purchase: prevents double-sell race conditions</li>
+      <li>Listing transitions to "sold" immediately on purchase</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Feedback &amp; Reputation</h4>
+    <ul>
+      <li>Buyer and seller each leave one feedback per completed transaction</li>
+      <li>Three-tier rating: positive, neutral, or negative</li>
+      <li>Aggregate feedback score and positive percentage on user profile</li>
+      <li>Feedback only allowed for completed sales (<code>status = sold</code>)</li>
+      <li>Feedback is permanent — cannot be edited or deleted</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Bid placement completes in &lt; 50ms (p95) — critical for auction end rush</li>
+      <li>Search results return in &lt; 200ms (p95)</li>
+      <li>Listing page loads in &lt; 150ms (p95, cached)</li>
+      <li>Autocomplete responds in &lt; 100ms</li>
+      <li>Redis caching for read-heavy endpoints (5 min TTL for listing detail, 2 min for search)</li>
+      <li>Nginx proxy cache for GET endpoints and static assets</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>IP-based: 30 requests/minute for unauthenticated users</li>
+      <li>User-based: 100 requests/minute for authenticated users</li>
+      <li>Bid-specific: 10 bids/minute per user per listing (prevent bid spam)</li>
+      <li>Sliding window counter algorithm (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers on every response</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Stateless API servers (horizontally scalable behind Nginx)</li>
+      <li>Read-heavy workload (~90% reads) with write bursts near auction ends</li>
+      <li>Elasticsearch decoupled from write path via CDC</li>
+      <li>Denormalized current_price and bid_count avoid expensive aggregation</li>
+      <li>Redis for real-time auction state and outbid notifications</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL as single source of truth for all bids and listings</li>
+      <li>Pessimistic locking (<code>SELECT FOR UPDATE</code>) prevents bid race conditions</li>
+      <li>Atomic Buy It Now prevents double-sell</li>
+      <li>Auction scheduler guarantees every auction ends and winner is assigned</li>
+      <li>ES sync via CDC guarantees eventual consistency for search</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Listings (total)</td><td>~5M</td><td>~1M active at any time; PostgreSQL handles easily; ES index ~2 GB</td></tr>
+        <tr><td>Users</td><td>~2M</td><td>JWT is stateless — no session store needed</td></tr>
+        <tr><td>Bids</td><td>~50M</td><td>Indexed by (listing_id, amount DESC) for fast lookup</td></tr>
+        <tr><td>Read:Write ratio</td><td>~90:10</td><td>Bids are write-heavy bursts near auction end, otherwise read-dominant</td></tr>
+        <tr><td>Peak QPS</td><td>~5K reads/s</td><td>Nginx + Redis absorb most; API handles ~500 req/s uncached</td></tr>
+        <tr><td>Peak bids</td><td>~500 bids/s</td><td>During hot auction endings; pessimistic locking serializes per-listing</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 2 — CORE ENTITIES                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">TEXT</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">feedback_positive</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">feedback_neutral</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">feedback_negative</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Can be buyer, seller, or both. Feedback score = positive − negative</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Listing</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">title</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name fk">seller_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">category_id → Category</span> <span class="field-type">INT FK</span></div>
+      <div class="field"><span class="field-name">listing_type</span> <span class="field-type">auction/buy_now/both</span></div>
+      <div class="field"><span class="field-name">condition</span> <span class="field-type">new/like_new/good/fair/poor</span></div>
+      <div class="field"><span class="field-name">start_price</span> <span class="field-type">BIGINT (cents)</span></div>
+      <div class="field"><span class="field-name">buy_now_price</span> <span class="field-type">BIGINT (cents, nullable)</span></div>
+      <div class="field"><span class="field-name">reserve_price</span> <span class="field-type">BIGINT (cents, nullable)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">current_price</span> <span class="field-type">BIGINT (denorm)</span></div>
+      <div class="field"><span class="field-name">bid_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">draft/active/sold/ended/cancelled</span></div>
+      <div class="field"><span class="field-name fk">winner_id → User</span> <span class="field-type">UUID FK (nullable)</span></div>
+      <div class="field"><span class="field-name">start_time, end_time</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Central entity — indexed in Elasticsearch for search</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Bid</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">listing_id → Listing</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">bidder_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">amount</span> <span class="field-type">BIGINT (cents)</span></div>
+      <div class="field"><span class="field-name">max_amount</span> <span class="field-type">BIGINT (cents)</span></div>
+      <div class="field"><span class="field-name">is_proxy</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">INDEX (listing_id, amount DESC) for fast highest-bid lookup</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Category</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">SERIAL PK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">slug</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name fk">parent_id → Category</span> <span class="field-type">INT FK (nullable)</span></div>
+      <div class="field"><span class="field-name">level</span> <span class="field-type">SMALLINT</span></div>
+      <div class="field"><span class="field-name">path</span> <span class="field-type">VARCHAR (materialized)</span></div>
+    </div>
+    <div class="constraint">Self-referential hierarchy. Path e.g. 'electronics/phones/smartphones'</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ListingPhoto</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">listing_id → Listing</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">url</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">sort_order</span> <span class="field-type">SMALLINT</span></div>
+      <div class="field"><span class="field-name">is_primary</span> <span class="field-type">BOOLEAN</span></div>
+    </div>
+    <div class="constraint">Ordered gallery with designated primary photo for cards</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Feedback</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">listing_id → Listing</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">from_user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">to_user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">rating</span> <span class="field-type">positive/neutral/negative</span></div>
+      <div class="field"><span class="field-name">comment</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">UNIQUE(listing_id, from_user_id) — one feedback per user per transaction</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Watchlist</header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">listing_id → Listing</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Composite PK (user_id, listing_id) — toggle on/off</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  User ──┬── 1:N ──── Listing      (seller)
+         ├── 1:N ──── Bid          (bidder)
+         ├── 1:N ──── Feedback     (from_user / to_user)
+         └── M:N ──── Listing      (via Watchlist)
+
+  Listing ──┬── 1:N ──── Bid
+            ├── 1:N ──── ListingPhoto
+            ├── 1:N ──── Feedback
+            └── N:1 ──── Category
+
+  Category ──── self-referential (parent_id) — tree hierarchy
+
+  Cardinality rules:
+  • A user can sell many listings and bid on many listings
+  • A listing belongs to one category (leaf node in the tree)
+  • Each bid references one listing and one bidder
+  • Feedback: one per user per listing, only for completed sales
+  • Watchlist is a many-to-many join between User and Listing</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Denormalized current_price and bid_count:</strong> Stored directly on <code>Listing</code> and updated atomically within the bid transaction. This avoids a costly <code>MAX(amount)</code> and <code>COUNT(*)</code> on the <code>bids</code> table for every listing page and every search result card. The bid engine updates these in the same transaction as the bid INSERT, so they're always consistent.</p>
+<p><strong>Proxy bidding with max_amount:</strong> The <code>Bid</code> table stores both the visible <code>amount</code> (what other users see) and the hidden <code>max_amount</code> (the user's true maximum). The bid engine resolves proxy bids by comparing max amounts and bidding up to the minimum increment above the second-highest maximum. The <code>is_proxy</code> flag distinguishes system-generated proxy bids from user-placed bids.</p>
+<p><strong>Materialized path on Category:</strong> The <code>path</code> column stores the full category hierarchy as a slash-delimited string (e.g., <code>electronics/phones/smartphones</code>). This enables efficient breadcrumb rendering without recursive queries and fast subtree filtering with a prefix match (<code>WHERE path LIKE 'electronics/phones/%'</code>). The same path is replicated to Elasticsearch as a <code>keyword</code> for category drill-down in faceted search.</p>
+<p><strong>Prices in cents (BIGINT):</strong> All monetary values are stored as cents in <code>BIGINT</code> to avoid floating-point precision issues. The API and frontend convert to display format. BIGINT handles prices up to ~$92 quadrillion, far beyond practical auction values.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 3 — API DESIGN                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /auth/register</code> and <code>POST /auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>exp</code> (24h expiry), <code>iat</code>.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register new user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>Search</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/search?q=&amp;category=&amp;min_price=&amp;max_price=&amp;condition=&amp;listing_type=&amp;sort=&amp;page=</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/search/suggest?q=</span> <span class="endpoint-desc">— Autocomplete</span></div>
+
+  <h4>Categories</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/categories</span> <span class="endpoint-desc">— Full category tree</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/categories/:slug</span> <span class="endpoint-desc">— Category detail with child categories</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/categories/:slug/listings?filters...&amp;page=</span> <span class="endpoint-desc">— Listings in category with facets</span></div>
+
+  <h4>Listings</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/listings/:id</span> <span class="endpoint-desc">— Full detail with photos, seller info, bid history</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/listings</span> <span class="endpoint-desc">— Create listing (auth, seller)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/listings/:id</span> <span class="endpoint-desc">— Update listing (seller, while draft)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/listings/:id/activate</span> <span class="endpoint-desc">— Publish listing (seller)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/listings/:id/cancel</span> <span class="endpoint-desc">— Cancel listing (seller, no bids)</span></div>
+
+  <h4>Bids</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/listings/:id/bids</span> <span class="endpoint-desc">— Bid history (amounts visible, max_amount hidden)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/listings/:id/bids</span> <span class="endpoint-desc">— Place bid with max_amount (auth)</span></div>
+
+  <h4>Buy It Now</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/listings/:id/buy</span> <span class="endpoint-desc">— Instant purchase (auth)</span></div>
+
+  <h4>Feedback</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/users/:id/feedback</span> <span class="endpoint-desc">— User's received feedback</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/listings/:id/feedback</span> <span class="endpoint-desc">— Leave feedback (auth, after sale)</span></div>
+
+  <h4>Watchlist</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/watchlist</span> <span class="endpoint-desc">— User's watched items (auth)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/watchlist/:listingId</span> <span class="endpoint-desc">— Toggle watchlist (auth)</span></div>
+
+  <h4>My Account</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/me/listings?status=&amp;page=</span> <span class="endpoint-desc">— Seller's listings</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/me/bids?page=</span> <span class="endpoint-desc">— Buyer's bid activity</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 4 — HIGH-LEVEL DESIGN                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 640" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="130" class="section-label">Edge / Proxy</text>
+  <line x1="120" y1="126" x2="860" y2="126" class="section-line"/>
+
+  <text x="20" y="240" class="section-label">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line"/>
+
+  <text x="20" y="420" class="section-label">Data Stores</text>
+  <line x1="115" y1="416" x2="860" y2="416" class="section-line"/>
+
+  <text x="20" y="560" class="section-label">Background</text>
+  <line x1="115" y1="556" x2="860" y2="556" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="320" y="44" width="240" height="52" class="box client-box"/>
+  <text x="440" y="66" class="label-bold">React SPA</text>
+  <text x="440" y="82" class="label-sm">Vite + TanStack Query</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">Reverse proxy · Cache · Static files</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrow: Client → Nginx -->
+  <line x1="440" y1="96" x2="440" y2="138" class="arrow"/>
+
+  <!-- Application Tier: Go API Server -->
+  <rect x="260" y="252" width="360" height="52" class="box api-box"/>
+  <text x="440" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="440" y="290" class="label-sm">:8080</text>
+
+  <!-- Arrow: Nginx → API -->
+  <line x1="440" y1="200" x2="440" y2="250" class="arrow"/>
+  <text x="470" y="228" class="label-xs">/api/*</text>
+
+  <!-- Middleware chain -->
+  <rect x="260" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="315" y="340" class="label-sm">Rate Limiter</text>
+
+  <rect x="385" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="440" y="340" class="label-sm">Auth (JWT)</text>
+
+  <rect x="510" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="565" y="340" class="label-sm">Handlers</text>
+
+  <!-- Arrows between middleware -->
+  <line x1="370" y1="336" x2="383" y2="336" class="arrow"/>
+  <line x1="495" y1="336" x2="508" y2="336" class="arrow"/>
+
+  <!-- Arrow: API → middleware -->
+  <line x1="440" y1="304" x2="440" y2="316" class="arrow"/>
+
+  <!-- Service boxes row -->
+  <rect x="60" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="115" y="390" class="label-sm">Listing Svc</text>
+
+  <rect x="190" y="370" width="100" height="32" class="box svc-box"/>
+  <text x="240" y="390" class="label-sm">Bid Svc</text>
+
+  <rect x="310" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="365" y="390" class="label-sm">Search Svc</text>
+
+  <rect x="440" y="370" width="120" height="32" class="box svc-box"/>
+  <text x="500" y="390" class="label-sm">Feedback Svc</text>
+
+  <rect x="580" y="370" width="100" height="32" class="box svc-box"/>
+  <text x="630" y="390" class="label-sm">Auth Svc</text>
+
+  <rect x="700" y="370" width="120" height="32" class="box svc-box"/>
+  <text x="760" y="390" class="label-sm">Watchlist Svc</text>
+
+  <!-- Data Stores -->
+  <rect x="80" y="440" width="200" height="70" class="box store-box"/>
+  <text x="180" y="466" class="label-bold">PostgreSQL</text>
+  <text x="180" y="482" class="label-xs">Source of truth · Bids · Listings</text>
+  <text x="180" y="498" class="label-sm">:5432</text>
+
+  <rect x="340" y="440" width="200" height="70" class="box store-box"/>
+  <text x="440" y="466" class="label-bold">Elasticsearch</text>
+  <text x="440" y="482" class="label-xs">Full-text search · Faceted browse</text>
+  <text x="440" y="498" class="label-sm">:9200</text>
+
+  <rect x="600" y="440" width="200" height="70" class="box store-box"/>
+  <text x="700" y="466" class="label-bold">Redis</text>
+  <text x="700" y="482" class="label-xs">Cache · Rate limits · Notifications</text>
+  <text x="700" y="498" class="label-sm">:6379</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="115" y1="402" x2="140" y2="438" class="arrow"/>
+  <line x1="240" y1="402" x2="200" y2="438" class="arrow"/>
+  <line x1="365" y1="402" x2="400" y2="438" class="arrow"/>
+  <line x1="500" y1="402" x2="220" y2="438" class="arrow"/>
+
+  <!-- Rate limiter → Redis -->
+  <path d="M315,354 L315,370 Q315,390 350,410 L700,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Bid/Listing svc → Redis cache -->
+  <path d="M170,386 Q190,386 700,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Background Workers -->
+  <rect x="100" y="572" width="260" height="48" class="box worker-box"/>
+  <text x="230" y="592" class="label-bold">ES Syncer (Go worker)</text>
+  <text x="230" y="608" class="label-xs">Listens to PG WAL · Indexes into ES</text>
+
+  <rect x="420" y="572" width="300" height="48" class="box worker-box"/>
+  <text x="570" y="592" class="label-bold">Auction Scheduler (Go worker)</text>
+  <text x="570" y="608" class="label-xs">Processes ended auctions · Assigns winners</text>
+
+  <!-- Arrow: PG → Syncer (CDC) -->
+  <path d="M180,510 L180,530 Q180,550 200,560 L200,570" class="arrow-data"/>
+  <text x="140" y="545" class="label-xs">WAL / CDC</text>
+
+  <!-- Arrow: Syncer → ES -->
+  <path d="M360,596 L420,596 Q440,596 440,540 L440,510" class="arrow-data"/>
+  <text x="400" y="545" class="label-xs">Index</text>
+
+  <!-- Arrow: Scheduler → PG -->
+  <path d="M420,596 L380,596 Q360,596 300,540 L240,510" class="arrow-data"/>
+  <text x="310" y="560" class="label-xs">UPDATE</text>
+
+  <!-- Arrow: Scheduler → Redis (notifications) -->
+  <path d="M720,596 L750,596 Q770,596 770,540 L720,510" class="arrow-data"/>
+  <text x="790" y="556" class="label-xs">Notify</text>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (search, view listing): Browser → Nginx checks cache → cache HIT returns immediately, cache MISS forwards to Go API → rate limiter checks Redis counter → handler calls service → service checks Redis cache → cache HIT returns, cache MISS queries PostgreSQL or Elasticsearch → response cached in Redis, returned through Nginx (which also caches it).</p>
+<p><strong>Bid path</strong> (place bid): Browser → Nginx passes through (no cache for POST) → Go API → rate limiter (10 bids/min per user per listing) → auth middleware validates JWT → bid handler calls bid service → service acquires <code>SELECT FOR UPDATE</code> lock on listing row → resolves proxy bidding → INSERTs bid → UPDATEs listing.current_price and bid_count → invalidates Redis cache → publishes outbid notification to Redis channel → returns new bid state to client.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static file server, response cache</td><td>Absorbs repeated reads, serves React build, terminates TLS in production</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, bid engine, HTTP handlers</td><td>Stateless — horizontally scalable behind a load balancer</td></tr>
+    <tr><td><strong>PostgreSQL</strong></td><td>Primary data store, transactional writes, bid locking</td><td>Single source of truth, enforces constraints, <code>SELECT FOR UPDATE</code> for bid atomicity</td></tr>
+    <tr><td><strong>Elasticsearch</strong></td><td>Full-text search, faceted browsing, autocomplete</td><td>Purpose-built for search; decoupled from write path via CDC</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Application cache, rate limit counters, outbid notifications</td><td>Sub-millisecond reads for hot paths; pub/sub for real-time events</td></tr>
+    <tr><td><strong>ES Syncer</strong></td><td>Background worker: PG WAL → ES index</td><td>Guarantees eventual consistency without dual-write risk</td></tr>
+    <tr><td><strong>Auction Scheduler</strong></td><td>Background worker: processes ended auctions, assigns winners</td><td>Runs every 10s, handles auction end logic outside the request path</td></tr>
+    <tr><td><strong>React SPA</strong></td><td>Client UI: search, listings, bid forms, countdown timers</td><td>TanStack Query manages server-state caching client-side</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>How Components Connect</h3>
+<p><strong>Client → Nginx:</strong> All requests hit Nginx first. Static assets are served directly from cache. API requests for read-heavy endpoints are cached with short TTLs. Write requests (bids, purchases) pass through uncached.</p>
+<p><strong>Nginx → Go API:</strong> Nginx proxies <code>/api/*</code> requests to the Go server. The first middleware is the rate limiter, followed by auth, then the handler.</p>
+<p><strong>Services → Data Stores:</strong> Services talk to PostgreSQL via a repository layer, Elasticsearch via a search client, and Redis via a cache layer. All three are injected as dependencies.</p>
+<p><strong>PG → Syncer → ES:</strong> The syncer tails PostgreSQL's WAL and mirrors listing data into Elasticsearch. This keeps search eventually consistent without coupling writes to ES availability.</p>
+<p><strong>Auction Scheduler → PG + Redis:</strong> The scheduler polls for ended auctions, assigns winners via PostgreSQL transactions, and publishes win/end notifications to Redis for the API to relay to watching clients.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-search">4.1 Search &amp; Browse — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-s); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-d); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-s" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-d" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Active path: React → Nginx → Go API → Redis → ES -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React SPA</text>
+  <text x="80" y="52" class="h-sub">search bar + filters</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="100" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Nginx</text>
+  <text x="220" y="52" class="h-sub">proxy_cache 30s</text>
+
+  <line x1="270" y1="42" x2="298" y2="42" class="h-arr"/>
+
+  <rect x="300" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="38" class="h-label">Go API</text>
+  <text x="365" y="52" class="h-sub">handler/search.go</text>
+
+  <line x1="430" y1="42" x2="458" y2="42" class="h-arr"/>
+
+  <rect x="460" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="515" y="38" class="h-label">Redis</text>
+  <text x="515" y="52" class="h-sub">search:{hash} 2m</text>
+
+  <line x1="570" y1="42" x2="598" y2="42" class="h-arr"/>
+
+  <rect x="600" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="670" y="38" class="h-label">Elasticsearch</text>
+  <text x="670" y="52" class="h-sub">multi_match + facets</text>
+
+  <!-- Background: CDC sync -->
+  <rect x="300" y="100" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="118" class="h-label">PostgreSQL</text>
+  <text x="365" y="132" class="h-sub">source of truth</text>
+
+  <rect x="300" y="190" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="208" class="h-label">CDC Syncer</text>
+  <text x="365" y="222" class="h-sub">WAL listener</text>
+
+  <line x1="365" y1="144" x2="365" y2="188" class="h-arr-dim"/>
+  <text x="395" y="170" class="h-sub">WAL</text>
+
+  <path d="M430,212 L540,212 Q580,212 600,170 L670,66" class="h-arr-dim"/>
+  <text x="560" y="198" class="h-sub">index</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Search requests flow through three cache layers before hitting Elasticsearch. Nginx caches for 30s, Redis for 2 min by query hash, then ES performs a <code>bool</code> query with <code>multi_match</code> and faceted aggregations. The CDC syncer keeps ES in sync with PostgreSQL via WAL. PostgreSQL is never queried directly on the search path.</p>
+
+<h3 id="hld-bidding">4.2 Auctions &amp; Bidding — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">POST bid form</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">auth + rate limit</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="150" height="44" class="h-box h-active"/>
+  <text x="405" y="38" class="h-label">PostgreSQL</text>
+  <text x="405" y="52" class="h-sub">SELECT FOR UPDATE + INSERT</text>
+
+  <line x1="480" y1="42" x2="508" y2="42" class="h-arr"/>
+
+  <rect x="510" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="570" y="38" class="h-label">Redis</text>
+  <text x="570" y="52" class="h-sub">cache DEL + notify</text>
+
+  <text x="300" y="12" class="h-sub">Nginx pass-through (no cache for POST)</text>
+
+  <!-- CDC async path -->
+  <rect x="330" y="110" width="150" height="44" class="h-box h-active"/>
+  <text x="405" y="128" class="h-label">CDC Syncer</text>
+  <text x="405" y="142" class="h-sub">WAL listener</text>
+
+  <line x1="405" y1="64" x2="405" y2="108" class="h-arr-dim"/>
+  <text x="435" y="88" class="h-sub">WAL</text>
+
+  <rect x="560" y="110" width="140" height="44" class="h-box h-active"/>
+  <text x="630" y="128" class="h-label">Elasticsearch</text>
+  <text x="630" y="142" class="h-sub">update current_price</text>
+
+  <line x1="480" y1="132" x2="558" y2="132" class="h-arr-dim"/>
+  <text x="519" y="122" class="h-sub">index</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Bid placement is a write-heavy, latency-critical path. Nginx passes POST requests through. The Go API validates the JWT, checks the bid rate limit (10/min per user per listing), then acquires a <code>SELECT FOR UPDATE</code> lock on the listing row. Inside the transaction, it resolves proxy bidding, INSERTs the bid, UPDATEs the listing's current_price and bid_count, and optionally extends end_time (anti-sniping). After commit, it invalidates the Redis listing cache and publishes an outbid notification. The CDC syncer picks up the price change and updates the ES index.</p>
+
+<h3 id="hld-bin">4.3 Buy It Now — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">Buy It Now click</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">auth + handler</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="160" height="44" class="h-box h-active"/>
+  <text x="410" y="38" class="h-label">PostgreSQL</text>
+  <text x="410" y="52" class="h-sub">atomic UPDATE … WHERE</text>
+
+  <line x1="490" y1="42" x2="518" y2="42" class="h-arr"/>
+
+  <rect x="520" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="580" y="38" class="h-label">Redis</text>
+  <text x="580" y="52" class="h-sub">cache DEL</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Buy It Now is the simplest write path — an atomic <code>UPDATE listings SET status='sold', winner_id=$buyer WHERE id=$id AND status='active' AND buy_now_price IS NOT NULL</code>. If the listing was already sold or the BIN was removed (hybrid listing after first bid), the WHERE clause matches zero rows and the handler returns HTTP 409 Conflict. No locking needed beyond the atomic UPDATE.</p>
+
+<h3 id="hld-feedback">4.4 Feedback &amp; Reputation — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">feedback form</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">auth + validate sale</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="150" height="44" class="h-box h-active"/>
+  <text x="405" y="38" class="h-label">PostgreSQL</text>
+  <text x="405" y="52" class="h-sub">INSERT + trigger</text>
+
+  <line x1="480" y1="42" x2="508" y2="42" class="h-arr"/>
+
+  <rect x="510" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="570" y="38" class="h-label">Redis</text>
+  <text x="570" y="52" class="h-sub">cache DEL user</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Feedback submission requires the listing to have <code>status = 'sold'</code> and the user to be either the buyer or seller. The INSERT into <code>feedback</code> triggers an aggregate update on the target user's <code>feedback_positive</code>/<code>feedback_neutral</code>/<code>feedback_negative</code> counts. The unique constraint <code>(listing_id, from_user_id)</code> prevents duplicate feedback. After commit, the user profile cache is invalidated.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 5 — DEEP DIVES                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the React UI through Nginx, the Go API, caching, and down to the database. This shows how every service in the high-level design works together to fulfill each requirement, and how non-functional requirements are met along the way.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-search" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Search &amp; Browse</span><br><span class="dd-desc">Full-text, facets, category drill-down — React → Nginx → Go → Redis → Elasticsearch</span></span>
+  </a>
+  <a href="#dd-bidding" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Auctions &amp; Bidding</span><br><span class="dd-desc">Proxy bidding, anti-sniping, locking — React → Go → PostgreSQL → Redis notifications</span></span>
+  </a>
+  <a href="#dd-bin" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Buy It Now</span><br><span class="dd-desc">Instant purchase, hybrid listing logic — React → Go → PostgreSQL atomic update</span></span>
+  </a>
+  <a href="#dd-feedback" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Feedback &amp; Reputation</span><br><span class="dd-desc">Post-sale ratings, aggregate scores — React → Go → PostgreSQL trigger → cache</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Project layout, hexagonal design, Nginx caching, scheduler, and cross-cutting concerns</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 SEARCH & BROWSE                                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-search">5.1 Search &amp; Browse</h3>
+
+<p>Search is the primary read path and the highest-traffic feature. A user types a query on the React frontend, which triggers two distinct flows: <b>autocomplete</b> (as-you-type suggestions) and <b>full search</b> (paginated results with faceted filters). Both ultimately query Elasticsearch, but are optimized differently.</p>
+
+<h4>How It Works — Request Flow</h4>
+
+<p><b>Autocomplete</b> fires on every keystroke (debounced 150ms). The React search bar calls <code>GET /api/search/suggest?q=iph</code>. The request hits Nginx (no cache), passes to the Go API, which calls the ES completion suggester. Results go back to the dropdown.</p>
+
+<p><b>Full search</b> fires on form submit or filter change. The React <code>/search?q=</code> page calls <code>GET /api/search?q=iphone&category=electronics/phones&condition=new&min_price=100&sort=ending_soonest&page=1</code>. This flows through three cache layers:</p>
+
+<ol>
+  <li><b>Nginx proxy_cache</b> — Caches GET <code>/api/search</code> responses for 30 seconds. Identical queries from different users are served from Nginx memory.</li>
+  <li><b>Redis cache</b> — The Go handler hashes the query parameters into a cache key (<code>search:{hash}</code>, 2-minute TTL). Cache hit returns immediately.</li>
+  <li><b>Elasticsearch</b> — Executes a <code>bool</code> query with <code>multi_match</code> in the <code>must</code> clause, filters in the <code>filter</code> clause, and aggregations for facets.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<p><b>Elasticsearch</b> is the read database for search. The index mapping is designed around the search and faceting requirements:</p>
+
+<pre>
+{
+  "mappings": {
+    "properties": {
+      "id":            { "type": "keyword" },
+      "title":         { "type": "text", "analyzer": "standard",
+                         "fields": {
+                           "suggest": { "type": "completion" }
+                         }},
+      "description":   { "type": "text" },
+      "category_path": { "type": "keyword" },
+      "category_name": { "type": "keyword" },
+      "condition":     { "type": "keyword" },
+      "listing_type":  { "type": "keyword" },
+      "current_price": { "type": "long" },
+      "buy_now_price": { "type": "long" },
+      "bid_count":     { "type": "integer" },
+      "end_time":      { "type": "date" },
+      "start_time":    { "type": "date" },
+      "status":        { "type": "keyword" },
+      "seller_id":     { "type": "keyword" },
+      "seller_feedback_pct": { "type": "float" },
+      "photo_url":     { "type": "keyword" }
+    }
+  }
+}</pre>
+
+<ul>
+  <li><code>title</code> as <code>text</code> with a nested <code>suggest</code> completion field — supports both full-text search and prefix autocomplete</li>
+  <li><code>category_path</code> as <code>keyword</code> — enables prefix filtering (<code>"electronics/phones*"</code>) for category drill-down</li>
+  <li><code>condition</code> and <code>listing_type</code> as <code>keyword</code> — exact-match filtering</li>
+  <li><code>end_time</code> as <code>date</code> — enables "ending soonest" sort and filtering for active auctions</li>
+  <li><code>seller_feedback_pct</code> — enables filtering by seller reputation</li>
+</ul>
+
+<h4>Search Query with Facets</h4>
+<pre>
+{
+  "query": {
+    "bool": {
+      "must": [{
+        "multi_match": {
+          "query": "iphone 15",
+          "fields": ["title^3", "description"]
+        }
+      }],
+      "filter": [
+        { "prefix": { "category_path": "electronics/phones" }},
+        { "term": { "condition": "new" }},
+        { "term": { "status": "active" }},
+        { "range": { "current_price": { "gte": 10000 } }}
+      ]
+    }
+  },
+  "sort": [{ "end_time": "asc" }],
+  "aggs": {
+    "categories": {
+      "terms": { "field": "category_name", "size": 20 }
+    },
+    "conditions": {
+      "terms": { "field": "condition", "size": 5 }
+    },
+    "price_histogram": {
+      "histogram": { "field": "current_price", "interval": 10000 }
+    },
+    "listing_types": {
+      "terms": { "field": "listing_type", "size": 3 }
+    }
+  }
+}</pre>
+
+<p>Faceted aggregations run alongside the query, providing counts for each filter value. This powers the sidebar filters showing "New (342)" or "Auction (128)" so users can drill down without separate requests.</p>
+
+<h4>CDC Sync — Keeping Elasticsearch in Sync</h4>
+
+<p>A standalone Go worker (<code>cmd/syncer/main.go</code>) listens to PostgreSQL's logical replication WAL and indexes changes into Elasticsearch in near-real-time. This is critical for auctions: when a bid updates <code>current_price</code>, the search results must reflect the new price within seconds.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Search results return in &lt;&nbsp;200ms (p95) via three cache layers. Autocomplete responds in &lt;&nbsp;100ms via ES's in-memory FST completion suggester.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — ES is decoupled from the write path via CDC. Nginx absorbs repeated identical queries. Redis absorbs popular query patterns.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — Search requests pass through the rate limit middleware: 30 req/min (IP) for anonymous users, 100 req/min (user ID) for authenticated users.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 AUCTIONS & BIDDING                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-bidding">5.2 Auctions &amp; Bidding</h3>
+
+<p>Bidding is the core write path and the defining feature of the system. An auction is a timed competition where buyers place bids, the system enforces increments and resolves proxy bids automatically, and the highest bidder at the end wins. The design must handle concurrent bids at auction end without race conditions, while keeping latency under 50ms.</p>
+
+<h4>How It Works — Bid Placement (End to End)</h4>
+
+<ol>
+  <li><b>React</b> — User enters their maximum bid on the listing page and clicks "Place Bid". The frontend sends <code>POST /api/listings/:id/bids</code> with <code>{ "max_amount": 15000 }</code> (in cents = $150.00).</li>
+  <li><b>Nginx</b> — Passes through without caching (POST).</li>
+  <li><b>Rate limiter</b> — Checks the bid-specific rate limit: 10 bids per minute per user per listing. This prevents automated bid spam while allowing rapid manual bidding during auction end.</li>
+  <li><b>Auth middleware</b> — Validates the JWT and extracts the user ID. The user cannot bid on their own listing.</li>
+  <li><b>Bid handler</b> — Validates <code>max_amount</code> is positive. Calls <code>bidService.PlaceBid(ctx, listingID, bidderID, maxAmount)</code>.</li>
+  <li><b>Bid service (inside transaction)</b>:
+    <ol type="a">
+      <li><code>SELECT … FROM listings WHERE id = $1 FOR UPDATE</code> — acquires a row-level lock on the listing, serializing concurrent bids</li>
+      <li>Validates: listing is active, auction hasn't ended, bidder isn't the seller</li>
+      <li>Finds the current highest bid: <code>SELECT * FROM bids WHERE listing_id = $1 ORDER BY max_amount DESC LIMIT 1</code></li>
+      <li>Runs the proxy bid resolution algorithm (see below)</li>
+      <li>INSERTs one or two Bid rows (the user's bid + possibly a proxy counter-bid)</li>
+      <li>UPDATEs listing: <code>current_price</code>, <code>bid_count</code>, and optionally <code>end_time</code> (anti-sniping)</li>
+    </ol>
+  </li>
+  <li><b>Cache invalidation</b> — Deletes Redis key <code>listing:{id}</code> so the next read gets fresh data.</li>
+  <li><b>Outbid notification</b> — If the previous high bidder was outbid, publishes to Redis channel <code>outbid:{userId}</code>.</li>
+</ol>
+
+<h4>Proxy Bidding Algorithm</h4>
+
+<p>Proxy bidding means users set a <em>maximum</em> they're willing to pay, and the system bids the minimum necessary to stay ahead. This is resolved entirely on the server within the locked transaction:</p>
+
+<pre>
+func (s *BidService) resolveProxy(listing *Listing, newMax int64, newBidderID uuid.UUID,
+    currentHighBid *Bid) (winnerBidderID uuid.UUID, visiblePrice int64, proxyBids []*Bid) {
+
+    increment := bidIncrement(listing.CurrentPrice)
+
+    if currentHighBid == nil {
+        // First bid — visible price is start_price
+        return newBidderID, listing.StartPrice, nil
+    }
+
+    existingMax := currentHighBid.MaxAmount
+    existingBidder := currentHighBid.BidderID
+
+    if newMax > existingMax {
+        // New bidder wins — visible price = existingMax + increment (capped at newMax)
+        visiblePrice = min(existingMax+increment, newMax)
+        proxyBid := &Bid{
+            ListingID: listing.ID,
+            BidderID:  existingBidder,
+            Amount:    existingMax,
+            MaxAmount: existingMax,
+            IsProxy:   true,
+        }
+        return newBidderID, visiblePrice, []*Bid{proxyBid}
+
+    } else if newMax == existingMax {
+        // Tie goes to the earlier bidder — visible price = existingMax
+        return existingBidder, existingMax, nil
+
+    } else {
+        // Existing bidder stays — visible price = newMax + increment (capped at existingMax)
+        visiblePrice = min(newMax+increment, existingMax)
+        proxyBid := &Bid{
+            ListingID: listing.ID,
+            BidderID:  existingBidder,
+            Amount:    visiblePrice,
+            MaxAmount: existingMax,
+            IsProxy:   true,
+        }
+        return existingBidder, visiblePrice, []*Bid{proxyBid}
+    }
+}</pre>
+
+<h4>Bid Increment Table</h4>
+
+<p>The minimum bid increment scales with the current price, matching eBay's tiered structure:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Current Price</th><th>Increment</th><th>Example</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>$0.01 – $0.99</td><td>$0.05</td><td>$0.50 → next bid ≥ $0.55</td></tr>
+    <tr><td>$1.00 – $4.99</td><td>$0.25</td><td>$3.00 → next bid ≥ $3.25</td></tr>
+    <tr><td>$5.00 – $24.99</td><td>$0.50</td><td>$15.00 → next bid ≥ $15.50</td></tr>
+    <tr><td>$25.00 – $99.99</td><td>$1.00</td><td>$75.00 → next bid ≥ $76.00</td></tr>
+    <tr><td>$100.00 – $249.99</td><td>$2.50</td><td>$150.00 → next bid ≥ $152.50</td></tr>
+    <tr><td>$250.00 – $499.99</td><td>$5.00</td><td>$400.00 → next bid ≥ $405.00</td></tr>
+    <tr><td>$500.00 – $999.99</td><td>$10.00</td><td>$750.00 → next bid ≥ $760.00</td></tr>
+    <tr><td>$1,000.00 – $4,999.99</td><td>$25.00</td><td>$2,500.00 → next bid ≥ $2,525.00</td></tr>
+    <tr><td>$5,000.00+</td><td>$50.00</td><td>$10,000 → next bid ≥ $10,050</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+func bidIncrement(currentPriceCents int64) int64 {
+    switch {
+    case currentPriceCents < 100:     return 5       // $0.05
+    case currentPriceCents < 500:     return 25      // $0.25
+    case currentPriceCents < 2500:    return 50      // $0.50
+    case currentPriceCents < 10000:   return 100     // $1.00
+    case currentPriceCents < 25000:   return 250     // $2.50
+    case currentPriceCents < 50000:   return 500     // $5.00
+    case currentPriceCents < 100000:  return 1000    // $10.00
+    case currentPriceCents < 500000:  return 2500    // $25.00
+    default:                          return 5000    // $50.00
+    }
+}</pre>
+
+<h4>Anti-Sniping: Auction Extension</h4>
+
+<p>To prevent last-second bid sniping, any bid placed within the final 2 minutes of an auction extends the end time by 2 minutes, up to a maximum of 3 extensions (6 extra minutes total). This gives other bidders a fair chance to respond:</p>
+
+<pre>
+const (
+    snipeWindow     = 2 * time.Minute
+    snipeExtension  = 2 * time.Minute
+    maxExtensions   = 3
+)
+
+func (s *BidService) checkAntiSnipe(listing *Listing, now time.Time) {
+    timeLeft := listing.EndTime.Sub(now)
+    if timeLeft <= snipeWindow && listing.SnipeExtensions < maxExtensions {
+        listing.EndTime = listing.EndTime.Add(snipeExtension)
+        listing.SnipeExtensions++
+    }
+}</pre>
+
+<p>The <code>snipe_extensions</code> counter on the listing tracks how many extensions have been applied. After 3 extensions, the auction ends on schedule regardless of late bids.</p>
+
+<h4>Concurrency Control</h4>
+
+<p>The <code>SELECT FOR UPDATE</code> on the listing row serializes all bids for the same listing. While one bid transaction is in progress, any other bid for the same listing blocks at the SELECT until the first transaction commits or rolls back. This guarantees:</p>
+
+<ul>
+  <li>No two bids see the same <code>current_price</code> — each bid sees the result of the previous one</li>
+  <li>No lost updates — <code>bid_count</code> and <code>current_price</code> are always accurate</li>
+  <li>Proxy resolution is deterministic — only one bid at a time resolves against the current state</li>
+</ul>
+
+<p>The lock is per-listing, so bids on different listings proceed in parallel. At peak (500 bids/s across all listings), individual hot listings might see 10–20 bids/s, well within PostgreSQL's lock throughput.</p>
+
+<h4>Auction End Processing</h4>
+
+<p>The <b>Auction Scheduler</b> is a background Go process that runs every 10 seconds:</p>
+
+<pre>
+func (s *Scheduler) processEndedAuctions(ctx context.Context) error {
+    listings, err := s.repo.FindEndedActive(ctx)  // WHERE status='active' AND end_time <= NOW()
+    if err != nil {
+        return err
+    }
+
+    for _, listing := range listings {
+        tx, _ := s.db.Begin(ctx)
+        // Lock the listing
+        locked, _ := s.repo.LockForUpdate(ctx, tx, listing.ID)
+
+        // Find the highest bid
+        highBid, _ := s.bidRepo.HighestBid(ctx, tx, listing.ID)
+
+        if highBid == nil {
+            // No bids — auction ended without sale
+            locked.Status = "ended"
+        } else if listing.ReservePrice != nil && highBid.Amount < *listing.ReservePrice {
+            // Reserve not met — auction ended without sale
+            locked.Status = "ended"
+        } else {
+            // Winner found
+            locked.Status = "sold"
+            locked.WinnerID = &highBid.BidderID
+        }
+
+        s.repo.Update(ctx, tx, locked)
+        tx.Commit(ctx)
+
+        // Invalidate caches and send notifications
+        s.cache.Delete(ctx, fmt.Sprintf("listing:%s", listing.ID))
+        if locked.WinnerID != nil {
+            s.notify.AuctionWon(ctx, *locked.WinnerID, listing.ID)
+        }
+    }
+    return nil
+}</pre>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Bids</strong>
+CREATE TABLE bids (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    listing_id  UUID NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+    bidder_id   UUID NOT NULL REFERENCES users(id),
+    amount      BIGINT NOT NULL,          -- visible bid amount in cents
+    max_amount  BIGINT NOT NULL,          -- proxy maximum in cents
+    is_proxy    BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_bids_listing_amount ON bids (listing_id, amount DESC);
+CREATE INDEX idx_bids_listing_max ON bids (listing_id, max_amount DESC);
+CREATE INDEX idx_bids_bidder ON bids (bidder_id, created_at DESC);</pre>
+
+<ul>
+  <li><code>INDEX (listing_id, amount DESC)</code> — Fast lookup for bid history display (highest first)</li>
+  <li><code>INDEX (listing_id, max_amount DESC)</code> — Fast lookup for proxy bid resolution (highest maximum)</li>
+  <li><code>INDEX (bidder_id, created_at DESC)</code> — Fast lookup for "My Bids" page</li>
+</ul>
+
+<h4>Outbid Notifications</h4>
+
+<p>After proxy bid resolution, if the previous high bidder is now outbid, the bid service publishes to Redis:</p>
+
+<pre>
+s.redis.Publish(ctx, fmt.Sprintf("outbid:%s", previousBidder.ID),
+    fmt.Sprintf(`{"listing_id":"%s","title":"%s","new_price":%d}`,
+        listing.ID, listing.Title, newVisiblePrice))</pre>
+
+<p>The React frontend subscribes to outbid events via polling (SSE or WebSocket in a production system) and displays a toast notification.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Bid placement completes in &lt;&nbsp;50ms (p95). The <code>SELECT FOR UPDATE</code> + INSERT + UPDATE is a single round trip to PostgreSQL (~5ms). Redis cache invalidation and notification add ~1ms.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Pessimistic locking guarantees no race conditions. Bid increment enforcement prevents underbidding. Anti-sniping prevents last-second manipulation. Auction scheduler guarantees every auction ends.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — 10 bids/min per user per listing prevents automated bidding while allowing rapid manual bids.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Per-listing locking means bids on different listings proceed in parallel. Redis pub/sub handles outbid notifications without polling the database.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 BUY IT NOW                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-bin">5.3 Buy It Now</h3>
+
+<p>Buy It Now (BIN) is the fixed-price purchase path. A listing can be BIN-only, auction-only, or a hybrid. For hybrid listings, the BIN option disappears after the first bid, forcing buyers to compete at auction. The key challenge is preventing double-sell: two users clicking "Buy" at the same instant must result in exactly one purchase.</p>
+
+<h4>How It Works — Purchase Flow</h4>
+
+<ol>
+  <li><b>React</b> — User clicks "Buy It Now" on the listing page. Frontend sends <code>POST /api/listings/:id/buy</code>.</li>
+  <li><b>Go handler</b> — Validates the user isn't the seller. Calls <code>listingService.BuyNow(ctx, listingID, buyerID)</code>.</li>
+  <li><b>Go service</b> — Executes an atomic UPDATE:
+    <pre>
+UPDATE listings
+SET status = 'sold',
+    winner_id = $1,
+    updated_at = NOW()
+WHERE id = $2
+  AND status = 'active'
+  AND buy_now_price IS NOT NULL
+RETURNING id</pre>
+  </li>
+  <li>If RETURNING yields a row, the purchase succeeded. If zero rows, the listing was already sold, cancelled, or the BIN was removed (hybrid after first bid) — return HTTP 409 Conflict.</li>
+  <li><b>Cache invalidation</b> — Delete Redis <code>listing:{id}</code>.</li>
+  <li><b>React</b> — On success, redirects to a confirmation page.</li>
+</ol>
+
+<h4>Hybrid Listings: Auction + BIN</h4>
+
+<p>When a listing has both <code>start_price</code> and <code>buy_now_price</code>, the BIN option is available until the first bid is placed. The bid service sets <code>buy_now_price = NULL</code> in the same transaction as the first bid:</p>
+
+<pre>
+// In BidService.PlaceBid, after first bid on hybrid listing:
+if listing.ListingType == "both" && listing.BidCount == 0 {
+    listing.BuyNowPrice = nil  // Remove BIN after first bid
+}</pre>
+
+<p>This prevents a race where a buyer clicks BIN while another buyer's first bid is being processed — the atomic UPDATE's <code>WHERE buy_now_price IS NOT NULL</code> clause catches this.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Atomic UPDATE with WHERE clause prevents double-sell. No explicit locking needed — PostgreSQL's row-level concurrency handles it.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Single UPDATE query, ~2ms. No lock contention since BIN purchases are infrequent compared to bids.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 FEEDBACK & REPUTATION                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-feedback">5.4 Feedback &amp; Reputation</h3>
+
+<p>After a completed sale, both the buyer and seller can leave one feedback each. Feedback is eBay-style: positive, neutral, or negative (not a star rating). The aggregate feedback score is displayed prominently on user profiles and in search results (seller reputation).</p>
+
+<h4>How It Works — Submit Feedback</h4>
+
+<ol>
+  <li><b>React</b> — After a sale is complete, the buyer or seller navigates to the transaction and fills a feedback form: radio buttons (positive/neutral/negative) + comment text.</li>
+  <li><b>Go handler</b> — Validates: listing has <code>status = 'sold'</code>, the user is either the buyer (<code>winner_id</code>) or seller (<code>seller_id</code>), and feedback hasn't already been submitted by this user for this listing.</li>
+  <li><b>Go service</b> — INSERTs into <code>feedback</code>. The PostgreSQL trigger fires to update the target user's denormalized counts.</li>
+  <li><b>Cache invalidation</b> — Deletes Redis <code>user:{id}:profile</code> so the next read gets fresh feedback counts.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Feedback</strong>
+CREATE TABLE feedback (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    listing_id   UUID NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+    from_user_id UUID NOT NULL REFERENCES users(id),
+    to_user_id   UUID NOT NULL REFERENCES users(id),
+    rating       VARCHAR(10) NOT NULL CHECK (rating IN ('positive', 'neutral', 'negative')),
+    comment      TEXT NOT NULL,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (listing_id, from_user_id)
+);
+CREATE INDEX idx_feedback_to_user ON feedback (to_user_id, created_at DESC);</pre>
+
+<ul>
+  <li><code>UNIQUE (listing_id, from_user_id)</code> — One feedback per user per transaction. A buyer and seller can each leave one (different <code>from_user_id</code>).</li>
+  <li><code>CHECK (rating IN ('positive', 'neutral', 'negative'))</code> — Database enforces valid ratings.</li>
+  <li>Index on <code>(to_user_id, created_at DESC)</code> — Fast pagination for a user's received feedback.</li>
+</ul>
+
+<h4>Feedback Aggregation Trigger</h4>
+
+<pre>
+CREATE OR REPLACE FUNCTION update_user_feedback()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE users SET
+        feedback_positive = (
+            SELECT COUNT(*) FROM feedback WHERE to_user_id = NEW.to_user_id AND rating = 'positive'
+        ),
+        feedback_neutral = (
+            SELECT COUNT(*) FROM feedback WHERE to_user_id = NEW.to_user_id AND rating = 'neutral'
+        ),
+        feedback_negative = (
+            SELECT COUNT(*) FROM feedback WHERE to_user_id = NEW.to_user_id AND rating = 'negative'
+        ),
+        updated_at = NOW()
+    WHERE id = NEW.to_user_id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_feedback_score
+AFTER INSERT ON feedback
+FOR EACH ROW EXECUTE FUNCTION update_user_feedback();</pre>
+
+<p>The trigger recalculates all three counts on every feedback INSERT. The <b>feedback score</b> displayed in the UI is <code>feedback_positive - feedback_negative</code>, and the <b>positive percentage</b> is <code>feedback_positive / (feedback_positive + feedback_negative) * 100</code> (e.g., "99.2% positive feedback, 1,247 ratings").</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Unique constraint prevents duplicate feedback. CHECK constraint validates rating values. Trigger keeps aggregates consistent. Feedback only allowed for sold listings.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Denormalized counts avoid COUNT queries on every profile view. The trigger fires only on feedback submission (infrequent write path).</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>This section covers the cross-cutting concerns shared by all functional requirements: how the Go backend is structured, how Nginx serves as the CDN/cache layer, how the auction scheduler works, and how the React frontend is organized.</p>
+
+<h4>Go Backend — Hexagonal Architecture</h4>
+
+<p>The Go backend uses a ports-and-adapters (hexagonal) pattern. <code>internal/domain/</code> defines pure entities and repository interfaces with no external dependencies. <code>internal/repository/</code> implements those interfaces for PostgreSQL and Elasticsearch. <code>internal/service/</code> orchestrates business logic, caching, and cross-cutting concerns. <code>internal/handler/</code> is thin: parse request, call service, write response.</p>
+
+<div class="file-tree"><span class="dir">ebay/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">server/</span>
+│   │   └── main.go              <span class="comment"># HTTP server entry point</span>
+│   ├── <span class="dir">syncer/</span>
+│   │   └── main.go              <span class="comment"># ES sync worker</span>
+│   └── <span class="dir">scheduler/</span>
+│       └── main.go              <span class="comment"># Auction end processor</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go            <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── listing.go           <span class="comment"># Entity + repository interface</span>
+│   │   ├── bid.go
+│   │   ├── user.go
+│   │   ├── feedback.go
+│   │   ├── category.go
+│   │   └── photo.go
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go              <span class="comment"># Register, Login</span>
+│   │   ├── listing.go           <span class="comment"># CRUD + activate/cancel</span>
+│   │   ├── bid.go               <span class="comment"># Place bid, bid history</span>
+│   │   ├── search.go            <span class="comment"># Search + suggest + category browse</span>
+│   │   ├── feedback.go          <span class="comment"># Leave/list feedback</span>
+│   │   ├── watchlist.go         <span class="comment"># Toggle + list</span>
+│   │   └── helpers.go           <span class="comment"># writeJSON, writeError, queryInt</span>
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go              <span class="comment"># JWT validation</span>
+│   │   ├── ratelimit.go         <span class="comment"># Sliding window + bid-specific</span>
+│   │   └── cors.go
+│   ├── <span class="dir">repository/</span>
+│   │   ├── <span class="dir">postgres/</span>
+│   │   │   ├── listing.go
+│   │   │   ├── bid.go
+│   │   │   ├── user.go
+│   │   │   ├── feedback.go
+│   │   │   ├── category.go
+│   │   │   └── watchlist.go
+│   │   └── <span class="dir">elasticsearch/</span>
+│   │       └── search.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go              <span class="comment"># JWT + bcrypt</span>
+│   │   ├── listing.go           <span class="comment"># + cache orchestration</span>
+│   │   ├── bid.go               <span class="comment"># Proxy bidding + anti-snipe</span>
+│   │   ├── search.go
+│   │   ├── feedback.go
+│   │   └── watchlist.go
+│   └── <span class="dir">cache/</span>
+│       └── redis.go             <span class="comment"># Generic Get/Set/Delete + pub/sub</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql
+│   └── 002_seed.sql
+├── <span class="dir">web/</span>                          <span class="comment"># React frontend</span>
+│   └── <span class="dir">src/</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf
+├── docker-compose.yml
+├── Dockerfile.api
+├── Makefile
+├── go.mod
+└── go.sum</div>
+
+<h4>Key Dependencies</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>Router (lightweight, stdlib-compatible)</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver + pool + transaction support</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (cache + pub/sub)</td></tr>
+    <tr><td><code>elastic/go-elasticsearch/v8</code></td><td>Elasticsearch client</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT auth</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>golang.org/x/crypto</code></td><td>bcrypt password hashing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Nginx — CDN / Cache Layer</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Cache-Control</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /api/listings/:id</code></td><td><code>public, max-age=30, stale-while-revalidate=15</code></td><td>Short TTL — auction prices change frequently</td></tr>
+    <tr><td><code>GET /api/search</code></td><td><code>public, max-age=30</code></td><td>Cache search results for repeated queries</td></tr>
+    <tr><td><code>GET /api/categories</code></td><td><code>public, max-age=3600</code></td><td>Category tree rarely changes</td></tr>
+    <tr><td><code>POST/PUT/DELETE *</code></td><td><code>no-store</code></td><td>Never cache mutations (bids, purchases)</td></tr>
+    <tr><td>Static assets</td><td><code>public, max-age=31536000, immutable</code></td><td>Vite content-hashed filenames</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>React Frontend Structure</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Route</th><th>Page</th><th>Functional Requirement</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>/</code></td><td>Home — search bar + featured listings + ending soon</td><td>Search</td></tr>
+    <tr><td><code>/search?q=</code></td><td>Search results + faceted filters</td><td>Search &amp; Browse</td></tr>
+    <tr><td><code>/categories/:slug</code></td><td>Category browse + drill-down</td><td>Search &amp; Browse</td></tr>
+    <tr><td><code>/listings/:id</code></td><td>Listing detail + bid form + countdown + photo gallery</td><td>Bidding / Buy It Now</td></tr>
+    <tr><td><code>/login</code></td><td>Login</td><td>Authentication</td></tr>
+    <tr><td><code>/register</code></td><td>Registration</td><td>Authentication</td></tr>
+    <tr><td><code>/sell</code></td><td>Create listing form</td><td>Listings Management</td></tr>
+    <tr><td><code>/my/listings</code></td><td>Seller dashboard</td><td>Listings Management</td></tr>
+    <tr><td><code>/my/bids</code></td><td>Buyer bid activity</td><td>Bidding</td></tr>
+    <tr><td><code>/my/watchlist</code></td><td>Watched items</td><td>Watchlist</td></tr>
+    <tr><td><code>/users/:id</code></td><td>User profile + feedback history</td><td>Feedback</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6 — NON-FUNCTIONAL REQUIREMENT DEEP DIVES              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section flips the perspective: each non-functional requirement is examined across <em>all</em> services.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Three-layer caching, bid latency budget, and denormalization</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Sliding window counters, bid-specific limits, and Redis-backed shared state</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">Stateless API, bid hot path, decoupled services, and capacity math</span></span>
+  </a>
+  <a href="#nfr-integrity" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">Bid atomicity, auction end consistency, constraint enforcement, and cache coherence</span></span>
+  </a>
+</div>
+
+<!-- 6.1 PERFORMANCE -->
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<p>The system has two distinct performance profiles: read-heavy search/browse (90% of traffic, optimized with caching) and write-heavy bidding (10% of traffic, optimized for low latency under contention).</p>
+
+<h4>Latency Budget per Endpoint</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Target (p95)</th><th>Nginx Cache</th><th>Redis Cache</th><th>Database</th><th>Typical Actual</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>POST /api/listings/:id/bids</code></td><td>&lt; 50ms</td><td>N/A (POST)</td><td>N/A (write)</td><td>PG lock + INSERT + UPDATE ~15ms</td><td>~20ms</td></tr>
+    <tr><td><code>GET /api/search</code></td><td>&lt; 200ms</td><td>30s</td><td>2 min</td><td>ES multi_match ~80ms</td><td>~2ms cached, ~120ms uncached</td></tr>
+    <tr><td><code>GET /api/listings/:id</code></td><td>&lt; 150ms</td><td>30s + stale 15s</td><td>5 min</td><td>PG PK lookup ~5ms</td><td>~2ms cached, ~15ms uncached</td></tr>
+    <tr><td><code>GET /api/search/suggest</code></td><td>&lt; 100ms</td><td>Not cached</td><td>Not cached</td><td>ES completion FST ~20ms</td><td>~30ms</td></tr>
+    <tr><td><code>POST /api/listings/:id/buy</code></td><td>&lt; 100ms</td><td>N/A (POST)</td><td>N/A (write)</td><td>PG atomic UPDATE ~3ms</td><td>~10ms</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Three-Layer Cache Architecture</h4>
+
+<pre>
+Client → <b>Nginx proxy_cache</b> (layer 1) — absorbs ~70% of search reads
+           ↓ MISS
+         <b>Go API → Redis</b> (layer 2) — absorbs ~80% of remaining reads
+           ↓ MISS
+         <b>PostgreSQL / Elasticsearch</b> (layer 3)
+           ↓ result
+         Redis SET (populate) → Response</pre>
+
+<p>Listing detail cache TTLs are shorter than typical (30s Nginx, 5 min Redis) because auction prices change with every bid. Hot auctions in their final minutes effectively bypass the Nginx cache (new bids invalidate Redis every few seconds), but the Redis layer still serves most concurrent viewers from cache between bids.</p>
+
+<h4>Bid Path Optimization</h4>
+
+<p>The bid path skips all caching layers (it's a write) and goes directly to PostgreSQL. The critical optimization is minimizing lock hold time:</p>
+
+<ul>
+  <li>All validation (auth, rate limit, input parsing) happens <em>before</em> acquiring the lock</li>
+  <li>The lock + read + compute + write happens in a single PostgreSQL transaction with minimal round trips</li>
+  <li>Cache invalidation and notification happen <em>after</em> the transaction commits, so they don't extend the lock</li>
+</ul>
+
+</div>
+
+<!-- 6.2 RATE LIMITING -->
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting protects the API from abuse. The eBay clone has a unique requirement: bid-specific rate limits to prevent automated sniping bots.</p>
+
+<h4>Limits by Identity and Endpoint</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Identity</th><th>Scope</th><th>Limit</th><th>Redis Key</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Unauthenticated (IP)</td><td>Global</td><td>30 req/min</td><td><code>rate:ip:{ip}:{min}</code></td><td>Normal browsing is ~10–15 req/min</td></tr>
+    <tr><td>Authenticated (User)</td><td>Global</td><td>100 req/min</td><td><code>rate:user:{id}:{min}</code></td><td>Power users need headroom</td></tr>
+    <tr><td>Authenticated (User)</td><td>Per-listing bids</td><td>10 bids/min</td><td><code>rate:bid:{uid}:{lid}:{min}</code></td><td>Prevent automated bid spam on a single auction</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The bid rate limit is enforced <em>in addition to</em> the global user rate limit. A user can place 10 bids/min on listing A and 10 bids/min on listing B, but not 20 bids/min on listing A.</p>
+
+<h4>Sliding Window Algorithm</h4>
+
+<p>Same implementation as the yelp pattern: two Redis keys per window (current + previous minute), interpolated by elapsed fraction. Single Redis pipeline per check (~0.5ms).</p>
+
+</div>
+
+<!-- 6.3 SCALABILITY -->
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<h4>How Traffic Flows at Peak Load</h4>
+
+<pre>
+5,000 reads/s → <b>Nginx proxy_cache</b> absorbs ~3,500/s (70%)
+                    ↓ 1,500/s MISS
+                <b>Redis cache</b> absorbs ~1,200/s (80% of misses)
+                    ↓ 300/s MISS
+                <b>PostgreSQL / Elasticsearch</b> handles ~300/s
+
+  500 bids/s  → <b>Go API → PostgreSQL</b> (direct, locked per-listing)
+                    ↓ after commit
+                <b>Cache invalidation</b> (Redis DELETE) + notification</pre>
+
+<h4>Scaling Each Component</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current Capacity</th><th>Bottleneck</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td>~10K req/s</td><td>CPU (mostly idle)</td><td>Already overprovisioned</td></tr>
+    <tr><td>Go API</td><td>~500 req/s per instance (uncached)</td><td>DB connection pool</td><td>Add instances behind Nginx. 5 instances = 2,500 req/s</td></tr>
+    <tr><td>Redis</td><td>~100K ops/s</td><td>Memory (~200MB at 1M listings)</td><td>Single instance handles this workload</td></tr>
+    <tr><td>PostgreSQL</td><td>~5K simple queries/s</td><td>Lock contention on hot auctions</td><td>Read replicas for search-adjacent queries; bids stay on primary</td></tr>
+    <tr><td>Elasticsearch</td><td>~500 search/s (single node)</td><td>Heap memory</td><td>Add data nodes; shard the index</td></tr>
+    <tr><td>Scheduler</td><td>Processes ~100 ended auctions/batch</td><td>Sequential processing</td><td>Partition by listing ID hash, run multiple schedulers</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>What Changes at 10× Scale</h4>
+
+<ul>
+  <li><b>PostgreSQL</b> — The bid lock contention becomes the primary bottleneck for hot auctions. Solution: Redis-based bid buffer that batches bids and writes them to PG asynchronously (eventual consistency for bid display, strong consistency for final winner determination).</li>
+  <li><b>Elasticsearch</b> — Shard across 3 data nodes. The CDC syncer partitions by listing ID.</li>
+  <li><b>Go API</b> — Scale to 10–20 instances. Still stateless.</li>
+  <li><b>Scheduler</b> — Partition ended auctions across multiple scheduler instances by listing ID hash.</li>
+</ul>
+
+</div>
+
+<!-- 6.4 RELIABILITY & DATA INTEGRITY -->
+<div class="dd-section">
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<h4>PostgreSQL as Single Source of Truth</h4>
+
+<p>All writes go to PostgreSQL. No other data store accepts writes directly from the application. If Redis or Elasticsearch goes down, the system degrades gracefully — search is slower (falls through to PG), caching is gone, notifications stop — but bids, purchases, and all transactional operations continue correctly.</p>
+
+<h4>Database-Level Constraints</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Business Rule</th><th>Database Constraint</th><th>Application Behavior</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>One feedback per user per listing</td><td><code>UNIQUE (listing_id, from_user_id)</code></td><td>Handler catches constraint violation → HTTP 409</td></tr>
+    <tr><td>Valid feedback rating</td><td><code>CHECK (rating IN ('positive','neutral','negative'))</code></td><td>DB rejects invalid values</td></tr>
+    <tr><td>Valid listing status</td><td><code>CHECK (status IN ('draft','active','sold','ended','cancelled'))</code></td><td>State machine enforced at DB level</td></tr>
+    <tr><td>Valid condition</td><td><code>CHECK (condition IN ('new','like_new','good','fair','poor'))</code></td><td>DB rejects invalid values</td></tr>
+    <tr><td>No duplicate emails</td><td><code>UNIQUE (email)</code></td><td>Handler catches → HTTP 409</td></tr>
+    <tr><td>Deleting a listing removes bids</td><td><code>ON DELETE CASCADE</code></td><td>No orphaned bids or feedback</td></tr>
+    <tr><td>Feedback counts always consistent</td><td><code>AFTER INSERT</code> trigger</td><td>Synchronous within same transaction</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Bid Atomicity</h4>
+
+<p>The <code>SELECT FOR UPDATE</code> pattern ensures that two concurrent bids on the same listing are serialized. This eliminates:</p>
+<ul>
+  <li><b>Lost updates</b> — Two bids reading the same current_price, both "winning", and the second overwriting the first</li>
+  <li><b>Phantom reads</b> — A proxy resolution seeing stale max_amount data</li>
+  <li><b>Double-spend</b> — A BIN purchase succeeding while a bid is modifying the same listing</li>
+</ul>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis down</td><td>Reads fall through to PG/ES (slower). Rate limiting disabled. No outbid notifications.</td><td>Restart Redis. Cache rebuilds organically. No data loss.</td></tr>
+    <tr><td>Elasticsearch down</td><td>Search unavailable. Listings, bids, and BIN still work via PG.</td><td>Restart ES. CDC syncer replays from last WAL LSN.</td></tr>
+    <tr><td>Scheduler crash</td><td>Ended auctions aren't processed. Winners aren't assigned.</td><td>Restart scheduler. It queries for all ended-but-still-active listings and processes them.</td></tr>
+    <tr><td>CDC syncer crash</td><td>ES index falls behind. Search shows stale prices.</td><td>Restart syncer. Resumes from last committed WAL LSN.</td></tr>
+    <tr><td>Go API crash</td><td>Requests to that instance fail. Nginx routes to others.</td><td>Restart. Stateless — no recovery needed.</td></tr>
+    <tr><td>PostgreSQL down</td><td>All writes fail. Uncached reads fail. Cached reads continue.</td><td>Standard PG HA (streaming replication, pg_basebackup).</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 7 — DOCKER COMPOSE                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 7 services. The Go API, syncer, and scheduler rebuild on code changes via volume mounts. All data stores are pre-configured with health checks.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ebay
+      POSTGRES_PASSWORD: ebay_dev
+      POSTGRES_DB: ebay
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ebay"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Application Services ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://ebay:ebay_dev@postgres:5432/ebay?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  syncer:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      target: builder
+    command: ["./syncer"]
+    environment:
+      DATABASE_URL: "postgres://ebay:ebay_dev@postgres:5432/ebay?sslmode=disable"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      target: builder
+    command: ["./scheduler"]
+    environment:
+      DATABASE_URL: "postgres://ebay:ebay_dev@postgres:5432/ebay?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ── Reverse Proxy / CDN ─────────────────────────
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:
+  esdata:</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser goes here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>PostgreSQL</td><td><code>:5432</code></td><td>Direct DB access (psql, pgAdmin)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+    <tr><td>Elasticsearch</td><td><code>:9200</code></td><td>Direct ES access (curl, Kibana)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed test
+
+up:                              ## Start all services
+	docker compose up -d
+	@echo "eBay clone running at http://localhost"
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+logs-api:                        ## Tail API server logs
+	docker compose logs -f api
+
+seed:                            ## Seed test data
+	bash scripts/seed.sh
+
+psql:                            ## Open psql shell
+	docker compose exec postgres psql -U ebay
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+test:                            ## Run Go tests
+	docker compose exec api go test ./...</pre>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Start everything
+cd ebay
+make up-build
+
+# 2. Wait for health checks
+docker compose ps                 # all should show "healthy"
+
+# 3. Seed test data (categories, sample listings)
+make seed
+
+# 4. Test
+curl http://localhost:8080/api/search?q=iphone
+curl http://localhost:8080/api/categories
+
+# 5. Register, login, create listing, place bid
+TOKEN=$(curl -s http://localhost:8080/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"test@test.com","password":"pass123","name":"Test"}' | jq -r .token)
+
+curl -s http://localhost:8080/api/listings \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "title": "iPhone 15 Pro 256GB",
+    "description": "Like new, includes case",
+    "category_id": 1,
+    "listing_type": "auction",
+    "condition": "like_new",
+    "start_price": 50000,
+    "duration_days": 7
+  }'</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 8 — IMPLEMENTATION PHASES                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with PostgreSQL. Working API with CRUD for users, categories, and listings.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 7 services</li>
+    <li>Create <code>Dockerfile.api</code> (multi-stage: dev + production)</li>
+    <li>Create <code>nginx/nginx.conf</code> with reverse proxy rules</li>
+    <li>Create <code>Makefile</code> with convenience targets</li>
+    <li>Write migration SQL: users, categories, listings, photos tables</li>
+    <li>Implement domain entities and repository interfaces</li>
+    <li>Implement PostgreSQL repositories</li>
+    <li>Implement auth service (JWT + bcrypt) and handlers</li>
+    <li>Implement listing CRUD handlers</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Seed categories and test data</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Search (Elasticsearch)</h4>
+  <p>Full-text search, faceted browsing, autocomplete, and CDC sync.</p>
+  <ol>
+    <li>Create ES index mapping with listing fields</li>
+    <li>Implement <code>repository/elasticsearch/search.go</code></li>
+    <li>Implement search + suggest handlers</li>
+    <li>Implement category browse with faceted aggregations</li>
+    <li>Build <code>cmd/syncer/main.go</code> for PostgreSQL → ES sync</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Bidding Engine</h4>
+  <p>Core auction functionality: bids, proxy bidding, anti-sniping, concurrent bid handling.</p>
+  <ol>
+    <li>Write migration: bids table with indexes</li>
+    <li>Implement bid repository with <code>SELECT FOR UPDATE</code></li>
+    <li>Implement proxy bid resolution algorithm</li>
+    <li>Implement bid increment table</li>
+    <li>Implement anti-sniping (auction extension)</li>
+    <li>Implement bid handler and routes</li>
+    <li>Test concurrent bids with <code>ab</code> or similar</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Buy It Now + Auction Scheduler</h4>
+  <p>Fixed-price purchases and automatic auction end processing.</p>
+  <ol>
+    <li>Implement BIN handler with atomic UPDATE</li>
+    <li>Implement hybrid listing logic (BIN removal after first bid)</li>
+    <li>Build <code>cmd/scheduler/main.go</code> for auction end processing</li>
+    <li>Implement winner assignment and status transitions</li>
+    <li>Add outbid and auction-end notifications via Redis pub/sub</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Feedback &amp; Reputation</h4>
+  <p>Post-sale feedback system with denormalized reputation scores.</p>
+  <ol>
+    <li>Write migration: feedback table + trigger</li>
+    <li>Implement feedback handler with sale validation</li>
+    <li>Implement user profile endpoint with feedback history</li>
+    <li>Add seller_feedback_pct to ES index for search filtering</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Watchlist + Caching + Rate Limiting</h4>
+  <p>Redis caching, watchlist feature, and rate limiting middleware.</p>
+  <ol>
+    <li>Implement <code>cache/redis.go</code> with Get/Set/Delete + pub/sub</li>
+    <li>Add read-through cache to listing and search services</li>
+    <li>Add write-invalidation to bid and BIN services</li>
+    <li>Implement watchlist handler (toggle + list)</li>
+    <li>Implement rate limiting middleware (global + bid-specific)</li>
+    <li>Add <code>Cache-Control</code> headers for Nginx caching</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Frontend (React)</h4>
+  <p>Full SPA: search, categories, listing detail with bid forms, seller dashboard, watchlist.</p>
+  <ol>
+    <li>Bootstrap with Vite + React</li>
+    <li>Build API client with Axios + JWT interceptor</li>
+    <li>Build auth flow (register, login, context)</li>
+    <li>Home page with search + ending-soon carousel</li>
+    <li>Search results with faceted filters</li>
+    <li>Category browse with drill-down</li>
+    <li>Listing detail with photo gallery, countdown timer, bid form</li>
+    <li>Seller dashboard (create listing, manage active/sold)</li>
+    <li>Buyer pages (my bids, watchlist)</li>
+    <li>User profile with feedback history</li>
+  </ol>
+</div>
+
+<h2>Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>DB driver</td><td>pgx</td><td>Best performance, native PostgreSQL types, transaction support</td></tr>
+    <tr><td>Bid locking</td><td>SELECT FOR UPDATE</td><td>Serializes per-listing bids, prevents race conditions</td></tr>
+    <tr><td>Proxy bidding</td><td>Server-side resolution</td><td>Prevents client-side manipulation of max amounts</td></tr>
+    <tr><td>Anti-sniping</td><td>2-min extension (max 3)</td><td>Fair bidding without infinite extensions</td></tr>
+    <tr><td>Prices</td><td>BIGINT (cents)</td><td>Avoids floating-point precision issues</td></tr>
+    <tr><td>Categories</td><td>Materialized path</td><td>Fast breadcrumbs + subtree queries without recursion</td></tr>
+    <tr><td>ES sync</td><td>CDC (WAL listener)</td><td>Eventual consistency, no dual-write risk</td></tr>
+    <tr><td>Caching</td><td>Read-through + invalidate</td><td>Simple, predictable, avoids stale bid data</td></tr>
+    <tr><td>Feedback</td><td>Positive/neutral/negative</td><td>Matches eBay's proven reputation model</td></tr>
+    <tr><td>Auth</td><td>Stateless JWT</td><td>Simple, no session store needed</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from infrastructure</td></tr>
+  </tbody>
+</table>
+</div>
