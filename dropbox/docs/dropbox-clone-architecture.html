@@ -1,0 +1,2627 @@
+<meta charset="utf-8">
+<title>Dropbox Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #2563eb;
+  --accent-soft: #dbeafe;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #60a5fa;
+    --accent-soft: #172554;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #60a5fa;
+  --accent-soft: #172554;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.patch { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.patch { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.patch { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>Dropbox Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React, Go, PostgreSQL, Redis, MinIO, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag primary">MinIO</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-upload"><span class="num">4.1</span> File Upload</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-download"><span class="num">4.2</span> File Download</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-sync"><span class="num">4.3</span> Sync &amp; Versioning</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-sharing"><span class="num">4.4</span> Sharing</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-upload"><span class="num">5.1</span> File Upload</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-download"><span class="num">5.2</span> File Download</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-sync"><span class="num">5.3</span> Sync &amp; Versioning</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-sharing"><span class="num">5.4</span> Sharing &amp; Collaboration</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 1 — REQUIREMENTS                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can upload files of any size so I can store them safely in the cloud.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can download my files from any device so I can access them anywhere.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can organize files into folders and rename, move, or delete them so I can keep things tidy.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can see previous versions of a file and restore any version so I can recover from mistakes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can share a file or folder with another user (viewer or editor) so we can collaborate.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can generate a public share link (with optional password and expiry) so anyone can access a file.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can download a file via a public share link without logging in.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can sync only changed parts of a file so large file updates are fast.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>File Management</h4>
+    <ul>
+      <li>Upload files of any size via chunked, resumable upload</li>
+      <li>Download files with streaming and HTTP Range support</li>
+      <li>Create, rename, move, and delete folders</li>
+      <li>List folder contents with pagination and sorting</li>
+      <li>File metadata: name, size, MIME type, timestamps</li>
+      <li>Trash with 30-day retention before permanent deletion</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Sync &amp; Versioning</h4>
+    <ul>
+      <li>Every file save creates a new version with its own chunk list</li>
+      <li>Delta sync: only upload changed chunks on file update</li>
+      <li>List version history with timestamps and authors</li>
+      <li>Restore any previous version as the current version</li>
+      <li>Content-addressable storage: chunks identified by SHA-256 for deduplication</li>
+      <li>Conflict detection: concurrent edits produce a conflict copy</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Sharing &amp; Collaboration</h4>
+    <ul>
+      <li>Share files or folders with specific users (viewer or editor role)</li>
+      <li>Generate public share links with optional password and expiry</li>
+      <li>Folder sharing inherits to all children</li>
+      <li>Revoke individual shares or all shares on a file</li>
+      <li>View list of files shared with you</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Authentication</h4>
+    <ul>
+      <li>Register with email, password, and display name</li>
+      <li>Login returns a JWT token (24h expiry)</li>
+      <li>Passwords stored as bcrypt hashes</li>
+      <li>Protected endpoints require <code>Authorization: Bearer</code> header</li>
+      <li>Per-user storage quota enforcement (default 10 GB)</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>File listing returns in &lt; 100ms (p95)</li>
+      <li>Upload throughput: sustain 100 MB/s per client on LAN</li>
+      <li>Download streaming starts in &lt; 200ms (p95, first byte)</li>
+      <li>Redis caching for file metadata (5 min TTL)</li>
+      <li>MinIO parallel chunk reads for download assembly</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Upload init: 20/min per user (prevents upload flooding)</li>
+      <li>Chunk upload: 200/min per user (sustained upload)</li>
+      <li>General API: 100 req/min per user, 30 req/min per IP (unauthenticated)</li>
+      <li>Sliding window counter algorithm (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers on every response</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Stateless API servers (horizontally scalable behind Nginx)</li>
+      <li>MinIO handles object storage scaling independently</li>
+      <li>Content-addressable chunks enable cross-user deduplication</li>
+      <li>Materialized path enables efficient subtree operations</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL as single source of truth for metadata</li>
+      <li>MinIO as durable object store (erasure-coded)</li>
+      <li>SHA-256 checksums verified on every chunk upload</li>
+      <li>Upload atomicity: incomplete uploads never create file versions</li>
+      <li>Reference counting prevents premature chunk deletion</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Users</td><td>~1M</td><td>JWT is stateless — no session store needed</td></tr>
+        <tr><td>Files (metadata)</td><td>~500M</td><td>PostgreSQL indexed by owner + parent; B-tree handles this</td></tr>
+        <tr><td>Total storage</td><td>~50 TB</td><td>MinIO cluster with erasure coding; dedup reduces effective size</td></tr>
+        <tr><td>Avg file size</td><td>~5 MB</td><td>Most files fit in 1–2 chunks (4 MB each)</td></tr>
+        <tr><td>Read:Write ratio</td><td>~90:10</td><td>Downloads and listings dominate; uploads are bursty</td></tr>
+        <tr><td>Peak QPS</td><td>~5K reads/s</td><td>Nginx cache + Redis absorbs metadata reads; MinIO serves objects</td></tr>
+        <tr><td>Peak upload</td><td>~500 chunks/s</td><td>MinIO handles parallel PUTs; API is I/O-bound, not CPU-bound</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 2 — ENTITIES                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">storage_used</span> <span class="field-type">BIGINT</span></div>
+      <div class="field"><span class="field-name">storage_limit</span> <span class="field-type">BIGINT (10 GB)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Owns files, creates shares, tracks quota</div>
+  </div>
+
+  <div class="entity-card">
+    <header>File</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">path</span> <span class="field-type">TEXT (materialized)</span></div>
+      <div class="field"><span class="field-name">size</span> <span class="field-type">BIGINT</span></div>
+      <div class="field"><span class="field-name">mime_type</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">is_folder</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name fk">parent_id → File</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">owner_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">current_version_id → FileVersion</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">is_trashed</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">trashed_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Central entity — represents both files and folders</div>
+  </div>
+
+  <div class="entity-card">
+    <header>FileVersion</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">file_id → File</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">version_number</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">size</span> <span class="field-type">BIGINT</span></div>
+      <div class="field"><span class="field-name">checksum</span> <span class="field-type">VARCHAR (SHA-256)</span></div>
+      <div class="field"><span class="field-name fk">created_by → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Immutable — each save creates a new version</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Chunk</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">hash</span> <span class="field-type">VARCHAR UNIQUE (SHA-256)</span></div>
+      <div class="field"><span class="field-name">size</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">storage_key</span> <span class="field-type">TEXT (MinIO key)</span></div>
+      <div class="field"><span class="field-name">ref_count</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Content-addressable — deduplicated by SHA-256 hash</div>
+  </div>
+
+  <div class="entity-card">
+    <header>VersionChunk</header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">version_id → FileVersion</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">chunk_index</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name fk">chunk_id → Chunk</span> <span class="field-type">UUID FK</span></div>
+    </div>
+    <div class="constraint">Composite PK (version_id, chunk_index) — ordered chunk list per version</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Share</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">file_id → File</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">shared_by → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">shared_with → User</span> <span class="field-type">UUID FK (nullable)</span></div>
+      <div class="field"><span class="field-name">token</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">permission</span> <span class="field-type">viewer / editor</span></div>
+      <div class="field"><span class="field-name">password_hash</span> <span class="field-type">VARCHAR (nullable)</span></div>
+      <div class="field"><span class="field-name">expires_at</span> <span class="field-type">TIMESTAMPTZ (nullable)</span></div>
+    </div>
+    <div class="constraint">shared_with NULL = public link share; non-NULL = user share</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  User ──┬── 1:N ──── File          (owner)
+         ├── 1:N ──── FileVersion   (created_by)
+         └── 1:N ──── Share         (shared_by / shared_with)
+
+  File ──┬── 1:N ──── FileVersion
+         ├── 1:N ──── Share
+         └── 1:N ──── File          (parent → children, folder tree)
+
+  FileVersion ── M:N ── Chunk       (via VersionChunk, ordered)
+
+  Cardinality rules:
+  • A user owns many files and folders
+  • A file has many versions; each version has an ordered list of chunks
+  • Chunks are shared across versions and users (content-addressable dedup)
+  • A file can be shared with many users or via multiple public links
+  • Folders contain files and other folders (self-referential FK on parent_id)</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Content-addressable chunks:</strong> Every chunk is identified by its SHA-256 hash. If two users upload identical content (or the same user uploads the same file twice), only one copy is stored in MinIO. The <code>ref_count</code> column on <code>chunks</code> tracks how many <code>version_chunks</code> rows reference each chunk. When a version is deleted and ref_count reaches zero, a background garbage collector removes the chunk from MinIO.</p>
+<p><strong>Materialized path:</strong> Each file's <code>path</code> column stores the full path from root (e.g., <code>/Documents/Projects/report.pdf</code>). This enables efficient subtree queries (<code>WHERE path LIKE '/Documents/Projects/%'</code>) without recursive CTEs. The tradeoff is that renaming or moving a folder requires updating the path of all descendants — acceptable because moves are rare compared to reads, and a single <code>UPDATE ... WHERE path LIKE '/old-path/%'</code> handles it in one query.</p>
+<p><strong>UUIDs as primary keys:</strong> Every entity uses UUID v4. This prevents sequential ID guessing and information leakage. Share tokens use <code>crypto/rand</code> to generate URL-safe random strings.</p>
+<p><strong>Separation of metadata and content:</strong> PostgreSQL stores only metadata (file names, paths, versions, permissions). MinIO stores the actual file content as chunks. This separation allows each system to scale independently — PostgreSQL handles the metadata query load while MinIO handles the storage I/O load.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 3 — API                                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /auth/register</code> and <code>POST /auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>exp</code> (24h expiry), <code>iat</code>.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register new user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>Files</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/files/:id</span> <span class="endpoint-desc">— Get file metadata</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/files/:id/download</span> <span class="endpoint-desc">— Download file (streaming)</span></div>
+  <div class="endpoint"><span class="method patch">PATCH</span> <span class="endpoint-path">/api/files/:id</span> <span class="endpoint-desc">— Rename or move file</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/files/:id</span> <span class="endpoint-desc">— Trash file (soft delete)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/files/:id/restore</span> <span class="endpoint-desc">— Restore from trash</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/files/:id/versions</span> <span class="endpoint-desc">— List version history</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/files/:id/versions/:vid/restore</span> <span class="endpoint-desc">— Restore specific version</span></div>
+
+  <h4>Chunked Upload</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/files/upload/init</span> <span class="endpoint-desc">— Initialize upload, get upload_id + chunk_size</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/files/upload/check</span> <span class="endpoint-desc">— Check which chunks server already has (dedup)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/files/upload/chunk</span> <span class="endpoint-desc">— Upload single chunk (multipart)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/files/upload/complete</span> <span class="endpoint-desc">— Finalize upload, create version</span></div>
+
+  <h4>Folders</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/folders</span> <span class="endpoint-desc">— Create folder</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/folders/:id/contents</span> <span class="endpoint-desc">— List folder contents (paginated)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/folders/root</span> <span class="endpoint-desc">— List root folder contents</span></div>
+
+  <h4>Shares</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/files/:id/shares</span> <span class="endpoint-desc">— Create share (user or link)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/files/:id/shares</span> <span class="endpoint-desc">— List shares on a file</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/shares/:id</span> <span class="endpoint-desc">— Revoke a share</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/shares/with-me</span> <span class="endpoint-desc">— List files shared with current user</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/s/:token</span> <span class="endpoint-desc">— Access public share link (public)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/s/:token/download</span> <span class="endpoint-desc">— Download via public share link (public)</span></div>
+
+  <h4>Sync</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/sync/delta</span> <span class="endpoint-desc">— Compute delta: client sends chunk hashes, server returns diff</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/sync/changes?cursor=</span> <span class="endpoint-desc">— Poll for changes since cursor</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 4 — HIGH-LEVEL DESIGN                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 540" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="130" class="section-label">Edge / Proxy</text>
+  <line x1="120" y1="126" x2="860" y2="126" class="section-line"/>
+
+  <text x="20" y="240" class="section-label">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line"/>
+
+  <text x="20" y="420" class="section-label">Data Stores</text>
+  <line x1="115" y1="416" x2="860" y2="416" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="320" y="44" width="240" height="52" class="box client-box"/>
+  <text x="440" y="66" class="label-bold">React SPA</text>
+  <text x="440" y="82" class="label-sm">Vite + chunked upload client</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">Reverse proxy · Static files · Upload size</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrow: Client → Nginx -->
+  <line x1="440" y1="96" x2="440" y2="138" class="arrow"/>
+
+  <!-- Application Tier: Go API Server -->
+  <rect x="260" y="252" width="360" height="52" class="box api-box"/>
+  <text x="440" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="440" y="290" class="label-sm">:8080</text>
+
+  <!-- Arrow: Nginx → API -->
+  <line x1="440" y1="200" x2="440" y2="250" class="arrow"/>
+  <text x="470" y="228" class="label-xs">/api/*</text>
+
+  <!-- Middleware chain -->
+  <rect x="260" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="315" y="340" class="label-sm">Rate Limiter</text>
+
+  <rect x="385" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="440" y="340" class="label-sm">Auth (JWT)</text>
+
+  <rect x="510" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="565" y="340" class="label-sm">Handlers</text>
+
+  <!-- Arrows between middleware -->
+  <line x1="370" y1="336" x2="383" y2="336" class="arrow"/>
+  <line x1="495" y1="336" x2="508" y2="336" class="arrow"/>
+
+  <!-- Arrow: API → middleware -->
+  <line x1="440" y1="304" x2="440" y2="316" class="arrow"/>
+
+  <!-- Service boxes row -->
+  <rect x="100" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="155" y="390" class="label-sm">File Svc</text>
+
+  <rect x="230" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="285" y="390" class="label-sm">Upload Svc</text>
+
+  <rect x="360" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="415" y="390" class="label-sm">Sync Svc</text>
+
+  <rect x="490" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="545" y="390" class="label-sm">Share Svc</text>
+
+  <rect x="620" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="675" y="390" class="label-sm">Auth Svc</text>
+
+  <!-- Data Stores -->
+  <rect x="80" y="440" width="200" height="70" class="box store-box"/>
+  <text x="180" y="466" class="label-bold">PostgreSQL</text>
+  <text x="180" y="482" class="label-xs">Metadata · Users · Shares</text>
+  <text x="180" y="498" class="label-sm">:5432</text>
+
+  <rect x="340" y="440" width="200" height="70" class="box store-box"/>
+  <text x="440" y="466" class="label-bold">MinIO</text>
+  <text x="440" y="482" class="label-xs">S3-compatible object store · Chunks</text>
+  <text x="440" y="498" class="label-sm">:9000</text>
+
+  <rect x="600" y="440" width="200" height="70" class="box store-box"/>
+  <text x="700" y="466" class="label-bold">Redis</text>
+  <text x="700" y="482" class="label-xs">Cache · Rate limit · Upload state</text>
+  <text x="700" y="498" class="label-sm">:6379</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="155" y1="402" x2="155" y2="438" class="arrow"/>
+  <line x1="285" y1="402" x2="340" y2="438" class="arrow"/>
+  <line x1="285" y1="402" x2="200" y2="438" class="arrow"/>
+  <line x1="545" y1="402" x2="200" y2="438" class="arrow"/>
+  <line x1="675" y1="402" x2="250" y2="438" class="arrow"/>
+
+  <!-- Rate limiter → Redis -->
+  <path d="M315,354 L315,370 Q315,390 350,410 L700,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- File/Sync svc → Redis cache -->
+  <path d="M415,402 Q500,420 700,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (download, file listing): Browser → Nginx passes to Go API → rate limiter checks Redis counter → auth middleware validates JWT → handler calls service → service checks Redis cache for metadata → cache HIT returns metadata, cache MISS queries PostgreSQL → for downloads, service streams chunks from MinIO → response sent to client.</p>
+<p><strong>Write path</strong> (upload): Browser splits file into 4 MB chunks and computes SHA-256 hashes → POST /upload/init creates upload session in Redis → POST /upload/check identifies which chunks are already stored (dedup) → client uploads only missing chunks via POST /upload/chunk → each chunk is verified (SHA-256 match) and stored in MinIO → POST /upload/complete creates the FileVersion and VersionChunk rows in PostgreSQL atomically → Redis metadata cache invalidated.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static file server, upload size control</td><td>Absorbs static asset requests, enforces max chunk size at the edge, serves React build</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, upload orchestration</td><td>Stateless — horizontally scalable; handles chunked upload protocol and streaming downloads</td></tr>
+    <tr><td><strong>PostgreSQL</strong></td><td>File metadata, user accounts, shares, version history</td><td>Single source of truth for all metadata; enforces constraints, referential integrity</td></tr>
+    <tr><td><strong>MinIO</strong></td><td>S3-compatible object store for file chunks</td><td>Erasure-coded durability, horizontal scaling, S3 API compatibility for portability</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Metadata cache, rate limit counters, upload session state</td><td>Sub-millisecond reads for file listings; tracks in-progress uploads without polluting PostgreSQL</td></tr>
+    <tr><td><strong>React SPA</strong></td><td>Client UI: file browser, upload/download, sharing</td><td>Handles chunked upload logic client-side (hashing, splitting, progress tracking)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>How Components Connect</h3>
+<p><strong>Client → Nginx:</strong> All requests hit Nginx first. Static assets (JS, CSS) are served directly. API requests and chunk uploads are proxied to the Go API. Nginx enforces a 5 MB <code>client_max_body_size</code> (slightly above 4 MB chunk size) to reject oversized uploads at the edge.</p>
+<p><strong>Nginx → Go API:</strong> Nginx proxies <code>/api/*</code> requests to the Go server. The first middleware is the rate limiter, followed by auth, then the handler.</p>
+<p><strong>Services → Data Stores:</strong> Services talk to PostgreSQL via a repository layer for metadata, MinIO via an S3 client for chunk storage, and Redis via a cache layer for caching and upload state. All three are injected as dependencies.</p>
+<p><strong>Upload flow:</strong> The upload is a multi-step protocol. The client initializes an upload, checks for dedup, uploads individual chunks, and finalizes. The Go API coordinates between Redis (upload session), MinIO (chunk storage), and PostgreSQL (metadata commit). The final commit is atomic — either the full version is recorded or nothing is.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-upload">4.1 File Upload &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-u); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-ud); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-u" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-ud" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Upload path: React → Nginx → Go API → Redis + MinIO → PG -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React SPA</text>
+  <text x="80" y="52" class="h-sub">split + SHA-256</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">upload orchestration</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="390" y="38" class="h-label">Redis</text>
+  <text x="390" y="52" class="h-sub">upload session</text>
+
+  <!-- MinIO for chunk storage -->
+  <rect x="330" y="100" width="120" height="44" class="h-box h-active"/>
+  <text x="390" y="118" class="h-label">MinIO</text>
+  <text x="390" y="132" class="h-sub">chunks/{hash}</text>
+
+  <line x1="235" y1="64" x2="235" y2="90" class="h-arr"/>
+  <line x1="235" y1="90" x2="328" y2="122" class="h-arr"/>
+
+  <!-- PG for finalize -->
+  <rect x="530" y="60" width="140" height="44" class="h-box h-active"/>
+  <text x="600" y="78" class="h-label">PostgreSQL</text>
+  <text x="600" y="92" class="h-sub">version + chunks</text>
+
+  <line x1="450" y1="42" x2="528" y2="72" class="h-arr-dim"/>
+  <text x="500" y="46" class="h-sub">complete</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> The React client splits the file into 4 MB chunks and computes SHA-256 hashes. It initializes an upload session (stored in Redis with 1-hour TTL), checks for existing chunks (dedup), and uploads missing chunks to the Go API. Each chunk is verified against its hash and stored in MinIO at key <code>chunks/{sha256}</code>. On <code>/upload/complete</code>, the Go API atomically creates the <code>file_versions</code> and <code>version_chunks</code> rows in PostgreSQL and updates <code>files.current_version_id</code>. Nginx enforces max body size but does not cache uploads.</p>
+
+<h3 id="hld-download">4.2 File Download &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-dl" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">GET /download</text>
+  <text x="80" y="52" class="h-sub">streaming response</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">assemble chunks</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="395" y="38" class="h-label">PostgreSQL</text>
+  <text x="395" y="52" class="h-sub">version → chunk list</text>
+
+  <line x1="460" y1="42" x2="488" y2="42" class="h-arr"/>
+
+  <rect x="490" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="555" y="38" class="h-label">MinIO</text>
+  <text x="555" y="52" class="h-sub">stream chunks in order</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> A download request flows through the Go API, which looks up the file's current version in PostgreSQL, retrieves the ordered chunk list via <code>version_chunks</code>, then streams each chunk from MinIO in sequence directly to the HTTP response. The client receives a continuous byte stream — it never sees individual chunks. HTTP Range headers are supported for partial downloads and resume. Redis caches the chunk list to avoid re-querying PostgreSQL for popular files.</p>
+
+<h3 id="hld-sync">4.3 Sync &amp; Versioning &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-sy" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Delta sync flow -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">local chunk hashes</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">POST /sync/delta</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">PostgreSQL</text>
+  <text x="400" y="52" class="h-sub">current version chunks</text>
+
+  <!-- Response: diff -->
+  <path d="M235,64 Q235,90 160,90 L80,64" class="h-arr-dim"/>
+  <text x="160" y="100" class="h-sub">diff: upload only changed chunks</text>
+
+  <!-- Version chain -->
+  <rect x="170" y="130" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="148" class="h-label">Version Chain</text>
+  <text x="235" y="162" class="h-sub">v1 → v2 → v3 (current)</text>
+
+  <rect x="380" y="130" width="140" height="44" class="h-box h-active"/>
+  <text x="450" y="148" class="h-label">Conflict Copy</text>
+  <text x="450" y="162" class="h-sub">report.pdf (conflict)</text>
+
+  <line x1="300" y1="152" x2="378" y2="152" class="h-arr-dim"/>
+  <text x="340" y="142" class="h-sub">concurrent edit</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Delta sync reduces bandwidth for file updates. The client computes SHA-256 hashes of its local chunks and sends them to <code>POST /api/sync/delta</code>. The Go API compares these against the current version's chunk list in PostgreSQL and returns a diff — which chunks are new, changed, or removed. The client uploads only new/changed chunks, then completes the upload to create a new version. If two users edit the same file simultaneously, the second writer's version is saved as a conflict copy (e.g., <code>report (conflict).pdf</code>).</p>
+
+<h3 id="hld-sharing">4.4 Sharing &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-sh" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">share dialog</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">share service</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">PostgreSQL</text>
+  <text x="400" y="52" class="h-sub">shares table</text>
+
+  <line x1="470" y1="42" x2="498" y2="42" class="h-arr"/>
+
+  <rect x="500" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="560" y="38" class="h-label">Redis</text>
+  <text x="560" y="52" class="h-sub">share token cache</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> The share dialog in React lets users create user shares (by email, with viewer/editor role) or link shares (with optional password and expiry). The Go API generates a <code>crypto/rand</code> token for link shares, hashes the password with bcrypt if provided, and INSERTs into the <code>shares</code> table. Public share links (<code>GET /api/s/:token</code>) look up the share by token (Redis-cached for hot links), verify password and expiry, then serve the file metadata or stream the download. Folder shares inherit to all children — the permission check walks up the folder tree looking for a matching share.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 5 — DEEP DIVES                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the React UI through Nginx, the Go API, caching, and down to the database and object store. This shows how every service in the high-level design works together to fulfill each requirement, and how non-functional requirements (performance, rate limiting, scalability, data integrity) are met along the way.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-upload" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">File Upload</span><br><span class="dd-desc">Chunked protocol, dedup, content-addressable storage — React → Go → Redis → MinIO → PostgreSQL</span></span>
+  </a>
+  <a href="#dd-download" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">File Download</span><br><span class="dd-desc">Chunk assembly, streaming, Range requests — React → Go → PostgreSQL → MinIO</span></span>
+  </a>
+  <a href="#dd-sync" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Sync &amp; Versioning</span><br><span class="dd-desc">Delta sync, version chain, conflict resolution — React → Go → PostgreSQL → MinIO</span></span>
+  </a>
+  <a href="#dd-sharing" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Sharing</span><br><span class="dd-desc">User shares, link shares, folder inheritance — React → Go → PostgreSQL → Redis</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Project layout, hexagonal design, Nginx config, and cross-cutting concerns</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 FILE UPLOAD                                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-upload">5.1 File Upload</h3>
+
+<p>File upload is the most complex write path in the system. A file of any size is split into fixed-size chunks, each identified by its SHA-256 hash for deduplication. The upload is a four-step protocol that supports resumability, deduplication, and atomic commits.</p>
+
+<h4>How It Works — Chunked Upload Protocol</h4>
+
+<p>The upload protocol has four steps. The client drives the flow; the server is stateless between steps (upload session state lives in Redis).</p>
+
+<ol>
+  <li><b>Initialize</b> — Client sends <code>POST /api/files/upload/init</code> with the file name, size, parent folder ID, and MIME type. The Go API validates the user's storage quota, generates a UUID <code>upload_id</code>, and stores the upload session in Redis with a 1-hour TTL. Returns <code>{ upload_id, chunk_size: 4194304 }</code>.</li>
+  <li><b>Check for dedup</b> — Client splits the file into 4 MB chunks, computes SHA-256 of each, and sends the hash list to <code>POST /api/files/upload/check</code>. The Go API queries the <code>chunks</code> table and returns which hashes already exist. The client only needs to upload chunks the server doesn't have.</li>
+  <li><b>Upload chunks</b> — For each missing chunk, the client sends <code>POST /api/files/upload/chunk</code> as a multipart request with <code>upload_id</code>, <code>chunk_index</code>, <code>hash</code>, and the binary data. The Go API:
+    <ul>
+      <li>Verifies the SHA-256 hash matches the uploaded data</li>
+      <li>Stores the chunk in MinIO at key <code>chunks/{hash}</code></li>
+      <li>INSERTs into the <code>chunks</code> table (or increments <code>ref_count</code> if another upload raced ahead)</li>
+      <li>Records the chunk in the Redis upload session</li>
+    </ul>
+  </li>
+  <li><b>Complete</b> — Client sends <code>POST /api/files/upload/complete</code> with the <code>upload_id</code> and the full ordered list of chunk hashes. The Go API:
+    <ul>
+      <li>Verifies all chunks are present (from Redis session + PostgreSQL)</li>
+      <li>Computes the full-file SHA-256 checksum from the chunk hashes</li>
+      <li>In a single PostgreSQL transaction: creates the <code>file_versions</code> row, creates the <code>version_chunks</code> rows, creates or updates the <code>files</code> row (setting <code>current_version_id</code>), and updates the user's <code>storage_used</code></li>
+      <li>Deletes the Redis upload session</li>
+      <li>Invalidates the Redis metadata cache for the parent folder</li>
+    </ul>
+  </li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<p><b>PostgreSQL</b> stores file metadata and chunk references. <b>MinIO</b> stores the actual chunk bytes. <b>Redis</b> stores ephemeral upload session state.</p>
+
+<pre>
+<strong>-- Chunks (content-addressable, deduplicated)</strong>
+CREATE TABLE chunks (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    hash        VARCHAR(64) UNIQUE NOT NULL,
+    size        INTEGER NOT NULL,
+    storage_key TEXT NOT NULL,
+    ref_count   INTEGER NOT NULL DEFAULT 1,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_chunks_hash ON chunks (hash);
+
+<strong>-- File versions (immutable)</strong>
+CREATE TABLE file_versions (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    file_id         UUID NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+    version_number  INTEGER NOT NULL,
+    size            BIGINT NOT NULL,
+    checksum        VARCHAR(64) NOT NULL,
+    created_by      UUID NOT NULL REFERENCES users(id),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (file_id, version_number)
+);
+CREATE INDEX idx_file_versions_file ON file_versions (file_id, version_number DESC);
+
+<strong>-- Version ↔ Chunk mapping (ordered)</strong>
+CREATE TABLE version_chunks (
+    version_id  UUID NOT NULL REFERENCES file_versions(id) ON DELETE CASCADE,
+    chunk_index INTEGER NOT NULL,
+    chunk_id    UUID NOT NULL REFERENCES chunks(id),
+    PRIMARY KEY (version_id, chunk_index)
+);</pre>
+
+<ul>
+  <li><code>chunks.hash UNIQUE</code> — Content-addressable: the same bytes stored only once. If two users upload the same file, the second upload's <code>/check</code> step finds all chunks already present.</li>
+  <li><code>chunks.ref_count</code> — Tracks how many <code>version_chunks</code> rows point to this chunk. Incremented on new version creation, decremented on version deletion. When ref_count reaches 0, the chunk is eligible for garbage collection (deletion from MinIO).</li>
+  <li><code>version_chunks</code> composite PK — <code>(version_id, chunk_index)</code> ensures chunk ordering within a version. Fetching a version's chunks is an index-only scan ordered by chunk_index.</li>
+  <li><code>file_versions.checksum</code> — SHA-256 of the entire file (computed from concatenated chunk hashes). Used for version comparison in delta sync.</li>
+</ul>
+
+<h4>Content-Addressable Storage in MinIO</h4>
+
+<p>MinIO stores chunks at keys like <code>chunks/a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a</code>. The key is the SHA-256 hash of the chunk content. This means:</p>
+
+<ul>
+  <li><b>Deduplication is free:</b> Storing the same content twice results in the same MinIO key. The PUT is idempotent.</li>
+  <li><b>Integrity verification is free:</b> The key itself is the expected hash. The Go API can verify chunk integrity by hashing the downloaded bytes and comparing to the key.</li>
+  <li><b>No naming conflicts:</b> Two users uploading different files with the same name produce different chunk hashes, stored at different keys.</li>
+</ul>
+
+<h4>Upload Session in Redis</h4>
+
+<pre>
+// Redis key: upload:{upload_id}
+// TTL: 1 hour
+// Value: JSON
+{
+  "user_id": "uuid",
+  "file_name": "report.pdf",
+  "parent_id": "uuid",
+  "mime_type": "application/pdf",
+  "total_size": 15728640,
+  "chunk_count": 4,
+  "uploaded_chunks": {
+    "0": "a7ffc6f8...",
+    "2": "b4d2c8e1..."
+  }
+}</pre>
+
+<p>The upload session tracks which chunks have been uploaded. This enables resumability — if the client's connection drops, it can re-check which chunks the server has and resume from where it left off. The 1-hour TTL auto-cleans abandoned uploads.</p>
+
+<h4>Frontend — React Upload Client</h4>
+
+<p>The React upload component handles the client-side protocol: splitting the file into 4 MB chunks using <code>File.slice()</code>, computing SHA-256 hashes with <code>crypto.subtle.digest()</code>, running the dedup check, uploading missing chunks in parallel (up to 4 concurrent uploads), tracking progress per chunk, and calling complete on success. A progress bar shows overall upload percentage. Drag-and-drop and file picker are both supported.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Chunked upload with parallel chunk transfers saturates the client's upload bandwidth. Dedup check avoids uploading chunks the server already has.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Upload is resumable: if the connection drops, the client re-checks uploaded chunks and continues. The atomic commit in PostgreSQL means partial uploads never create file versions.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Content-addressable storage means storage grows sublinearly with users. Common files (OS updates, popular documents) are stored once regardless of how many users upload them.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — Upload init is limited to 20/min (prevents flooding). Chunk upload is limited to 200/min (allows sustained large file upload).</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 FILE DOWNLOAD                                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-download">5.2 File Download</h3>
+
+<p>File download is the primary read path. The Go API assembles a file from its constituent chunks by streaming them from MinIO in order, delivering a seamless byte stream to the client. The client never sees individual chunks — it receives a standard HTTP response with <code>Content-Disposition</code> and <code>Content-Length</code> headers.</p>
+
+<h4>How It Works — Request Flow</h4>
+
+<ol>
+  <li><b>React</b> — User clicks "Download" or the browser navigates to <code>GET /api/files/:id/download</code>.</li>
+  <li><b>Go middleware</b> — Rate limiter checks Redis counter. Auth middleware validates JWT and extracts user ID.</li>
+  <li><b>Go handler</b> — Verifies the user owns the file or has a share with at least viewer permission.</li>
+  <li><b>Go service</b> — Looks up the file's <code>current_version_id</code>, queries <code>version_chunks</code> joined with <code>chunks</code> (ordered by <code>chunk_index</code>) to get the ordered list of MinIO storage keys.</li>
+  <li><b>Streaming</b> — The handler sets response headers (<code>Content-Type</code>, <code>Content-Length</code>, <code>Content-Disposition: attachment</code>), then streams each chunk from MinIO sequentially using <code>io.Copy</code> to pipe directly from the MinIO GET response body to the HTTP response writer. Memory usage is constant regardless of file size — only one chunk is buffered at a time.</li>
+</ol>
+
+<h4>HTTP Range Requests</h4>
+
+<p>The download handler supports <code>Range</code> headers for partial content delivery. This enables:</p>
+
+<ul>
+  <li><b>Resume interrupted downloads:</b> The client sends <code>Range: bytes=4194304-</code> to resume from where it left off.</li>
+  <li><b>Video/audio seeking:</b> Media players request specific byte ranges to seek within a file.</li>
+  <li><b>Parallel download:</b> Advanced clients can download different byte ranges simultaneously.</li>
+</ul>
+
+<pre>
+// handler/file.go — Range request handling
+func (h *FileHandler) Download(w http.ResponseWriter, r *http.Request) {
+    // ... auth + file lookup ...
+
+    chunks, _ := h.fileSvc.GetVersionChunks(ctx, file.CurrentVersionID)
+    totalSize := file.Size
+
+    rangeHeader := r.Header.Get("Range")
+    if rangeHeader != "" {
+        start, end := parseRange(rangeHeader, totalSize)
+        w.Header().Set("Content-Range",
+            fmt.Sprintf("bytes %d-%d/%d", start, end, totalSize))
+        w.Header().Set("Content-Length", strconv.FormatInt(end-start+1, 10))
+        w.WriteHeader(http.StatusPartialContent)
+        h.fileSvc.StreamRange(ctx, w, chunks, start, end)
+        return
+    }
+
+    w.Header().Set("Content-Length", strconv.FormatInt(totalSize, 10))
+    w.Header().Set("Content-Disposition",
+        fmt.Sprintf("attachment; filename=%q", file.Name))
+    h.fileSvc.StreamFull(ctx, w, chunks)
+}</pre>
+
+<p>For range requests, the service calculates which chunks contain the requested byte range (using chunk sizes), skips to the right offset within the first relevant chunk, and streams only the requested bytes.</p>
+
+<h4>Caching Strategy</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Cache Layer</th><th>Key</th><th>TTL</th><th>Invalidation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis</td><td><code>file:{id}</code></td><td>5 min</td><td>On file update, rename, move, delete</td></tr>
+    <tr><td>Redis</td><td><code>version_chunks:{version_id}</code></td><td>24 hours</td><td>Never (versions are immutable)</td></tr>
+    <tr><td>Nginx proxy_cache</td><td>Not used for downloads</td><td>—</td><td>Downloads are per-user, not cacheable at Nginx</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>File versions are immutable, so the chunk list for a specific version can be cached aggressively (24-hour TTL). File metadata is cached with a shorter TTL since it changes on rename, move, or new version upload. Nginx does not cache downloads because they require auth and are potentially very large.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Streaming download starts in &lt;&nbsp;200ms (p95, first byte). Chunk list cache (24h for immutable versions) eliminates repeated PostgreSQL queries for popular files. Constant memory usage via streaming (no buffering entire file in memory).</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Range requests enable resume after network interruption. SHA-256 verification available on download for end-to-end integrity.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — MinIO handles object serving. The Go API is a thin proxy that assembles the stream — CPU and memory usage are minimal regardless of file size.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 SYNC & VERSIONING                                            -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-sync">5.3 Sync &amp; Versioning</h3>
+
+<p>Sync and versioning are what make a file storage system feel like Dropbox rather than an FTP server. Every save creates a new version. Delta sync ensures that updating a large file doesn't require re-uploading the entire thing. Conflict detection prevents silent data loss when two users edit simultaneously.</p>
+
+<h4>How It Works — Delta Sync</h4>
+
+<p>When a user modifies a file they already have, the client doesn't re-upload the whole file. Instead:</p>
+
+<ol>
+  <li><b>Client re-chunks the file</b> — Splits the modified file into 4 MB chunks and computes SHA-256 of each.</li>
+  <li><b>Client sends delta request</b> — <code>POST /api/sync/delta</code> with the file ID and the list of chunk hashes.</li>
+  <li><b>Server compares</b> — The Go API fetches the current version's chunk hashes from PostgreSQL and compares them to the client's list. It returns:
+    <ul>
+      <li><code>missing</code> — Chunk hashes the server doesn't have (need upload)</li>
+      <li><code>reusable</code> — Chunk hashes the server already has (skip upload)</li>
+      <li><code>removed</code> — Chunks in the old version but not in the new one</li>
+    </ul>
+  </li>
+  <li><b>Client uploads only missing chunks</b> — Uses the same chunked upload protocol (init → chunk → complete), but uploads only the chunks in the <code>missing</code> list.</li>
+</ol>
+
+<pre>
+// service/sync.go — Delta computation
+func (s *SyncService) ComputeDelta(ctx context.Context, fileID uuid.UUID,
+    clientHashes []string) (*Delta, error) {
+
+    version, _ := s.fileRepo.GetCurrentVersion(ctx, fileID)
+    serverChunks, _ := s.chunkRepo.GetVersionChunks(ctx, version.ID)
+
+    serverSet := make(map[string]bool, len(serverChunks))
+    for _, c := range serverChunks {
+        serverSet[c.Hash] = true
+    }
+
+    // Check which client hashes the server already has (globally, not just this file)
+    existingChunks, _ := s.chunkRepo.FindByHashes(ctx, clientHashes)
+    existingSet := make(map[string]bool, len(existingChunks))
+    for _, c := range existingChunks {
+        existingSet[c.Hash] = true
+    }
+
+    var missing, reusable []string
+    for _, h := range clientHashes {
+        if existingSet[h] {
+            reusable = append(reusable, h)
+        } else {
+            missing = append(missing, h)
+        }
+    }
+
+    return &Delta{Missing: missing, Reusable: reusable}, nil
+}</pre>
+
+<p>The key optimization: the server checks for chunk existence <em>globally</em>, not just within this file. If another user (or the same user's other file) already uploaded a chunk with the same hash, it's reusable. This is cross-file, cross-user deduplication at work.</p>
+
+<h4>Version Chain</h4>
+
+<p>Each file has a chain of versions, each pointing to its own ordered list of chunks:</p>
+
+<pre>
+File: report.pdf
+  └── v1 (created 2024-01-15) → [chunk_a, chunk_b, chunk_c]  (original)
+  └── v2 (created 2024-01-16) → [chunk_a, chunk_d, chunk_c]  (middle section changed)
+  └── v3 (created 2024-01-17) → [chunk_a, chunk_d, chunk_e]  (end section changed)
+                                  current_version_id → v3
+
+Chunk storage:
+  chunk_a: ref_count = 3 (used by v1, v2, v3)
+  chunk_b: ref_count = 1 (used by v1 only)
+  chunk_c: ref_count = 2 (used by v1, v2)
+  chunk_d: ref_count = 2 (used by v2, v3)
+  chunk_e: ref_count = 1 (used by v3 only)</pre>
+
+<p>Restoring a previous version is a metadata-only operation: set <code>current_version_id</code> back to the old version's ID. No data copying is needed because the chunks are immutable and reference-counted.</p>
+
+<h4>Conflict Detection &amp; Resolution</h4>
+
+<p>When two users (or two devices) edit the same file simultaneously:</p>
+
+<ol>
+  <li>User A starts uploading a new version based on v2.</li>
+  <li>User B completes uploading a new version, creating v3. <code>current_version_id</code> is now v3.</li>
+  <li>User A's <code>/upload/complete</code> arrives. The Go API detects that the base version (v2) is no longer current — a newer version (v3) exists.</li>
+  <li>Instead of overwriting v3, the API creates a conflict copy: a new file named <code>report (conflict - User A - 2024-01-17).pdf</code> in the same folder, with User A's uploaded chunks as v1 of that file.</li>
+  <li>Both users are notified: User A sees the conflict copy appeared, User B sees their version is intact.</li>
+</ol>
+
+<pre>
+// service/upload.go — Conflict detection on complete
+func (s *UploadService) Complete(ctx context.Context, uploadID string,
+    chunkHashes []string) (*domain.File, error) {
+
+    session, _ := s.getSession(ctx, uploadID)
+    file, _ := s.fileRepo.GetByID(ctx, session.FileID)
+
+    // Check if the base version is still current
+    if session.BaseVersionID != nil && file.CurrentVersionID != *session.BaseVersionID {
+        // Conflict: create a copy instead of overwriting
+        return s.createConflictCopy(ctx, session, file, chunkHashes)
+    }
+
+    // No conflict: create new version normally
+    return s.createVersion(ctx, session, file, chunkHashes)
+}</pre>
+
+<h4>Change Polling</h4>
+
+<p><code>GET /api/sync/changes?cursor=</code> returns changes since a cursor (a timestamp-based position). The client polls this endpoint periodically to discover files that were modified, created, or deleted by other users or devices. The cursor is a Redis-cached position that ensures the client processes each change exactly once.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Delta sync reduces upload bandwidth by 90%+ for small edits to large files. Only changed chunks are uploaded. Version restore is metadata-only (sub-millisecond).</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Conflict detection prevents silent data loss. Both versions are preserved. The user decides which to keep.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Cross-user chunk deduplication means global storage grows sublinearly. ref_count tracking enables safe garbage collection.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 SHARING & COLLABORATION                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-sharing">5.4 Sharing &amp; Collaboration</h3>
+
+<p>Sharing enables collaboration by giving other users or anonymous visitors access to files and folders. There are two sharing models: <b>user shares</b> (specific user, specific permission) and <b>link shares</b> (anyone with the URL, optionally password-protected). Folder shares inherit to all children, so sharing a project folder automatically shares everything inside it.</p>
+
+<h4>How It Works — User Shares</h4>
+
+<ol>
+  <li><b>React</b> — Owner opens the share dialog, enters an email address, selects permission (viewer or editor), and clicks "Share".</li>
+  <li><b>Go handler</b> — <code>POST /api/files/:id/shares</code> with <code>{ shared_with_email, permission }</code>. The handler verifies the caller owns the file (or has editor permission on it).</li>
+  <li><b>Go service</b> — Looks up the target user by email. Creates a <code>shares</code> row with <code>shared_with = target_user_id</code>, <code>permission = 'viewer'</code> or <code>'editor'</code>. No token is generated for user shares.</li>
+  <li><b>Recipient</b> — The file appears in <code>GET /api/shares/with-me</code>. If the permission is editor, the recipient can upload new versions.</li>
+</ol>
+
+<h4>How It Works — Link Shares</h4>
+
+<ol>
+  <li><b>React</b> — Owner clicks "Create link", optionally sets a password and expiry date.</li>
+  <li><b>Go service</b> — Generates a 32-byte <code>crypto/rand</code> token (URL-safe base64), bcrypt-hashes the password if provided, and creates a <code>shares</code> row with <code>shared_with = NULL</code> (indicates public link), <code>token</code>, <code>password_hash</code>, and <code>expires_at</code>.</li>
+  <li><b>Visitor</b> — Navigates to <code>/s/:token</code>. The Go API looks up the share by token (Redis-cached), verifies password if required (via POST), checks expiry, and serves the file metadata or streams the download.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Shares</strong>
+CREATE TABLE shares (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    file_id       UUID NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+    shared_by     UUID NOT NULL REFERENCES users(id),
+    shared_with   UUID REFERENCES users(id),
+    token         VARCHAR(64) UNIQUE,
+    permission    VARCHAR(10) NOT NULL DEFAULT 'viewer'
+                  CHECK (permission IN ('viewer', 'editor')),
+    password_hash VARCHAR(255),
+    expires_at    TIMESTAMPTZ,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_shares_file ON shares (file_id);
+CREATE INDEX idx_shares_shared_with ON shares (shared_with) WHERE shared_with IS NOT NULL;
+CREATE INDEX idx_shares_token ON shares (token) WHERE token IS NOT NULL;</pre>
+
+<ul>
+  <li><code>shared_with NULL</code> — Distinguishes link shares (NULL = anyone with the URL) from user shares (non-NULL = specific user).</li>
+  <li><code>token UNIQUE</code> — URL-safe random token for link shares. Partial index on non-NULL tokens.</li>
+  <li><code>ON DELETE CASCADE</code> from files — Deleting a file automatically revokes all its shares.</li>
+  <li>Partial indexes on <code>shared_with</code> and <code>token</code> — Only index the rows that use each column, keeping the indexes small.</li>
+</ul>
+
+<h4>Folder Share Inheritance</h4>
+
+<p>When a folder is shared, all files and subfolders inside it inherit the permission. The Go API implements this by walking up the materialized path:</p>
+
+<pre>
+// service/share.go — Permission check with inheritance
+func (s *ShareService) CheckPermission(ctx context.Context,
+    fileID, userID uuid.UUID, required string) (bool, error) {
+
+    // Direct share on this file?
+    share, _ := s.shareRepo.FindByFileAndUser(ctx, fileID, userID)
+    if share != nil && meetsPermission(share.Permission, required) {
+        return true, nil
+    }
+
+    // Walk up the folder tree checking parent shares
+    file, _ := s.fileRepo.GetByID(ctx, fileID)
+    parentID := file.ParentID
+    for parentID != nil {
+        share, _ = s.shareRepo.FindByFileAndUser(ctx, *parentID, userID)
+        if share != nil && meetsPermission(share.Permission, required) {
+            return true, nil
+        }
+        parent, _ := s.fileRepo.GetByID(ctx, *parentID)
+        parentID = parent.ParentID
+    }
+
+    return false, nil
+}</pre>
+
+<p>This tree walk is bounded by folder depth (typically &lt; 10 levels). The share lookups are fast (indexed by <code>file_id + shared_with</code>). For deeply nested or frequently accessed paths, the result can be cached in Redis.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Permission enforcement at the service layer. <code>ON DELETE CASCADE</code> prevents orphaned shares. Password-protected links use bcrypt hashing.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Share token lookups are Redis-cached for hot links. Folder tree walk is bounded and cacheable.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Shares are lightweight metadata rows in PostgreSQL. Link shares require no user accounts, keeping the user table small.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>This section covers the cross-cutting concerns shared by all functional requirements: how the Go backend is structured, how Nginx serves as the proxy layer, and how the React frontend is organized.</p>
+
+<h4>Go Backend — Hexagonal Architecture</h4>
+
+<p>The Go backend uses a ports-and-adapters (hexagonal) pattern. <code>internal/domain/</code> defines pure entities and repository interfaces with no external dependencies. <code>internal/repository/</code> implements those interfaces for PostgreSQL and MinIO. <code>internal/service/</code> orchestrates business logic, caching, and cross-cutting concerns. <code>internal/handler/</code> is thin: parse request, call service, write response.</p>
+
+<div class="file-tree"><span class="dir">dropbox/</span>
+├── <span class="dir">cmd/</span>
+│   └── <span class="dir">server/</span>
+│       └── main.go              <span class="comment"># HTTP server entry point</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go            <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── file.go              <span class="comment"># File + FileVersion entities + interfaces</span>
+│   │   ├── chunk.go             <span class="comment"># Chunk entity + repository interface</span>
+│   │   ├── share.go             <span class="comment"># Share entity + repository interface</span>
+│   │   └── user.go              <span class="comment"># User entity + repository interface</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go              <span class="comment"># Register, Login</span>
+│   │   ├── file.go              <span class="comment"># CRUD + download</span>
+│   │   ├── upload.go            <span class="comment"># Chunked upload protocol</span>
+│   │   ├── folder.go            <span class="comment"># Create, list contents</span>
+│   │   ├── share.go             <span class="comment"># Create, list, revoke, public access</span>
+│   │   ├── sync.go              <span class="comment"># Delta sync, change polling</span>
+│   │   └── helpers.go           <span class="comment"># Response writers, query parsers</span>
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go              <span class="comment"># JWT validation</span>
+│   │   ├── ratelimit.go         <span class="comment"># Sliding window</span>
+│   │   └── cors.go              <span class="comment"># CORS headers</span>
+│   ├── <span class="dir">repository/</span>
+│   │   ├── <span class="dir">postgres/</span>
+│   │   │   ├── file.go          <span class="comment"># File + FileVersion queries</span>
+│   │   │   ├── chunk.go         <span class="comment"># Chunk lookups, ref counting</span>
+│   │   │   ├── share.go         <span class="comment"># Share CRUD</span>
+│   │   │   └── user.go          <span class="comment"># User CRUD</span>
+│   │   └── <span class="dir">minio/</span>
+│   │       └── storage.go       <span class="comment"># S3 PutObject, GetObject, DeleteObject</span>
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go              <span class="comment"># JWT + bcrypt</span>
+│   │   ├── file.go              <span class="comment"># File CRUD + download streaming</span>
+│   │   ├── upload.go            <span class="comment"># Chunked upload orchestration</span>
+│   │   ├── sync.go              <span class="comment"># Delta computation, change tracking</span>
+│   │   ├── share.go             <span class="comment"># Permission checks, inheritance</span>
+│   │   └── cache.go             <span class="comment"># Redis cache interface</span>
+│   └── <span class="dir">cache/</span>
+│       └── redis.go             <span class="comment"># Generic Get/Set/Delete + upload sessions</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql           <span class="comment"># All tables, indexes, constraints</span>
+│   └── 002_seed.sql             <span class="comment"># Test data</span>
+├── <span class="dir">web/</span>                          <span class="comment"># React frontend</span>
+│   ├── package.json
+│   ├── vite.config.js
+│   └── <span class="dir">src/</span>
+│       ├── api.js               <span class="comment"># API client + upload protocol</span>
+│       ├── <span class="dir">hooks/</span>
+│       │   └── useAuth.jsx      <span class="comment"># Auth context</span>
+│       ├── <span class="dir">components/</span>
+│       │   ├── Layout.jsx
+│       │   ├── FileList.jsx     <span class="comment"># File browser</span>
+│       │   ├── UploadZone.jsx   <span class="comment"># Drag-and-drop + progress</span>
+│       │   └── ShareDialog.jsx  <span class="comment"># Share modal</span>
+│       └── <span class="dir">pages/</span>
+│           ├── Dashboard.jsx    <span class="comment"># Root folder view</span>
+│           ├── Folder.jsx       <span class="comment"># Folder contents</span>
+│           ├── Versions.jsx     <span class="comment"># Version history</span>
+│           ├── SharedWithMe.jsx <span class="comment"># Files shared with current user</span>
+│           ├── Login.jsx
+│           └── Register.jsx
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf               <span class="comment"># Reverse proxy + upload size</span>
+├── docker-compose.yml           <span class="comment"># All 5 services</span>
+├── Dockerfile.api               <span class="comment"># Multi-stage Go build</span>
+├── Makefile                     <span class="comment"># Convenience targets</span>
+├── go.mod
+└── go.sum</div>
+
+<h4>Key Dependencies</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>Router (lightweight, stdlib-compatible)</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver + pool</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client</td></tr>
+    <tr><td><code>minio/minio-go/v7</code></td><td>MinIO / S3-compatible client</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT auth</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>golang.org/x/crypto</code></td><td>bcrypt password hashing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Nginx Configuration</h4>
+
+<p>Nginx sits in front of the Go API as a reverse proxy. For a file storage system, the key Nginx configuration is around upload size limits and streaming:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Directive</th><th>Value</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>client_max_body_size</code></td><td><code>5m</code></td><td>Reject chunk uploads above 5 MB at the edge (chunks are 4 MB)</td></tr>
+    <tr><td><code>proxy_request_buffering</code></td><td><code>off</code></td><td>Stream uploads directly to the Go API without buffering in Nginx</td></tr>
+    <tr><td><code>proxy_buffering</code></td><td><code>off</code></td><td>Stream downloads directly from Go API to client without buffering</td></tr>
+    <tr><td><code>proxy_read_timeout</code></td><td><code>300s</code></td><td>Allow long-running downloads to complete</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Unlike the yelp clone, Nginx does <em>not</em> cache API responses here — file downloads are per-user and potentially very large, making proxy_cache impractical. Nginx's role is limited to routing, static assets, and enforcing upload size limits.</p>
+
+<h4>React Frontend Structure</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Route</th><th>Page</th><th>Functional Requirement</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>/</code></td><td>Dashboard — root folder file browser</td><td>File Management</td></tr>
+    <tr><td><code>/folder/:id</code></td><td>Folder contents with breadcrumb nav</td><td>File Management</td></tr>
+    <tr><td><code>/files/:id/versions</code></td><td>Version history with restore</td><td>Sync &amp; Versioning</td></tr>
+    <tr><td><code>/shared</code></td><td>Files shared with current user</td><td>Sharing</td></tr>
+    <tr><td><code>/trash</code></td><td>Trashed files with restore/permanent delete</td><td>File Management</td></tr>
+    <tr><td><code>/login</code></td><td>Login</td><td>Authentication</td></tr>
+    <tr><td><code>/register</code></td><td>Registration</td><td>Authentication</td></tr>
+    <tr><td><code>/s/:token</code></td><td>Public share page</td><td>Sharing</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6 — NON-FUNCTIONAL REQUIREMENT DEEP DIVES              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section flips the perspective: each non-functional requirement is examined across <em>all</em> services, showing how the full stack collaborates to meet performance, rate limiting, scalability, and data integrity targets.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Upload throughput, streaming downloads, caching, and latency budgets</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Per-endpoint limits, upload abuse prevention, sliding window counters</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">Stateless API, object storage scaling, metadata sharding path</span></span>
+  </a>
+  <a href="#nfr-integrity" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">Chunk checksums, upload atomicity, consistency model, garbage collection</span></span>
+  </a>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.1 PERFORMANCE                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<p>A file storage system has different performance characteristics than a web application. The bottlenecks are I/O throughput (upload/download bandwidth) rather than computation. The performance strategy focuses on streaming, parallelism, and caching metadata reads.</p>
+
+<h4>Latency Budget per Operation</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Target (p95)</th><th>Redis Cache</th><th>Database</th><th>Object Store</th><th>Typical Actual</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>List folder contents</td><td>&lt; 100ms</td><td>5 min TTL</td><td>PG index scan ~5ms</td><td>Not involved</td><td>~2ms cached, ~15ms uncached</td></tr>
+    <tr><td>Get file metadata</td><td>&lt; 50ms</td><td>5 min TTL</td><td>PG PK lookup ~2ms</td><td>Not involved</td><td>~1ms cached, ~5ms uncached</td></tr>
+    <tr><td>Download first byte</td><td>&lt; 200ms</td><td>Chunk list 24h</td><td>Version lookup ~5ms</td><td>MinIO GetObject ~20ms</td><td>~50ms</td></tr>
+    <tr><td>Upload single chunk</td><td>&lt; 500ms</td><td>Session update ~1ms</td><td>Chunk insert ~5ms</td><td>MinIO PutObject ~30ms</td><td>~100ms (network dominated)</td></tr>
+    <tr><td>Upload complete</td><td>&lt; 200ms</td><td>Session read + delete</td><td>Transaction ~20ms</td><td>Not involved</td><td>~30ms</td></tr>
+    <tr><td>Share token lookup</td><td>&lt; 50ms</td><td>1 hour TTL</td><td>PG index ~2ms</td><td>Not involved</td><td>~1ms cached</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Upload Throughput</h4>
+
+<p>Upload throughput is maximized through parallelism:</p>
+
+<ul>
+  <li><b>Client-side:</b> The React upload client sends up to 4 chunks in parallel. With 4 MB chunks, this means 16 MB in flight at any time.</li>
+  <li><b>Server-side:</b> Each chunk upload is independent — no coordination between chunks. The Go API proxies the chunk data directly to MinIO without buffering the full chunk in memory (streaming through <code>io.Copy</code>).</li>
+  <li><b>Dedup savings:</b> Chunks the server already has are skipped entirely. For common files (libraries, OS images), this can reduce upload volume by 90%+.</li>
+</ul>
+
+<h4>Download Streaming</h4>
+
+<p>Downloads use constant memory regardless of file size. The Go API streams chunks from MinIO sequentially, piping each directly to the HTTP response:</p>
+
+<pre>
+func (s *FileService) StreamFull(ctx context.Context, w io.Writer,
+    chunks []domain.ChunkRef) error {
+    for _, chunk := range chunks {
+        obj, err := s.storage.GetObject(ctx, chunk.StorageKey)
+        if err != nil {
+            return err
+        }
+        _, err = io.Copy(w, obj)
+        obj.Close()
+        if err != nil {
+            return err
+        }
+    }
+    return nil
+}</pre>
+
+<p>Memory usage is bounded by the MinIO SDK's internal buffer (~32 KB) regardless of whether the file is 1 KB or 10 GB.</p>
+
+<h4>Metadata Caching</h4>
+
+<p>File listings and metadata lookups are the highest-frequency operations. Redis caching reduces PostgreSQL load:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Cache Key</th><th>TTL</th><th>Invalidation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>file:{id}</code></td><td>5 min</td><td>On update, rename, move, delete, new version</td></tr>
+    <tr><td><code>folder:{id}:contents</code></td><td>5 min</td><td>On child create, rename, move, delete</td></tr>
+    <tr><td><code>version_chunks:{version_id}</code></td><td>24 hours</td><td>Never (versions are immutable)</td></tr>
+    <tr><td><code>share:{token}</code></td><td>1 hour</td><td>On share revoke or expiry update</td></tr>
+    <tr><td><code>user:{id}:quota</code></td><td>5 min</td><td>On upload complete or file delete</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.2 RATE LIMITING                                                -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting for a file storage system must balance two concerns: allowing sustained large file uploads (which require many requests) while preventing abuse (storage exhaustion, download scraping). The design uses per-endpoint limits tailored to each operation's expected frequency.</p>
+
+<h4>Limits by Endpoint</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Limit</th><th>Window</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Upload init</td><td>20/min</td><td>1 min</td><td>Each init starts a new file upload. 20/min = 20 files/minute — prevents upload flooding.</td></tr>
+    <tr><td>Chunk upload</td><td>200/min</td><td>1 min</td><td>A 100 MB file has ~25 chunks at 4 MB each. 200/min allows uploading 4 large files concurrently.</td></tr>
+    <tr><td>Download</td><td>60/min</td><td>1 min</td><td>Downloads are expensive (MinIO I/O). Prevents scraping entire accounts.</td></tr>
+    <tr><td>General API (auth)</td><td>100/min</td><td>1 min</td><td>Standard per-user rate limit for metadata operations.</td></tr>
+    <tr><td>General API (anon)</td><td>30/min</td><td>1 min</td><td>IP-based rate limit for unauthenticated requests (share links).</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Sliding Window Counter</h4>
+
+<p>Same implementation as described in Section 5.5 — Redis-backed sliding window counters with two keys per window for smooth enforcement. The middleware extracts the endpoint category from the route and applies the appropriate limit.</p>
+
+<pre>
+// middleware/ratelimit.go — Per-endpoint rate limiting
+func RateLimit(limits map[string]int) func(next http.Handler) http.Handler {
+    return func(next http.Handler) http.Handler {
+        return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            endpoint := categorizeEndpoint(r)
+            limit, ok := limits[endpoint]
+            if !ok {
+                limit = limits["default"]
+            }
+
+            id := extractIdentifier(r)
+            key := fmt.Sprintf("rate:%s:%s", endpoint, id)
+
+            allowed, info := checkSlidingWindow(r.Context(), key, limit)
+            setRateLimitHeaders(w, info)
+            if !allowed {
+                writeError(w, http.StatusTooManyRequests, "rate limit exceeded")
+                return
+            }
+            next.ServeHTTP(w, r)
+        })
+    }
+}</pre>
+
+<h4>Storage Quota Enforcement</h4>
+
+<p>In addition to request rate limiting, storage quotas prevent disk exhaustion. Each user has a <code>storage_limit</code> (default 10 GB). The upload init handler checks <code>storage_used + file_size &lt;= storage_limit</code> before allowing the upload. The quota is updated atomically in the same PostgreSQL transaction as the version creation on <code>/upload/complete</code>.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.3 SCALABILITY                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<p>The system separates metadata (PostgreSQL) from content (MinIO), allowing each to scale independently. The API servers are stateless, MinIO scales horizontally by adding nodes, and content-addressable storage reduces the effective storage footprint.</p>
+
+<h4>How Traffic Flows at Peak Load</h4>
+
+<pre>
+5,000 reads/s → <b>Go API → Redis cache</b> absorbs ~4,000/s (80%)
+                    ↓ 1,000/s MISS
+                <b>PostgreSQL</b> handles ~1,000/s (simple indexed lookups)
+
+  500 chunks/s → <b>Go API → MinIO</b> (direct streaming)
+                    ↓ metadata
+                <b>PostgreSQL</b> handles ~50 version creates/s
+</pre>
+
+<h4>Stateless API — Horizontal Scaling</h4>
+
+<p>The Go API servers hold no in-memory state. Upload sessions live in Redis, file content lives in MinIO, metadata lives in PostgreSQL. This means:</p>
+
+<ul>
+  <li>Any API instance can handle any request — different chunks of the same upload can go to different instances</li>
+  <li>Scaling up = adding more pods behind Nginx</li>
+  <li>A crashed instance loses nothing — the upload session is in Redis, chunks are in MinIO</li>
+</ul>
+
+<h4>Content-Addressable Deduplication</h4>
+
+<p>At scale, deduplication provides significant storage savings:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Scenario</th><th>Logical Size</th><th>Physical Size (with dedup)</th><th>Savings</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>10 users upload same 1 GB installer</td><td>10 GB</td><td>1 GB</td><td>90%</td></tr>
+    <tr><td>100 versions of a 10 MB doc (small edits)</td><td>1 GB</td><td>~50 MB</td><td>95%</td></tr>
+    <tr><td>1M unique files, 5 MB avg</td><td>5 TB</td><td>~3.5 TB</td><td>30% (typical cross-user dedup)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Scaling Each Component</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current Capacity</th><th>Bottleneck</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Go API</td><td>~500 req/s per instance (I/O bound)</td><td>Upload/download I/O</td><td>Add instances behind Nginx. 5 instances = 2,500 req/s</td></tr>
+    <tr><td>PostgreSQL</td><td>~5K simple queries/s</td><td>Transaction throughput for version creates</td><td>Read replicas for listing queries. Partition files table by owner_id at &gt;1B rows</td></tr>
+    <tr><td>MinIO</td><td>~1 Gbps per node</td><td>Network/disk I/O</td><td>Add nodes to the MinIO cluster. Erasure coding distributes across nodes</td></tr>
+    <tr><td>Redis</td><td>~100K ops/s</td><td>Memory (~2 GB for metadata cache)</td><td>Single instance handles this workload. Redis Cluster for memory at 10×</td></tr>
+    <tr><td>Nginx</td><td>~10K req/s</td><td>CPU (mostly idle)</td><td>Already overprovisioned</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>What Changes at 10× Scale</h4>
+
+<p>At 50K reads/s, 5K chunks/s, and 500 TB storage:</p>
+
+<ul>
+  <li><b>MinIO</b> — Scale to a multi-node cluster (4+ nodes with erasure coding). This is the primary scaling lever — storage I/O is the bottleneck.</li>
+  <li><b>PostgreSQL</b> — Partition the <code>files</code> table by <code>owner_id</code> (hash partitioning). Add read replicas for listing queries. The <code>chunks</code> table stays on a single node (dedup lookups need global uniqueness).</li>
+  <li><b>Go API</b> — Scale to 10–20 instances. Still stateless.</li>
+  <li><b>Redis</b> — Move to Redis Cluster (3 shards) for memory capacity.</li>
+</ul>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.4 RELIABILITY & DATA INTEGRITY                                 -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<p>For a file storage system, data integrity is existential — a corrupted or lost file destroys user trust. The strategy is defense in depth: checksums at every layer, atomic commits, reference counting, and clear recovery paths for every failure mode.</p>
+
+<h4>Checksum Verification Chain</h4>
+
+<p>SHA-256 checksums are verified at every step of the data path:</p>
+
+<ol>
+  <li><b>Client computes</b> SHA-256 of each chunk before upload.</li>
+  <li><b>Server verifies</b> the SHA-256 matches on chunk receipt (rejects mismatched uploads).</li>
+  <li><b>MinIO stores</b> the chunk at key <code>chunks/{hash}</code> — the key itself is the expected checksum.</li>
+  <li><b>On download</b>, the server can optionally verify each chunk's hash before streaming (configurable — adds latency but guarantees end-to-end integrity).</li>
+  <li><b>File-level checksum:</b> <code>file_versions.checksum</code> is the SHA-256 of the entire file (computed from the ordered chunk hashes). The client can verify this after download.</li>
+</ol>
+
+<h4>Upload Atomicity</h4>
+
+<p>The upload protocol ensures that partial uploads never create file versions:</p>
+
+<ul>
+  <li>Chunks are uploaded individually to MinIO — if the upload is abandoned, chunks remain in MinIO but no <code>file_versions</code> row is created.</li>
+  <li>The <code>/upload/complete</code> step creates the version, version_chunks, and file update in a <b>single PostgreSQL transaction</b>. If any step fails, the transaction rolls back — no partial state.</li>
+  <li>Orphaned chunks (uploaded but never referenced by a version) are cleaned up by the garbage collector based on <code>ref_count = 0</code> and <code>created_at &gt; 24 hours ago</code>.</li>
+</ul>
+
+<h4>Reference Counting &amp; Garbage Collection</h4>
+
+<pre>
+// service/gc.go — Chunk garbage collection
+func (s *GCService) CollectOrphans(ctx context.Context) (int, error) {
+    // Find chunks with ref_count = 0, created more than 24h ago
+    orphans, err := s.chunkRepo.FindOrphans(ctx, 24*time.Hour)
+    if err != nil {
+        return 0, err
+    }
+
+    deleted := 0
+    for _, chunk := range orphans {
+        // Double-check ref_count in a transaction (race protection)
+        err := s.db.Transaction(ctx, func(tx pgx.Tx) error {
+            current, _ := s.chunkRepo.GetForUpdate(ctx, tx, chunk.ID)
+            if current.RefCount > 0 {
+                return nil // Another version was created since the query
+            }
+            s.storage.DeleteObject(ctx, chunk.StorageKey)
+            s.chunkRepo.Delete(ctx, tx, chunk.ID)
+            return nil
+        })
+        if err == nil {
+            deleted++
+        }
+    }
+    return deleted, nil
+}</pre>
+
+<p>The garbage collector runs periodically (every hour). It uses a 24-hour grace period to avoid deleting chunks from in-progress uploads. The <code>SELECT ... FOR UPDATE</code> prevents race conditions between GC and concurrent uploads.</p>
+
+<h4>Consistency Model</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data Path</th><th>Consistency</th><th>Latency</th><th>Acceptable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Upload → PostgreSQL (version)</td><td><b>Strong</b> (ACID transaction)</td><td>Immediate</td><td>Required — the uploader must see their file version immediately</td></tr>
+    <tr><td>Upload → MinIO (chunk bytes)</td><td><b>Strong</b> (synchronous PUT)</td><td>Immediate</td><td>Required — chunks must be durable before the version is committed</td></tr>
+    <tr><td>Upload → Redis cache invalidation</td><td><b>Strong</b> (synchronous DELETE)</td><td>~1ms</td><td>Required — the uploader must see fresh listings</td></tr>
+    <tr><td>Share → Redis cache</td><td><b>Eventual</b></td><td>Up to 1 hour</td><td>Acceptable — newly created share links work immediately (miss falls through to PG), revoked links may still work for up to 1 hour from cache</td></tr>
+    <tr><td>Trash → permanent delete</td><td><b>Eventual</b></td><td>30 days</td><td>By design — trash retention period for user recovery</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis down</td><td>Metadata reads fall through to PostgreSQL. Upload sessions lost (uploads must restart). Rate limiting disabled.</td><td>Restart Redis. Cache rebuilds organically. In-progress uploads retry from /upload/check.</td></tr>
+    <tr><td>MinIO down</td><td>All uploads and downloads fail. Metadata operations (listing, sharing) still work.</td><td>Restart MinIO. Erasure coding recovers from individual disk failures. No data loss.</td></tr>
+    <tr><td>PostgreSQL down</td><td>All writes fail. Metadata reads from Redis cache continue temporarily.</td><td>Restore from replica or backup. This is the critical path — standard PostgreSQL HA applies.</td></tr>
+    <tr><td>Go API crash</td><td>Requests to that instance fail. Nginx routes to remaining instances. In-progress uploads continue via other instances (session in Redis).</td><td>Restart. Stateless — no recovery needed.</td></tr>
+    <tr><td>Chunk upload partially fails</td><td>Some chunks stored in MinIO, others not.</td><td>Client retries from /upload/check — only missing chunks need re-upload. No data corruption.</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 7 — DOCKER                                             -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 5 services. The Go API rebuilds on code changes via volume mounts. All data stores are pre-configured with health checks so services wait for their dependencies.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dropbox
+      POSTGRES_PASSWORD: dropbox_dev
+      POSTGRES_DB: dropbox
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dropbox"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Application Services ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://dropbox:dropbox_dev@postgres:5432/dropbox?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      MINIO_ENDPOINT: "minio:9000"
+      MINIO_ACCESS_KEY: "minioadmin"
+      MINIO_SECRET_KEY: "minioadmin"
+      MINIO_BUCKET: "chunks"
+      MINIO_USE_SSL: "false"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  # ── Reverse Proxy ───────────────────────────────
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:</pre>
+
+<h3>Dockerfile.api</h3>
+<pre>
+FROM golang:1.26-alpine AS builder
+WORKDIR /build
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o server ./cmd/server
+
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates
+WORKDIR /app
+COPY --from=builder /build/server .
+ENTRYPOINT ["./server"]</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser goes here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>PostgreSQL</td><td><code>:5432</code></td><td>Direct DB access (psql, IDE)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+    <tr><td>MinIO API</td><td><code>:9000</code></td><td>S3-compatible API</td></tr>
+    <tr><td>MinIO Console</td><td><code>:9001</code></td><td>Web UI for browsing objects</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed test
+
+up:                              ## Start all services
+	docker compose up -d
+	@echo "Dropbox clone running at http://localhost"
+	@open http://localhost
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+logs-api:                        ## Tail API server logs
+	docker compose logs -f api
+
+psql:                            ## Open psql shell
+	docker compose exec postgres psql -U dropbox
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+minio-console:                   ## Open MinIO console
+	open http://localhost:9001
+
+seed:                            ## Seed test data
+	bash scripts/seed.sh
+
+test:                            ## Run Go tests
+	docker compose exec api go test ./...</pre>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Clone and start everything
+git clone &lt;repo&gt; && cd system-design-go/dropbox
+make up-build                     # builds + starts all 5 services
+
+# 2. Wait for health checks (first run downloads images ~2 min)
+docker compose ps                 # all should show "healthy"
+
+# 3. MinIO bucket creation (automatic via init script, or manually)
+docker compose exec minio mc mb local/chunks
+
+# 4. Seed test data
+make seed
+
+# 5. Open in browser
+open http://localhost              # → Nginx → React app
+# API available at http://localhost/api and http://localhost:8080/api
+# MinIO console at http://localhost:9001 (minioadmin / minioadmin)</pre>
+
+<h3>Testing Each Layer</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>What to Test</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Auth flow</td><td>Register → login → use JWT for all subsequent requests</td></tr>
+    <tr><td>Upload a file</td><td><code>/upload/init</code> → <code>/upload/chunk</code> (loop) → <code>/upload/complete</code></td></tr>
+    <tr><td>Download a file</td><td><code>curl http://localhost:8080/api/files/:id/download -H "Authorization: Bearer ..."</code></td></tr>
+    <tr><td>List folder</td><td><code>curl http://localhost:8080/api/folders/root</code></td></tr>
+    <tr><td>Share a file</td><td><code>POST /api/files/:id/shares</code> → access via <code>GET /api/s/:token</code></td></tr>
+    <tr><td>MinIO objects</td><td><code>make minio-console</code> → browse the <code>chunks</code> bucket</td></tr>
+    <tr><td>Redis cache</td><td><code>make redis-cli</code> → <code>KEYS file:*</code></td></tr>
+    <tr><td>DB state</td><td><code>make psql</code> → <code>SELECT * FROM files;</code></td></tr>
+    <tr><td>Rate limiting</td><td><code>for i in $(seq 1 35); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/folders/root; done</code></td></tr>
+    <tr><td>Go tests</td><td><code>make test</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Environment Variables</h3>
+<pre>
+# PostgreSQL
+POSTGRES_USER=dropbox
+POSTGRES_PASSWORD=dropbox_dev
+POSTGRES_DB=dropbox
+DATABASE_URL=postgres://dropbox:dropbox_dev@postgres:5432/dropbox?sslmode=disable
+
+# Redis
+REDIS_URL=redis://redis:6379
+
+# MinIO
+MINIO_ENDPOINT=minio:9000
+MINIO_ACCESS_KEY=minioadmin
+MINIO_SECRET_KEY=minioadmin
+MINIO_BUCKET=chunks
+MINIO_USE_SSL=false
+
+# API
+PORT=8080
+JWT_SECRET=dev-secret-change-in-production
+ALLOWED_ORIGINS=http://localhost,http://localhost:5173</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 8 — PHASES                                             -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with PostgreSQL and MinIO. Working API with user auth and basic file metadata CRUD.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 5 services (PG, Redis, MinIO, API, Nginx)</li>
+    <li>Create <code>Dockerfile.api</code> (multi-stage Go build)</li>
+    <li>Create <code>nginx/nginx.conf</code> with reverse proxy rules and upload size limit</li>
+    <li>Create <code>Makefile</code> with convenience targets</li>
+    <li>Write migration SQL files with all tables and indexes</li>
+    <li>Implement domain entities and repository interfaces</li>
+    <li>Implement PostgreSQL repositories for users, files, folders</li>
+    <li>Implement auth service (JWT + bcrypt) and middleware</li>
+    <li>Implement folder creation, listing, rename, move, delete</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Run <code>make up-build</code> and test all CRUD endpoints with curl</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Chunked Upload &amp; Download</h4>
+  <p>The core file transfer protocol: chunked upload with dedup and streaming download with Range support.</p>
+  <ol>
+    <li>Implement MinIO storage adapter (<code>repository/minio/storage.go</code>)</li>
+    <li>Create the MinIO <code>chunks</code> bucket on startup</li>
+    <li>Implement upload init handler (Redis session creation)</li>
+    <li>Implement chunk dedup check handler (query chunks table)</li>
+    <li>Implement chunk upload handler (SHA-256 verify → MinIO PUT → PG INSERT)</li>
+    <li>Implement upload complete handler (atomic PG transaction: version + version_chunks + file update)</li>
+    <li>Implement streaming download handler with chunk assembly</li>
+    <li>Add HTTP Range request support for partial downloads</li>
+    <li>Test: upload a multi-chunk file, download it, verify SHA-256 match</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Versioning &amp; Sync</h4>
+  <p>File versioning, delta sync, and conflict detection.</p>
+  <ol>
+    <li>Implement version listing handler (<code>GET /api/files/:id/versions</code>)</li>
+    <li>Implement version restore handler (update <code>current_version_id</code>)</li>
+    <li>Implement delta sync endpoint (<code>POST /api/sync/delta</code>)</li>
+    <li>Implement conflict detection in upload complete (base version check)</li>
+    <li>Implement conflict copy creation (new file with "(conflict)" suffix)</li>
+    <li>Implement change polling endpoint (<code>GET /api/sync/changes</code>)</li>
+    <li>Implement chunk garbage collector (periodic ref_count=0 cleanup)</li>
+    <li>Test: modify a file, verify only changed chunks uploaded; simulate conflict</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Sharing &amp; Permissions</h4>
+  <p>User shares, link shares, and folder permission inheritance.</p>
+  <ol>
+    <li>Implement share creation handler (user share by email)</li>
+    <li>Implement link share generation (<code>crypto/rand</code> token + optional bcrypt password)</li>
+    <li>Implement public share access handler (<code>GET /api/s/:token</code>)</li>
+    <li>Implement permission check service with folder tree walk (inheritance)</li>
+    <li>Add permission enforcement to all file/folder handlers</li>
+    <li>Implement "shared with me" listing handler</li>
+    <li>Implement share revocation handler</li>
+    <li>Test: share a folder, verify children inherit permission; test link shares with password and expiry</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Caching &amp; Rate Limiting</h4>
+  <p>Redis caching for metadata reads and per-endpoint rate limiting.</p>
+  <ol>
+    <li>Implement <code>internal/cache/redis.go</code> with generic Get/Set/Delete</li>
+    <li>Add read-through cache to file and folder listing services</li>
+    <li>Add write-invalidation on file create, update, delete, new version</li>
+    <li>Cache version_chunks lookups (24h TTL for immutable versions)</li>
+    <li>Implement sliding window rate limiter middleware</li>
+    <li>Configure per-endpoint limits (upload init, chunk, download, general)</li>
+    <li>Add <code>X-RateLimit-*</code> response headers</li>
+    <li>Implement storage quota enforcement in upload init</li>
+    <li>Test: verify rate limit headers, trigger 429, check Redis cache keys</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Frontend (React)</h4>
+  <p>Full SPA with file browser, chunked upload client, sharing UI, and version history.</p>
+  <ol>
+    <li>Bootstrap with Vite + React in <code>web/</code></li>
+    <li>Build API client layer with JWT interceptor</li>
+    <li>Build auth flow (register, login, context provider)</li>
+    <li>Implement chunked upload client (File.slice, crypto.subtle.digest, parallel uploads, progress bar)</li>
+    <li>File browser with folder navigation and breadcrumbs</li>
+    <li>Drag-and-drop upload zone</li>
+    <li>Share dialog (user shares by email, link shares with password/expiry)</li>
+    <li>Version history page with restore functionality</li>
+    <li>Trash view with restore and permanent delete</li>
+    <li>Shared-with-me view</li>
+    <li>Public share page (download via token link)</li>
+    <li>Test full flow at <code>http://localhost</code> (through Nginx)</li>
+  </ol>
+</div>
+
+<h2>Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>DB driver</td><td>pgx</td><td>Best performance, native PostgreSQL types</td></tr>
+    <tr><td>Object storage</td><td>MinIO (S3-compatible)</td><td>Self-hosted, erasure-coded, portable to AWS S3</td></tr>
+    <tr><td>Chunk size</td><td>4 MB fixed</td><td>Balances dedup granularity, upload parallelism, and MinIO PUT overhead</td></tr>
+    <tr><td>Chunk addressing</td><td>SHA-256 content hash</td><td>Enables dedup without coordination; tamper-evident</td></tr>
+    <tr><td>Folder hierarchy</td><td>Materialized path</td><td>Efficient subtree queries; simpler than nested sets or closure tables</td></tr>
+    <tr><td>Upload protocol</td><td>4-step chunked (init/check/chunk/complete)</td><td>Resumable, deduplicated, atomic commit</td></tr>
+    <tr><td>Conflict resolution</td><td>Last-writer-wins + conflict copy</td><td>No data loss; user decides which version to keep</td></tr>
+    <tr><td>Caching</td><td>Read-through + invalidate (Redis)</td><td>Simple, predictable; immutable version data cached aggressively</td></tr>
+    <tr><td>Auth</td><td>Stateless JWT</td><td>Simple, no session store needed</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from infrastructure; storage backend swappable</td></tr>
+  </tbody>
+</table>
+</div>
