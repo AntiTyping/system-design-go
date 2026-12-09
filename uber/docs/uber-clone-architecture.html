@@ -1,0 +1,2205 @@
+<meta charset="utf-8">
+<title>Uber Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #7c3aed;
+  --accent-soft: #f5f3ff;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #a78bfa;
+    --accent-soft: #2e1065;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #a78bfa;
+  --accent-soft: #2e1065;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 { font-size: 2.2rem; font-weight: 700; margin: 2rem 0 0.5rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.5rem; font-weight: 600; margin: 2.8rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--accent); }
+h3 { font-size: 1.15rem; font-weight: 600; margin: 2rem 0 0.75rem; color: var(--accent); }
+h4 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+p { margin: 0.75rem 0; }
+
+.subtitle { color: var(--fg-muted); font-size: 1.05rem; margin-bottom: 2rem; }
+
+.tech-stack { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0 2rem; }
+
+.tag { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 500; background: var(--tag-bg); color: var(--tag-fg); border: 1px solid var(--border-light); }
+.tag.primary { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+pre { background: var(--bg-code); color: var(--fg-code); font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.82rem; line-height: 1.6; padding: 20px; border-radius: 8px; overflow-x: auto; margin: 1rem 0; border: 1px solid var(--border); }
+code { font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.88em; }
+:not(pre) > code { background: var(--tag-bg); padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
+
+.arch-diagram { background: var(--bg-code); color: var(--fg-code); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.7; padding: 24px 20px; border-radius: 8px; overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--border); white-space: pre; text-align: center; }
+
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border-light); }
+th { font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-muted); background: var(--tag-bg); }
+tr:last-child td { border-bottom: none; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--border-light); border-radius: 8px; margin: 1rem 0; }
+.table-wrap table { margin: 0; }
+
+.section-nav { position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); border-bottom: 1px solid var(--border-light); padding: 12px 0; margin: 0 -24px; padding-inline: 24px; z-index: 10; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+.section-nav a { display: inline-block; color: var(--fg-muted); text-decoration: none; font-size: 0.82rem; font-weight: 500; padding: 4px 10px; border-radius: 6px; transition: color 0.15s, background 0.15s; }
+.section-nav a:hover, .section-nav a:focus-visible { color: var(--accent); background: var(--accent-soft); }
+
+.phase-card { background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px; padding: 20px 24px; margin: 1rem 0; }
+.phase-card h4 { margin: 0 0 0.5rem; font-family: 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 0.95rem; }
+.phase-card .phase-num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 700; }
+.phase-card p { color: var(--fg-muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
+.phase-card ol { margin: 0; padding-left: 1.3rem; font-size: 0.88rem; color: var(--fg); }
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group { margin: 1rem 0; }
+.endpoint-group h4 { font-family: 'Inter', system-ui, sans-serif; font-weight: 600; font-size: 0.9rem; margin: 1.2rem 0 0.5rem; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.endpoint { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; font-size: 0.88rem; flex-wrap: wrap; }
+.method { font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.78rem; padding: 2px 8px; border-radius: 4px; min-width: 56px; text-align: center; flex-shrink: 0; }
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path { font-family: 'JetBrains Mono', monospace; font-size: 0.84rem; }
+.endpoint-desc { color: var(--fg-muted); font-size: 0.84rem; }
+
+.file-tree { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.8; background: var(--bg-code); color: var(--fg-code); padding: 20px; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border); margin: 1rem 0; white-space: pre; }
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child, .decision-table td:first-child { font-weight: 600; white-space: nowrap; }
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 1.2rem 0; }
+@media (max-width: 600px) { .req-grid { grid-template-columns: 1fr; } }
+
+.req-card { background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px; padding: 18px 20px; }
+.req-card h4 { margin: 0 0 0.6rem; font-family: 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 0.9rem; color: var(--accent); }
+.req-card ul { margin: 0; padding-left: 1.2rem; font-size: 0.88rem; line-height: 1.7; }
+.req-card li { margin: 0.2rem 0; }
+.req-card.full-width { grid-column: 1 / -1; }
+
+.user-story { display: grid; grid-template-columns: auto 1fr auto; gap: 0 12px; align-items: baseline; margin: 0.5rem 0; font-size: 0.9rem; }
+.user-story .actor { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.user-story .action { color: var(--fg); }
+.user-story .auth-badge { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.auth-badge.public { background: var(--tag-bg); color: var(--fg-muted); }
+.auth-badge.auth { background: var(--accent-soft); color: var(--accent); }
+
+.scale-table td:first-child { font-weight: 600; white-space: nowrap; }
+
+.entity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 1.2rem 0; }
+.entity-card { background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px; overflow: hidden; }
+.entity-card header { background: var(--accent-soft); border-bottom: 2px solid var(--accent); padding: 10px 16px; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.92rem; color: var(--accent); }
+.entity-card .fields { padding: 12px 16px; font-size: 0.84rem; line-height: 1.8; }
+.entity-card .field { display: flex; justify-content: space-between; gap: 8px; }
+.entity-card .field-name { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+.entity-card .field-name.pk { font-weight: 600; color: var(--accent); }
+.entity-card .field-name.fk { color: var(--fg-muted); font-style: italic; }
+.entity-card .field-type { color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+.entity-card .divider { border-top: 1px dashed var(--border-light); margin: 6px 0; }
+.entity-card .constraint { font-size: 0.78rem; color: var(--fg-muted); padding: 0 16px 10px; font-style: italic; }
+
+.er-diagram { background: var(--bg-code); color: var(--fg-code); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; line-height: 1.7; padding: 20px; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border); margin: 1.2rem 0; white-space: pre; }
+
+.deep-dive-intro { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 1.2rem 0 2rem; }
+.dd-link { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 8px; text-decoration: none; color: var(--fg); transition: border-color 0.15s, background 0.15s; }
+.dd-link:hover, .dd-link:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.dd-link .dd-num { font-family: 'Fraunces', serif; font-weight: 700; font-size: 1.1rem; color: var(--accent); min-width: 28px; }
+.dd-link .dd-title { font-weight: 600; font-size: 0.88rem; }
+.dd-link .dd-desc { font-size: 0.78rem; color: var(--fg-muted); }
+
+.dd-section { border-top: 3px solid var(--accent); padding-top: 1.5rem; margin-top: 2.5rem; }
+
+.fulfills { background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised)); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 0.75rem 1rem; margin: 1rem 0 1.25rem; font-size: 0.88rem; line-height: 1.55; }
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+
+.db-badge { display: inline-block; font-size: 0.7rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: middle; }
+.db-badge.pg { background: #dbeafe; color: #1e40af; }
+.db-badge.redis { background: #fee2e2; color: #991b1b; }
+.db-badge.kafka { background: #f3e8ff; color: #6b21a8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .db-badge.pg { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .db-badge.redis { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .db-badge.kafka { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .db-badge.pg { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .db-badge.redis { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .db-badge.kafka { background: #3b0764; color: #d8b4fe; }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>Uber Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React, Go, PostgreSQL + PostGIS, Kafka, Redis, Nginx, WebSocket</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL + PostGIS</span>
+  <span class="tag primary">Kafka</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-matching"><span class="num">4.1</span> Ride Matching</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-tracking"><span class="num">4.2</span> Real-Time Tracking</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-fare"><span class="num">4.3</span> Fare &amp; Surge</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-state"><span class="num">4.4</span> Ride State Machine</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-matching"><span class="num">5.1</span> Ride Matching</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-tracking"><span class="num">5.2</span> Real-Time Tracking</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-fare"><span class="num">5.3</span> Fare &amp; Surge</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-state"><span class="num">5.4</span> Ride State Machine</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 1 — REQUIREMENTS                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register as a rider or driver and log in so I can use the platform.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can get a fare estimate by entering pickup and dropoff locations without signing up.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a rider,</span>
+  <span class="action">I can request a ride by setting pickup and dropoff locations on a map.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a rider,</span>
+  <span class="action">I can see nearby available drivers on the map in real time before requesting.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a rider,</span>
+  <span class="action">I can see the fare estimate and surge multiplier before confirming a ride.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a rider,</span>
+  <span class="action">I can track my assigned driver's location in real time on the map.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a rider,</span>
+  <span class="action">I can rate my driver (1–5 stars) after the trip completes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a driver,</span>
+  <span class="action">I can go online or offline to control my availability for ride requests.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a driver,</span>
+  <span class="action">I can accept or decline an incoming ride request within 15 seconds.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a driver,</span>
+  <span class="action">I can see the pickup and dropoff locations and navigate to the rider.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a driver,</span>
+  <span class="action">I can view my trip history and earnings summary.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Ride Request &amp; Matching</h4>
+    <ul>
+      <li>Rider sets pickup + dropoff on map, confirms fare estimate</li>
+      <li>System finds nearest available driver via Redis geospatial index</li>
+      <li>Driver scoring: distance (40%), rating (30%), acceptance rate (30%)</li>
+      <li>15-second accept/decline window; up to 3 driver attempts</li>
+      <li>Radius expansion: 2 km → 5 km → 10 km on each retry</li>
+      <li>Ride cancelled if no driver found after 3 attempts</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Real-Time Tracking</h4>
+    <ul>
+      <li>Driver app sends GPS location every 3–5 seconds via Kafka</li>
+      <li>Rider sees driver position update on map in real time via WebSocket</li>
+      <li>ETA recalculated on each driver location update</li>
+      <li>Nearby-drivers map shows available driver positions for riders</li>
+      <li>GPS trace accumulated during trip for accurate fare calculation</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Fare &amp; Pricing</h4>
+    <ul>
+      <li>Fare estimate before ride: base + per-km + per-min + surge</li>
+      <li>Actual fare after ride: uses GPS trace distance + actual duration</li>
+      <li>Surge pricing: supply/demand ratio per geohash cell, 1.0×–3.0×</li>
+      <li>Surge multiplier locked at request time, shown before confirm</li>
+      <li>Minimum fare enforced ($5 floor)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Driver Management</h4>
+    <ul>
+      <li>Register with vehicle details (make, model, plate, color)</li>
+      <li>Go online / offline to control availability</li>
+      <li>View trip history with per-trip earnings</li>
+      <li>Earnings summary by day/week/month</li>
+      <li>Mutual ratings: rider rates driver, driver rates rider (1–5 stars)</li>
+      <li>Aggregate rating displayed on profile</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Ride matching completes in &lt; 500ms (excluding driver accept time)</li>
+      <li>Nearby drivers query returns in &lt; 50ms (Redis GEORADIUS)</li>
+      <li>Driver location update processed in &lt; 100ms (Kafka → Redis)</li>
+      <li>WebSocket push latency &lt; 200ms for location and status updates</li>
+      <li>Fare estimate calculated in &lt; 100ms</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Location updates: 1/sec per driver (prevent GPS spam)</li>
+      <li>Ride requests: 5/min per rider</li>
+      <li>General API: 100 req/min per authenticated user</li>
+      <li>Fare estimates: 30/min per IP (unauthenticated)</li>
+      <li>Sliding window counter (Redis-backed)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Kafka partitions scale linearly with driver count</li>
+      <li>Stateless API servers behind Nginx load balancer</li>
+      <li>Redis GEO handles city-scale; shard by city for multi-city</li>
+      <li>WebSocket servers sharded by user ID hash</li>
+      <li>Each Kafka consumer group scales independently</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL as single source of truth for rides, users, payments</li>
+      <li>Kafka provides durable, replayable event log for all events</li>
+      <li>Redis is a materialized view — rebuildable from PG + Kafka replay</li>
+      <li>Ride state transitions are idempotent (expected-state check)</li>
+      <li>At-least-once Kafka delivery with consumer deduplication</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Riders</td><td>~1M</td><td>JWT stateless — no session store</td></tr>
+        <tr><td>Drivers</td><td>~200K registered, ~50K concurrent online</td><td>50K entries in Redis GEO index</td></tr>
+        <tr><td>Active rides</td><td>~10K concurrent</td><td>10K rows with status IN_PROGRESS in PG</td></tr>
+        <tr><td>Location updates</td><td>~12.5K msgs/sec (50K ÷ 4 sec)</td><td>Kafka handles millions/sec — massive headroom</td></tr>
+        <tr><td>Ride requests</td><td>~1K/min peak</td><td>Matching service processes ~17 rides/sec</td></tr>
+        <tr><td>Kafka throughput</td><td>~100K msgs/sec across all topics</td><td>Single Kafka broker handles this; 3-node cluster for durability</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 2 — ENTITIES                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User <span class="db-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">phone</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">role</span> <span class="field-type">rider / driver / both</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">TEXT</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">rating</span> <span class="field-type">NUMERIC(3,2) denorm</span></div>
+      <div class="field"><span class="field-name">trip_count</span> <span class="field-type">INT denorm</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Can be both rider and driver; role determines UI view</div>
+  </div>
+
+  <div class="entity-card">
+    <header>DriverProfile <span class="db-badge pg">PostgreSQL</span> <span class="db-badge redis">Redis GEO</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk fk">user_id → User</span> <span class="field-type">UUID FK PK</span></div>
+      <div class="field"><span class="field-name">vehicle_make</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">vehicle_model</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">vehicle_year</span> <span class="field-type">SMALLINT</span></div>
+      <div class="field"><span class="field-name">license_plate</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">vehicle_color</span> <span class="field-type">VARCHAR</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">is_online</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">current_lat, current_lng</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">last_location_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">acceptance_rate</span> <span class="field-type">NUMERIC(5,2)</span></div>
+    </div>
+    <div class="constraint">Real-time position in Redis GEO; PG updated every 30s</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Ride <span class="db-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">rider_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">driver_id → User</span> <span class="field-type">UUID FK nullable</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">VARCHAR (state machine)</span></div>
+      <div class="field"><span class="field-name">pickup_lat, pickup_lng</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">pickup_address</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">dropoff_lat, dropoff_lng</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">dropoff_address</span> <span class="field-type">TEXT</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">estimated_fare</span> <span class="field-type">BIGINT (cents)</span></div>
+      <div class="field"><span class="field-name">actual_fare</span> <span class="field-type">BIGINT (cents)</span></div>
+      <div class="field"><span class="field-name">distance_meters</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">duration_seconds</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">surge_multiplier</span> <span class="field-type">NUMERIC(3,2)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">requested_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">accepted_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">started_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">completed_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">cancelled_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">cancelled_by</span> <span class="field-type">rider / driver</span></div>
+    </div>
+    <div class="constraint">State machine: requested → matching → assigned → en_route → arrived → in_progress → completed / cancelled</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Rating <span class="db-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">ride_id → Ride</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">from_user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">to_user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">score</span> <span class="field-type">1–5 SMALLINT</span></div>
+      <div class="field"><span class="field-name">comment</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">UNIQUE(ride_id, from_user_id) — one rating per party per ride</div>
+  </div>
+
+  <div class="entity-card">
+    <header>DriverLocation <span class="db-badge kafka">Kafka Event</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name">driver_id</span> <span class="field-type">UUID (partition key)</span></div>
+      <div class="field"><span class="field-name">lat, lng</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">heading</span> <span class="field-type">FLOAT (degrees)</span></div>
+      <div class="field"><span class="field-name">speed</span> <span class="field-type">FLOAT (m/s)</span></div>
+      <div class="field"><span class="field-name">timestamp</span> <span class="field-type">UNIX millis</span></div>
+    </div>
+    <div class="constraint">Not stored in PG — lives in Kafka (24h retention) + Redis GEO (real-time)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>RideEvent <span class="db-badge kafka">Kafka Event</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name">ride_id</span> <span class="field-type">UUID (partition key)</span></div>
+      <div class="field"><span class="field-name">event_type</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">data</span> <span class="field-type">JSON payload</span></div>
+      <div class="field"><span class="field-name">timestamp</span> <span class="field-type">UNIX millis</span></div>
+    </div>
+    <div class="constraint">Events: RideRequested, DriverAssigned, DriverEnRoute, DriverArrived, TripStarted, TripCompleted, RideCancelled</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  User ──┬── 1:1 ──── DriverProfile   (optional, if role includes driver)
+         ├── 1:N ──── Ride (as rider)
+         ├── 1:N ──── Ride (as driver)
+         └── 1:N ──── Rating (as rater + ratee)
+
+  Ride ──┬── 1:N ──── Rating          (rider rates driver + driver rates rider)
+         └── 1:N ──── RideEvent       (Kafka event log per ride)
+
+  DriverProfile ──── DriverLocation   (Kafka stream, indexed in Redis GEO)
+
+  Storage allocation:
+  • PostgreSQL: User, DriverProfile, Ride, Rating (source of truth)
+  • Kafka:      DriverLocation (topic), RideEvent (topic)
+  • Redis:      Driver positions (GEO), surge prices, ride cache</div>
+
+<h3>Key Design Decisions</h3>
+
+<p><strong>Driver locations NOT in PostgreSQL:</strong> At 50K concurrent drivers sending updates every 3–5 seconds, that's ~12.5K writes/sec — far too many for PostgreSQL. Instead, locations flow through Kafka (durable event log) and are indexed in Redis GEO (real-time queries). PostgreSQL's <code>driver_profiles.current_lat/lng</code> is updated only every 30 seconds as a best-effort snapshot.</p>
+
+<p><strong>Kafka as the central event backbone:</strong> Every significant event (location update, ride state transition) flows through Kafka. This decouples producers from consumers: the API writes one event, and multiple independent consumers (location indexer, trip tracker, surge calculator, notifications, analytics) each process it at their own pace. If a consumer crashes, it replays from its last committed offset — no lost events.</p>
+
+<p><strong>Redis GEO for real-time matching:</strong> <code>GEOADD</code> and <code>GEORADIUS</code> provide O(log(N)+M) geospatial queries, returning the M nearest drivers within a radius in under 1ms. This is orders of magnitude faster than PostGIS for a dataset that changes 12.5K times per second.</p>
+
+<p><strong>Ride state machine as Kafka events:</strong> Each ride state transition is published as an event on <code>ride.events</code>, partitioned by <code>ride_id</code>. This provides event ordering per ride and enables event sourcing: PostgreSQL stores the current state, Kafka stores the full history. Multiple consumers react to the same event independently (notifications, billing, analytics).</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 3 — API DESIGN                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens with <code>sub</code> (user ID), <code>role</code> (rider/driver/both), and <code>exp</code> (24h). Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Driver-only endpoints check <code>role</code> claim.</p>
+
+<h3>WebSocket: Real-Time Channel</h3>
+<p>Persistent WebSocket connection at <code>/ws</code> authenticated via JWT query param. Used for driver location pushes, ride status updates, and ride request offers. Messages are JSON with <code>type</code> and <code>data</code> fields.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register rider or driver</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>Rides</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/rides</span> <span class="endpoint-desc">— Request a ride (rider)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/rides/active</span> <span class="endpoint-desc">— Current active ride</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/rides/:id</span> <span class="endpoint-desc">— Ride details</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/rides/history?cursor=</span> <span class="endpoint-desc">— Ride history (cursor pagination)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/rides/:id/accept</span> <span class="endpoint-desc">— Accept ride (driver)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/rides/:id/decline</span> <span class="endpoint-desc">— Decline ride (driver)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/rides/:id/arrive</span> <span class="endpoint-desc">— Driver arrived at pickup</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/rides/:id/start</span> <span class="endpoint-desc">— Start trip</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/rides/:id/complete</span> <span class="endpoint-desc">— Complete trip</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/rides/:id/cancel</span> <span class="endpoint-desc">— Cancel ride</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/rides/:id/rating</span> <span class="endpoint-desc">— Rate after ride</span></div>
+
+  <h4>Drivers</h4>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/drivers/status</span> <span class="endpoint-desc">— Go online / offline</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/drivers/location</span> <span class="endpoint-desc">— Update GPS position (every 3–5 sec)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/drivers/nearby?lat=&amp;lng=&amp;radius=</span> <span class="endpoint-desc">— Nearby drivers for map</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/drivers/me/earnings?period=</span> <span class="endpoint-desc">— Earnings summary</span></div>
+
+  <h4>Fare</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/fare/estimate?pickup_lat=&amp;pickup_lng=&amp;dropoff_lat=&amp;dropoff_lng=</span> <span class="endpoint-desc">— Fare estimate</span></div>
+
+  <h4>Real-Time</h4>
+  <div class="endpoint"><span class="method ws">WS</span> <span class="endpoint-path">/ws?token=&lt;jwt&gt;</span> <span class="endpoint-desc">— WebSocket for location + status push</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 4 — HIGH-LEVEL DESIGN                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 700" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .kafka-box { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#ah-a); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/></marker>
+    <marker id="ah-a" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="100" y1="26" x2="860" y2="26" class="section-line"/>
+  <text x="20" y="120" class="section-label">Edge / Proxy</text>
+  <line x1="120" y1="116" x2="860" y2="116" class="section-line"/>
+  <text x="20" y="210" class="section-label">Application</text>
+  <line x1="115" y1="206" x2="860" y2="206" class="section-line"/>
+  <text x="20" y="370" class="section-label">Event Backbone</text>
+  <line x1="140" y1="366" x2="860" y2="366" class="section-line"/>
+  <text x="20" y="470" class="section-label">Data Stores</text>
+  <line x1="115" y1="466" x2="860" y2="466" class="section-line"/>
+  <text x="20" y="600" class="section-label">Background</text>
+  <line x1="115" y1="596" x2="860" y2="596" class="section-line"/>
+
+  <!-- Client -->
+  <rect x="240" y="40" width="180" height="48" class="box client-box"/>
+  <text x="330" y="60" class="label-bold">React SPA</text>
+  <text x="330" y="76" class="label-sm">Rider + Driver views</text>
+  <rect x="460" y="40" width="180" height="48" class="box client-box"/>
+  <text x="550" y="60" class="label-bold">WebSocket Client</text>
+  <text x="550" y="76" class="label-sm">Real-time push</text>
+
+  <!-- Nginx -->
+  <rect x="320" y="126" width="240" height="52" class="box proxy-box"/>
+  <text x="440" y="148" class="label-bold">Nginx</text>
+  <text x="440" y="164" class="label-sm">Reverse proxy + WS upgrade</text>
+  <line x1="330" y1="88" x2="400" y2="124" class="arrow"/>
+  <line x1="550" y1="88" x2="480" y2="124" class="arrow"/>
+
+  <!-- API + WS Server -->
+  <rect x="180" y="220" width="260" height="48" class="box api-box"/>
+  <text x="310" y="240" class="label-bold">Go API Server (chi)</text>
+  <text x="310" y="256" class="label-sm">:8080</text>
+  <rect x="480" y="220" width="220" height="48" class="box api-box"/>
+  <text x="590" y="240" class="label-bold">Go WebSocket Server</text>
+  <text x="590" y="256" class="label-sm">:8081</text>
+  <line x1="400" y1="178" x2="350" y2="218" class="arrow"/>
+  <line x1="480" y1="178" x2="540" y2="218" class="arrow"/>
+
+  <!-- Middleware -->
+  <rect x="180" y="282" width="90" height="30" class="box svc-box"/>
+  <text x="225" y="301" class="label-sm">Rate Limiter</text>
+  <rect x="285" y="282" width="80" height="30" class="box svc-box"/>
+  <text x="325" y="301" class="label-sm">Auth JWT</text>
+  <rect x="380" y="282" width="80" height="30" class="box svc-box"/>
+  <text x="420" y="301" class="label-sm">Handlers</text>
+  <line x1="270" y1="297" x2="283" y2="297" class="arrow"/>
+  <line x1="365" y1="297" x2="378" y2="297" class="arrow"/>
+
+  <!-- Service boxes -->
+  <rect x="80" y="326" width="100" height="28" class="box svc-box"/>
+  <text x="130" y="344" class="label-sm">Ride Svc</text>
+  <rect x="200" y="326" width="100" height="28" class="box svc-box"/>
+  <text x="250" y="344" class="label-sm">Match Svc</text>
+  <rect x="320" y="326" width="100" height="28" class="box svc-box"/>
+  <text x="370" y="344" class="label-sm">Fare Svc</text>
+  <rect x="440" y="326" width="110" height="28" class="box svc-box"/>
+  <text x="495" y="344" class="label-sm">Location Svc</text>
+  <rect x="570" y="326" width="90" height="28" class="box svc-box"/>
+  <text x="615" y="344" class="label-sm">Auth Svc</text>
+
+  <!-- Kafka -->
+  <rect x="180" y="385" width="500" height="56" class="box kafka-box"/>
+  <text x="430" y="407" class="label-bold">Apache Kafka (KRaft)</text>
+  <text x="430" y="425" class="label-sm">driver.location · ride.events · ride.match · notifications</text>
+
+  <!-- Arrows to Kafka -->
+  <line x1="130" y1="354" x2="250" y2="383" class="arrow-data"/>
+  <line x1="250" y1="354" x2="300" y2="383" class="arrow-data"/>
+  <line x1="495" y1="354" x2="450" y2="383" class="arrow-data"/>
+
+  <!-- Data Stores -->
+  <rect x="80" y="486" width="220" height="70" class="box store-box"/>
+  <text x="190" y="512" class="label-bold">PostgreSQL + PostGIS</text>
+  <text x="190" y="528" class="label-xs">Users · Rides · Ratings</text>
+  <text x="190" y="544" class="label-sm">:5432</text>
+
+  <rect x="560" y="486" width="220" height="70" class="box store-box"/>
+  <text x="670" y="512" class="label-bold">Redis</text>
+  <text x="670" y="528" class="label-xs">GEO index · Surge · Cache</text>
+  <text x="670" y="544" class="label-sm">:6379</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="130" y1="354" x2="150" y2="484" class="arrow"/>
+  <line x1="615" y1="354" x2="250" y2="484" class="arrow"/>
+
+  <!-- Background Workers -->
+  <rect x="80" y="614" width="150" height="44" class="box worker-box"/>
+  <text x="155" y="632" class="label-bold">Location Indexer</text>
+  <text x="155" y="648" class="label-xs">Kafka → Redis GEOADD</text>
+
+  <rect x="250" y="614" width="150" height="44" class="box worker-box"/>
+  <text x="325" y="632" class="label-bold">Trip Tracker</text>
+  <text x="325" y="648" class="label-xs">Kafka → WebSocket push</text>
+
+  <rect x="420" y="614" width="150" height="44" class="box worker-box"/>
+  <text x="495" y="632" class="label-bold">Surge Calculator</text>
+  <text x="495" y="648" class="label-xs">Kafka → Redis surge:{geo}</text>
+
+  <rect x="590" y="614" width="150" height="44" class="box worker-box"/>
+  <text x="665" y="632" class="label-bold">Match Worker</text>
+  <text x="665" y="648" class="label-xs">Kafka → Redis GEO query</text>
+
+  <!-- Kafka → Workers -->
+  <line x1="250" y1="441" x2="155" y2="612" class="arrow-data"/>
+  <line x1="350" y1="441" x2="325" y2="612" class="arrow-data"/>
+  <line x1="480" y1="441" x2="495" y2="612" class="arrow-data"/>
+  <line x1="580" y1="441" x2="665" y2="612" class="arrow-data"/>
+
+  <!-- Workers → Redis -->
+  <path d="M155,658 Q155,680 400,680 Q670,680 670,558" class="arrow" style="stroke-dasharray: 4 3;"/>
+  <path d="M495,658 Q495,675 670,560" class="arrow" style="stroke-dasharray: 4 3;"/>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (nearby drivers, fare estimate): Browser → Nginx → Go API → rate limiter → handler queries Redis GEO (nearby drivers) or computes Haversine + surge lookup (fare estimate) → response. Fast path, no Kafka involved.</p>
+<p><strong>Write path</strong> (ride request): Browser → Nginx → Go API → auth middleware → handler creates Ride in PostgreSQL (status=REQUESTED) → publishes RideRequested to Kafka <code>ride.events</code> → Match Worker consumes event → queries Redis GEORADIUS for nearby drivers → selects best driver → publishes MatchProposed to Kafka → Notification consumer pushes ride offer to driver via WebSocket → driver accepts → Go API updates Ride in PG → publishes RideAccepted to Kafka → consumers notify rider via WebSocket.</p>
+<p><strong>Location path</strong> (driver updates): Driver app → Go API → publishes to Kafka <code>driver.location</code> → 5 independent consumers: Location Indexer (→ Redis GEOADD), Trip Tracker (→ WebSocket push to rider), ETA Updater (→ WebSocket push), Fare Calculator (→ accumulate GPS distance), Analytics.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, WebSocket upgrade, static files</td><td>Routes /api to Go API, /ws to WebSocket server; terminates TLS</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>REST endpoints, auth, rate limiting, ride CRUD</td><td>Stateless — horizontally scalable behind Nginx</td></tr>
+    <tr><td><strong>Go WebSocket Server</strong></td><td>Persistent connections for real-time push</td><td>Maintains user→connection map; Kafka consumers push through it</td></tr>
+    <tr><td><strong>Kafka</strong></td><td>Durable event log for all events</td><td>One event, multiple consumers; replay on crash; ordering per partition</td></tr>
+    <tr><td><strong>PostgreSQL + PostGIS</strong></td><td>Source of truth: users, rides, ratings</td><td>ACID transactions for ride state; PostGIS for history geo queries</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Real-time driver positions (GEO), surge prices, cache, rate limits</td><td>Sub-ms geo queries for matching; GEO handles 50K driver updates</td></tr>
+    <tr><td><strong>Location Indexer</strong></td><td>Kafka consumer: driver.location → Redis GEOADD</td><td>Bridges Kafka durability with Redis real-time query</td></tr>
+    <tr><td><strong>Trip Tracker</strong></td><td>Kafka consumer: driver.location → rider WebSocket</td><td>Pushes live driver position to rider tracking map</td></tr>
+    <tr><td><strong>Surge Calculator</strong></td><td>Kafka consumer: ride.events → Redis surge:{geohash}</td><td>Recomputes supply/demand ratio per cell every 30 seconds</td></tr>
+    <tr><td><strong>Match Worker</strong></td><td>Kafka consumer: ride.events → driver dispatch</td><td>Finds nearest available driver, manages accept/decline flow</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  4.1–4.4 COMPONENT VIEWS                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-matching">4.1 Ride Matching &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-m); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-md); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-m" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-md" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="75" y="38" class="h-label">React</text>
+  <text x="75" y="52" class="h-sub">Request Ride</text>
+
+  <line x1="130" y1="42" x2="158" y2="42" class="h-arr"/>
+
+  <rect x="160" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="215" y="38" class="h-label">Go API</text>
+  <text x="215" y="52" class="h-sub">PG INSERT ride</text>
+
+  <line x1="270" y1="42" x2="298" y2="42" class="h-arr"/>
+
+  <rect x="300" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="355" y="38" class="h-label">Kafka</text>
+  <text x="355" y="52" class="h-sub">ride.events</text>
+
+  <line x1="410" y1="42" x2="438" y2="42" class="h-arr"/>
+
+  <rect x="440" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="505" y="38" class="h-label">Match Worker</text>
+  <text x="505" y="52" class="h-sub">score + dispatch</text>
+
+  <line x1="570" y1="42" x2="598" y2="42" class="h-arr"/>
+
+  <rect x="600" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="660" y="38" class="h-label">Redis GEO</text>
+  <text x="660" y="52" class="h-sub">GEORADIUS 5km</text>
+
+  <!-- WebSocket push to driver -->
+  <rect x="440" y="110" width="130" height="44" class="h-box h-active"/>
+  <text x="505" y="128" class="h-label">WebSocket</text>
+  <text x="505" y="142" class="h-sub">offer → driver</text>
+
+  <line x1="505" y1="64" x2="505" y2="108" class="h-arr"/>
+
+  <rect x="600" y="110" width="120" height="44" class="h-box h-active"/>
+  <text x="660" y="128" class="h-label">Driver App</text>
+  <text x="660" y="142" class="h-sub">accept / decline</text>
+
+  <line x1="570" y1="132" x2="598" y2="132" class="h-arr"/>
+</svg>
+</div>
+
+<p><b>Active components:</b> Rider requests a ride → Go API creates Ride in PostgreSQL and publishes RideRequested to Kafka → Match Worker consumes the event, queries Redis GEORADIUS for nearby available drivers, scores them, and dispatches the offer via WebSocket to the top-ranked driver. The driver has 15 seconds to accept or decline. On decline or timeout, the Match Worker tries the next driver (up to 3 attempts, expanding radius each time).</p>
+
+<h3 id="hld-tracking">4.2 Real-Time Tracking &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <rect x="20" y="80" width="110" height="44" class="h-box h-active"/>
+  <text x="75" y="98" class="h-label">Driver App</text>
+  <text x="75" y="112" class="h-sub">GPS every 3–5s</text>
+
+  <line x1="130" y1="102" x2="158" y2="102" class="h-arr"/>
+
+  <rect x="160" y="80" width="110" height="44" class="h-box h-active"/>
+  <text x="215" y="98" class="h-label">Go API</text>
+  <text x="215" y="112" class="h-sub">publish event</text>
+
+  <line x1="270" y1="102" x2="298" y2="102" class="h-arr"/>
+
+  <rect x="300" y="80" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="98" class="h-label">Kafka</text>
+  <text x="365" y="112" class="h-sub">driver.location</text>
+
+  <!-- Fan-out to 5 consumers -->
+  <rect x="500" y="10" width="140" height="34" class="h-box h-active"/>
+  <text x="570" y="32" class="h-label">Location Indexer</text>
+  <line x1="430" y1="90" x2="498" y2="27" class="h-arr"/>
+
+  <rect x="500" y="54" width="140" height="34" class="h-box h-active"/>
+  <text x="570" y="76" class="h-label">Trip Tracker</text>
+  <line x1="430" y1="96" x2="498" y2="71" class="h-arr"/>
+
+  <rect x="500" y="98" width="140" height="34" class="h-box h-active"/>
+  <text x="570" y="120" class="h-label">ETA Updater</text>
+  <line x1="430" y1="102" x2="498" y2="115" class="h-arr"/>
+
+  <rect x="500" y="142" width="140" height="34" class="h-box h-active"/>
+  <text x="570" y="164" class="h-label">Fare Calculator</text>
+  <line x1="430" y1="108" x2="498" y2="159" class="h-arr"/>
+
+  <rect x="500" y="186" width="140" height="34" class="h-box h-active"/>
+  <text x="570" y="208" class="h-label">Analytics</text>
+  <line x1="430" y1="114" x2="498" y2="203" class="h-arr"/>
+
+  <!-- Outputs -->
+  <rect x="680" y="10" width="70" height="34" class="h-box h-active"/>
+  <text x="715" y="32" class="h-label">Redis</text>
+  <line x1="640" y1="27" x2="678" y2="27" class="h-arr"/>
+
+  <rect x="680" y="54" width="70" height="34" class="h-box h-active"/>
+  <text x="715" y="76" class="h-label">WS</text>
+  <line x1="640" y1="71" x2="678" y2="71" class="h-arr"/>
+
+  <rect x="680" y="98" width="70" height="34" class="h-box h-active"/>
+  <text x="715" y="120" class="h-label">WS</text>
+  <line x1="640" y1="115" x2="678" y2="115" class="h-arr"/>
+</svg>
+</div>
+
+<p><b>Active components:</b> This is the Kafka sweet spot — <b>one event stream, five independent consumers</b>. Driver GPS updates flow through Kafka <code>driver.location</code> (partitioned by driver_id). Each consumer group processes every message independently: Location Indexer updates Redis GEO, Trip Tracker pushes to the rider's WebSocket, ETA Updater recalculates arrival time, Fare Calculator accumulates GPS distance during active trips, and Analytics aggregates for heatmaps. If any consumer crashes, it replays from its last committed offset — no lost data.</p>
+
+<h3 id="hld-fare">4.3 Fare &amp; Surge &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <rect x="20" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="90" y="38" class="h-label">Kafka</text>
+  <text x="90" y="52" class="h-sub">ride.events + driver.location</text>
+
+  <line x1="160" y1="42" x2="188" y2="42" class="h-arr"/>
+
+  <rect x="190" y="20" width="150" height="44" class="h-box h-active"/>
+  <text x="265" y="38" class="h-label">Surge Calculator</text>
+  <text x="265" y="52" class="h-sub">demand / supply per cell</text>
+
+  <line x1="340" y1="42" x2="368" y2="42" class="h-arr"/>
+
+  <rect x="370" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="435" y="38" class="h-label">Redis</text>
+  <text x="435" y="52" class="h-sub">surge:{geohash} 30s TTL</text>
+
+  <line x1="500" y1="42" x2="528" y2="42" class="h-arr"/>
+
+  <rect x="530" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="590" y="38" class="h-label">Fare Svc</text>
+  <text x="590" y="52" class="h-sub">base + km + min × surge</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Surge pricing is a continuously computed value, not a stored configuration. The Surge Calculator consumer reads ride request events (demand signal) and driver location events (supply signal) from Kafka, aggregates them into geohash-6 cells (~1.2 km × 0.6 km), computes the supply/demand ratio, and writes the surge multiplier to Redis with a 30-second TTL. When the Fare Service calculates an estimate, it reads the current surge for the pickup geohash from Redis. The surge is locked at request time — the rider sees and confirms the multiplier before the ride.</p>
+
+<h3 id="hld-state">4.4 Ride State Machine &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">Go API</text>
+  <text x="80" y="52" class="h-sub">state transition</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="225" y="38" class="h-label">PostgreSQL</text>
+  <text x="225" y="52" class="h-sub">UPDATE status</text>
+
+  <line x1="280" y1="42" x2="308" y2="42" class="h-arr"/>
+
+  <rect x="310" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="38" class="h-label">Kafka</text>
+  <text x="375" y="52" class="h-sub">ride.events</text>
+
+  <!-- Fan-out to consumers -->
+  <rect x="510" y="10" width="140" height="34" class="h-box h-active"/>
+  <text x="580" y="32" class="h-label">Notification Svc</text>
+  <line x1="440" y1="35" x2="508" y2="27" class="h-arr"/>
+
+  <rect x="510" y="54" width="140" height="34" class="h-box h-active"/>
+  <text x="580" y="76" class="h-label">Billing Svc</text>
+  <line x1="440" y1="42" x2="508" y2="71" class="h-arr"/>
+
+  <rect x="510" y="98" width="140" height="34" class="h-box h-active"/>
+  <text x="580" y="120" class="h-label">Rating Enabler</text>
+  <line x1="440" y1="52" x2="508" y2="115" class="h-arr"/>
+
+  <rect x="510" y="142" width="140" height="34" class="h-box h-active"/>
+  <text x="580" y="164" class="h-label">Analytics</text>
+  <line x1="440" y1="55" x2="508" y2="159" class="h-arr"/>
+
+  <!-- WS output -->
+  <rect x="690" y="10" width="60" height="34" class="h-box h-active"/>
+  <text x="720" y="32" class="h-label">WS</text>
+  <line x1="650" y1="27" x2="688" y2="27" class="h-arr"/>
+</svg>
+</div>
+
+<p><b>Active components:</b> Every ride state transition follows the same pattern: Go API updates status in PostgreSQL (with idempotent WHERE status = $expected_current), then publishes the event to Kafka <code>ride.events</code>. Four independent consumers react: Notification Svc pushes status updates to rider/driver via WebSocket, Billing Svc calculates the final fare on TripCompleted, Rating Enabler unlocks the rating form for both parties, and Analytics tracks the ride funnel. PostgreSQL stores the current state; Kafka stores the complete event history.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 5 — DEEP DIVES                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the React UI through Nginx, the Go API, Kafka, background workers, and down to the data stores. This shows how every service in the high-level design works together and how Kafka's multi-consumer architecture enables independent, decoupled processing.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-matching" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Ride Matching</span><br><span class="dd-desc">Request → Kafka → Match Worker → Redis GEO → WebSocket dispatch</span></span>
+  </a>
+  <a href="#dd-tracking" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Real-Time Tracking</span><br><span class="dd-desc">GPS → Kafka → 5 consumers → Redis + WebSocket (Kafka showcase)</span></span>
+  </a>
+  <a href="#dd-fare" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Fare &amp; Surge</span><br><span class="dd-desc">Kafka stream → geohash aggregation → Redis → fare formula</span></span>
+  </a>
+  <a href="#dd-state" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Ride State Machine</span><br><span class="dd-desc">State transitions → Kafka events → notification, billing, analytics</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Hexagonal layout, Kafka topics, WebSocket server, project structure</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 RIDE MATCHING                                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-matching">5.1 Ride Request &amp; Matching</h3>
+
+<p>Ride matching is the product's core feature. A rider requests a ride, the system finds the best nearby driver, and dispatches the offer — all within 500ms (excluding the 15-second driver accept window). The flow spans the Go API, PostgreSQL, Kafka, the Match Worker, Redis GEO, and WebSocket.</p>
+
+<h4>How It Works — Full Request Flow</h4>
+
+<ol>
+  <li><b>React</b> — Rider sets pickup and dropoff on the map, reviews the fare estimate (which includes current surge multiplier), and taps "Request Ride."</li>
+  <li><b>Go API</b> — <code>handler/ride.go</code> validates the request, reads the current surge multiplier from Redis (<code>surge:{pickup_geohash}</code>), calculates the estimated fare, and INSERTs a Ride row into PostgreSQL with <code>status = 'requested'</code>.</li>
+  <li><b>Kafka publish</b> — The handler publishes a <code>RideRequested</code> event to Kafka topic <code>ride.events</code> (partition key = ride_id). The API returns HTTP 201 immediately — the rider sees "Finding your driver…"</li>
+  <li><b>Match Worker</b> — Consumes the <code>RideRequested</code> event from Kafka.</li>
+  <li><b>Redis GEORADIUS</b> — Match Worker queries: <code>GEORADIUS drivers:locations {pickup_lng} {pickup_lat} 2 km ASC COUNT 10</code>. This returns the 10 nearest available drivers within 2 km, sorted by distance.</li>
+  <li><b>Driver scoring</b> — Each candidate is scored: <code>distance × 0.4 + rating × 0.3 + acceptance_rate × 0.3</code> (distance is inverted — closer is better). Redis SET <code>available_drivers</code> is checked to exclude drivers already on a ride.</li>
+  <li><b>Dispatch</b> — The top-scored driver receives a ride offer via WebSocket: pickup/dropoff locations, estimated fare, estimated pickup time. Match Worker publishes <code>MatchProposed</code> to Kafka and starts a 15-second timer.</li>
+  <li><b>Driver accepts</b> — Driver taps "Accept" in the app → Go API receives <code>PUT /api/rides/:id/accept</code> → updates Ride status to <code>driver_assigned</code> in PostgreSQL → publishes <code>DriverAssigned</code> to Kafka → Notification consumer pushes "Driver is on the way" to rider via WebSocket. The driver is removed from <code>available_drivers</code> in Redis.</li>
+  <li><b>Driver declines or timeout</b> — If the driver declines or the 15-second timer fires, Match Worker tries the next-best driver from the scored list.</li>
+  <li><b>Radius expansion</b> — If no drivers found within 2 km, expand to 5 km and re-query. Then 10 km. Up to 3 total attempts.</li>
+  <li><b>No driver found</b> — After 3 failed attempts, the Match Worker updates Ride status to <code>cancelled</code> in PostgreSQL, publishes <code>RideCancelled</code> to Kafka, and the rider is notified "No drivers available."</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Rides</strong>
+CREATE TABLE rides (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    rider_id          UUID NOT NULL REFERENCES users(id),
+    driver_id         UUID REFERENCES users(id),
+    status            VARCHAR(20) NOT NULL DEFAULT 'requested'
+                      CHECK (status IN ('requested','matching','driver_assigned',
+                             'driver_en_route','arrived','in_progress',
+                             'completed','cancelled')),
+    pickup_lat        DOUBLE PRECISION NOT NULL,
+    pickup_lng        DOUBLE PRECISION NOT NULL,
+    pickup_address    TEXT NOT NULL,
+    dropoff_lat       DOUBLE PRECISION NOT NULL,
+    dropoff_lng       DOUBLE PRECISION NOT NULL,
+    dropoff_address   TEXT NOT NULL,
+    estimated_fare    BIGINT NOT NULL,
+    actual_fare       BIGINT,
+    distance_meters   INTEGER,
+    duration_seconds  INTEGER,
+    surge_multiplier  NUMERIC(3,2) NOT NULL DEFAULT 1.00,
+    requested_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    accepted_at       TIMESTAMPTZ,
+    started_at        TIMESTAMPTZ,
+    completed_at      TIMESTAMPTZ,
+    cancelled_at      TIMESTAMPTZ,
+    cancelled_by      VARCHAR(10) CHECK (cancelled_by IN ('rider','driver'))
+);
+CREATE INDEX idx_rides_rider ON rides (rider_id, requested_at DESC);
+CREATE INDEX idx_rides_driver ON rides (driver_id, requested_at DESC);
+CREATE INDEX idx_rides_status ON rides (status) WHERE status NOT IN ('completed','cancelled');
+CREATE INDEX idx_rides_location ON rides
+    USING GIST (ST_MakePoint(pickup_lng, pickup_lat));</pre>
+
+<ul>
+  <li><code>status CHECK constraint</code> — The database enforces the valid states. The Go API uses idempotent updates: <code>UPDATE rides SET status = $new, accepted_at = NOW() WHERE id = $id AND status = $expected</code>. If the WHERE doesn't match (concurrent update), the transition is rejected.</li>
+  <li><code>driver_id</code> nullable — NULL until a driver is matched. Set atomically with the status transition to <code>driver_assigned</code>.</li>
+  <li>Partial index on <code>status</code> excluding completed/cancelled — only active rides need fast lookup; historical rides use the rider/driver indexes.</li>
+  <li>PostGIS index on <code>pickup_lng/lat</code> — for analytics queries ("rides near this location"), not for real-time matching (that's Redis).</li>
+</ul>
+
+<h4>Redis GEO for Matching</h4>
+
+<pre>
+// Match Worker — find nearest available drivers
+func (m *MatchWorker) findNearbyDrivers(ctx context.Context, lat, lng float64, radiusKm float64) ([]DriverCandidate, error) {
+    results := m.redis.GeoRadius(ctx, "drivers:locations", lng, lat, &redis.GeoRadiusQuery{
+        Radius:    radiusKm,
+        Unit:      "km",
+        Sort:      "ASC",
+        Count:     10,
+        WithCoord: true,
+        WithDist:  true,
+    })
+
+    var candidates []DriverCandidate
+    for _, r := range results.Val() {
+        // Skip drivers already on a ride
+        if !m.redis.SIsMember(ctx, "available_drivers", r.Name).Val() {
+            continue
+        }
+        driver, _ := m.driverRepo.GetByID(ctx, uuid.MustParse(r.Name))
+        candidates = append(candidates, DriverCandidate{
+            DriverID:       driver.UserID,
+            Distance:       r.Dist,
+            Rating:         driver.Rating,
+            AcceptanceRate: driver.AcceptanceRate,
+            Score: (1.0/r.Dist)*0.4 + driver.Rating*0.3 + driver.AcceptanceRate*0.3,
+        })
+    }
+    sort.Slice(candidates, func(i, j int) bool {
+        return candidates[i].Score > candidates[j].Score
+    })
+    return candidates, nil
+}</pre>
+
+<h4>Why Kafka for Matching (Not Direct HTTP)</h4>
+
+<ul>
+  <li><b>Decoupling:</b> The Go API doesn't need the Match Worker to be available at request time. The event is durable in Kafka. If the Match Worker is restarting, it picks up the event as soon as it's back.</li>
+  <li><b>Multiple consumers:</b> The same <code>RideRequested</code> event also triggers the Surge Calculator (demand signal) and Analytics (funnel tracking) — no additional API calls needed.</li>
+  <li><b>Replay:</b> If the Match Worker crashes mid-matching, it replays from its last committed offset. The idempotent PG update ensures no double-assignment.</li>
+  <li><b>Ordering:</b> Events for the same ride are in the same partition (key = ride_id), so state transitions arrive in order.</li>
+</ul>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Matching completes in &lt;&nbsp;500ms: Redis GEORADIUS &lt;&nbsp;1ms, driver scoring &lt;&nbsp;5ms, WebSocket dispatch &lt;&nbsp;50ms. The 15-second accept window is user time, not system latency.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Kafka durability guarantees no lost ride requests. Idempotent PG updates prevent double-assignment. If Match Worker crashes, it replays.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Match Worker scales horizontally via Kafka consumer groups. At peak 1K rides/min, one worker handles ~17 matches/sec easily.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 REAL-TIME TRACKING                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-tracking">5.2 Real-Time Tracking</h3>
+
+<p>Real-time tracking is the <b>Kafka showcase</b>. One stream of driver GPS events feeds five independent consumers, each processing at their own pace. This is the pattern Kafka was built for — durable, ordered, fan-out event processing.</p>
+
+<h4>How It Works — Driver Location Pipeline</h4>
+
+<ol>
+  <li><b>Driver app</b> — Sends <code>POST /api/drivers/location</code> every 3–5 seconds with lat, lng, heading, speed.</li>
+  <li><b>Go API</b> — Rate-limited to 1/sec per driver. Publishes to Kafka topic <code>driver.location</code> with <code>key = driver_id</code>. Returns 202 Accepted immediately.</li>
+  <li><b>Kafka topic</b> — <code>driver.location</code> has 32 partitions, 24-hour retention, keyed by <code>driver_id</code>. This ensures all events for a given driver land in the same partition, preserving order.</li>
+  <li><b>Consumer 1 — Location Indexer</b> (group: <code>location-indexer</code>) — Runs <code>GEOADD drivers:locations {lng} {lat} {driver_id}</code> to update the Redis geospatial index. Also updates <code>driver_profiles.current_lat/lng</code> in PostgreSQL, but throttled to once every 30 seconds per driver (the PG update is a best-effort snapshot, not the real-time source).</li>
+  <li><b>Consumer 2 — Trip Tracker</b> (group: <code>trip-tracker</code>) — Checks if the driver has an active ride (cached in Redis: <code>active_ride:{driver_id}</code>). If yes, pushes the driver's position to the rider's WebSocket connection so they can track on the map.</li>
+  <li><b>Consumer 3 — ETA Updater</b> (group: <code>eta-updater</code>) — For active rides, recalculates the ETA from the driver's current position to the pickup (or dropoff if in progress) using Haversine distance and the driver's current speed. Pushes the updated ETA to the rider via WebSocket.</li>
+  <li><b>Consumer 4 — Fare Calculator</b> (group: <code>fare-calculator</code>) — For rides with <code>status = in_progress</code>, accumulates GPS distance between consecutive location events using the Haversine formula. This builds the actual trip distance from the GPS trace (not straight-line), which is used for the final fare calculation.</li>
+  <li><b>Consumer 5 — Analytics</b> (group: <code>analytics</code>) — Aggregates driver positions for real-time heatmaps, supply tracking per zone, and historical movement patterns. Writes to a time-series store or analytics table.</li>
+</ol>
+
+<h4>Kafka Topic Configuration</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Topic</th><th>Partitions</th><th>Retention</th><th>Key</th><th>Throughput</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>driver.location</code></td><td>32</td><td>24 hours</td><td>driver_id</td><td>~12.5K msgs/sec</td></tr>
+    <tr><td><code>ride.events</code></td><td>16</td><td>7 days</td><td>ride_id</td><td>~100 msgs/sec</td></tr>
+    <tr><td><code>ride.match</code></td><td>8</td><td>24 hours</td><td>ride_id</td><td>~20 msgs/sec</td></tr>
+    <tr><td><code>notifications</code></td><td>8</td><td>24 hours</td><td>user_id</td><td>~200 msgs/sec</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Consumer Group Isolation</h4>
+
+<p>Each consumer has its own consumer group, so they all receive every message independently. This is the fundamental Kafka pattern for multi-consumer fan-out:</p>
+
+<pre>
+// Each consumer creates its own group — each group gets ALL messages
+locationIndexer := kafka.NewConsumer("location-indexer", "driver.location")
+tripTracker     := kafka.NewConsumer("trip-tracker",     "driver.location")
+etaUpdater      := kafka.NewConsumer("eta-updater",      "driver.location")
+fareCalculator  := kafka.NewConsumer("fare-calculator",  "driver.location")
+analytics       := kafka.NewConsumer("analytics",        "driver.location")</pre>
+
+<p>Within a group, partitions are distributed across instances. Adding a second Location Indexer instance splits the 32 partitions — each handles 16. This is how consumer groups scale horizontally.</p>
+
+<h4>Throughput Math</h4>
+
+<ul>
+  <li>50K concurrent online drivers × 1 update per 4 seconds (average) = <b>12,500 messages/second</b></li>
+  <li>Each message is ~100 bytes (JSON: driver_id, lat, lng, heading, speed, timestamp)</li>
+  <li>Total throughput: 12.5K × 100 = <b>~1.2 MB/sec</b></li>
+  <li>Kafka handles <b>millions of messages/sec</b> and <b>GB/sec</b> — this workload uses &lt;&nbsp;1% of a single broker's capacity</li>
+  <li>5 consumer groups × 12.5K = 62.5K total reads/sec — still trivial for Kafka</li>
+</ul>
+
+<h4>WebSocket Architecture</h4>
+
+<pre>
+// WebSocket server maintains a connection map
+type WSHub struct {
+    mu    sync.RWMutex
+    conns map[uuid.UUID]*websocket.Conn  // user_id → connection
+}
+
+func (h *WSHub) Send(userID uuid.UUID, msg WSMessage) error {
+    h.mu.RLock()
+    conn, ok := h.conns[userID]
+    h.mu.RUnlock()
+    if !ok {
+        return nil  // user offline — drop message, they'll get state on reconnect
+    }
+    return conn.WriteJSON(msg)
+}
+
+// Trip Tracker consumer pushes driver location to rider
+func (t *TripTracker) handleLocationEvent(evt DriverLocationEvent) {
+    rideID, err := t.redis.Get(ctx, fmt.Sprintf("active_ride:%s", evt.DriverID))
+    if err != nil {
+        return  // driver not on a ride — skip
+    }
+    ride, _ := t.rideCache.Get(ctx, rideID)
+    t.wsHub.Send(ride.RiderID, WSMessage{
+        Type: "driver_location",
+        Data: map[string]any{
+            "lat": evt.Lat, "lng": evt.Lng,
+            "heading": evt.Heading, "speed": evt.Speed,
+        },
+    })
+}</pre>
+
+<p>The WebSocket server uses a heartbeat (ping/pong every 30 seconds) to detect stale connections. On disconnect, the connection is removed from the map. When the client reconnects, it fetches the current ride state from the REST API (GET /api/rides/active) to sync up.</p>
+
+<h4>Why Kafka (Not Direct Push from API)</h4>
+
+<p>The API could directly update Redis GEO and push to WebSocket on each location update. But this couples the driver's write path to every downstream consumer. With Kafka:</p>
+
+<ul>
+  <li><b>Adding a consumer doesn't touch the API</b> — want to add a fraud detector that watches driver movement patterns? Add a new consumer group. Zero API changes.</li>
+  <li><b>Consumers are independent</b> — if the Analytics consumer lags behind (processing slowly), the Location Indexer and Trip Tracker are unaffected. Each group has its own offset.</li>
+  <li><b>Durability</b> — 24-hour retention means you can replay a driver's location history for debugging or dispute resolution.</li>
+  <li><b>Backpressure is per-consumer</b> — a slow consumer doesn't slow down the producer or other consumers.</li>
+</ul>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Location update processed in &lt;&nbsp;100ms (API → Kafka → consumer → Redis/WebSocket). WebSocket push latency &lt;&nbsp;200ms.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — 32 Kafka partitions support up to 32 consumer instances per group. At 10× scale (500K drivers), add partitions and consumer instances linearly.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Kafka retains 24 hours of location data. Any consumer can replay from any offset. Redis GEO is rebuildable from Kafka replay.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 FARE & SURGE                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-fare">5.3 Fare &amp; Surge Pricing</h3>
+
+<p>Fare calculation combines a static formula with a dynamic surge multiplier. The surge is continuously recomputed from the Kafka event stream — it's an emergent value derived from supply and demand signals, not a manually configured setting.</p>
+
+<h4>Fare Formula</h4>
+
+<pre>
+fare = max(MIN_FARE, (BASE_FARE + distance_meters × PER_METER + duration_seconds × PER_SECOND) × surge_multiplier)
+
+// Default fare config (stored in Redis, updatable without deploy)
+BASE_FARE   = 200      // $2.00 in cents
+PER_METER   = 0.12     // $0.0012 per meter → $1.20 per km
+PER_SECOND  = 0.20     // $0.002 per second → $0.12 per minute
+MIN_FARE    = 500      // $5.00 minimum
+MAX_SURGE   = 3.00     // cap at 3.0×</pre>
+
+<h4>Fare Estimate (Before Ride)</h4>
+
+<p>When a rider enters pickup and dropoff before confirming, the Fare Service calculates an estimate using Haversine distance (straight-line, multiplied by a road factor of 1.3) and estimated duration (distance / average speed for the area, defaulting to 30 km/h in urban areas).</p>
+
+<h4>Actual Fare (After Ride)</h4>
+
+<p>The actual fare uses real trip data accumulated during the ride. The Fare Calculator Kafka consumer accumulates GPS trace distance by summing Haversine distances between consecutive <code>driver.location</code> events while the ride has <code>status = in_progress</code>. Duration is <code>completed_at - started_at</code>. This is more accurate than the estimate because it reflects the actual route driven, not a straight line.</p>
+
+<h4>Surge Pricing — Supply/Demand Calculation</h4>
+
+<pre>
+// Surge Calculator Kafka consumer
+func (s *SurgeCalculator) recompute(ctx context.Context) {
+    // Count ride requests per geohash cell in last 5 minutes (demand)
+    demand := s.redis.HGetAll(ctx, "demand:current")
+
+    // Count available drivers per geohash cell (supply)
+    supply := s.countDriversPerCell(ctx)
+
+    for geohash, requestCount := range demand {
+        driverCount := supply[geohash]
+        if driverCount == 0 {
+            driverCount = 1  // avoid division by zero
+        }
+        ratio := float64(requestCount) / float64(driverCount)
+        multiplier := math.Min(MAX_SURGE, math.Max(1.0, ratio / THRESHOLD))
+
+        s.redis.Set(ctx, fmt.Sprintf("surge:%s", geohash), multiplier, 30*time.Second)
+    }
+}</pre>
+
+<ul>
+  <li><b>Demand signal:</b> Each <code>RideRequested</code> event from Kafka <code>ride.events</code> increments a counter in Redis: <code>HINCRBY demand:current {pickup_geohash} 1</code>. The counter resets every 5 minutes.</li>
+  <li><b>Supply signal:</b> Count of online, available drivers per geohash cell, computed from the Redis GEO index.</li>
+  <li><b>Threshold:</b> When demand/supply > 1.5, surge begins. The multiplier scales linearly up to the 3.0× cap.</li>
+  <li><b>Geohash-6 cells</b> (~1.2 km × 0.6 km) — granular enough to capture neighborhood-level imbalances without over-fragmenting.</li>
+  <li><b>30-second TTL</b> — surge prices are ephemeral. If the calculator stops, surge drops to 1.0× within 30 seconds (fail-safe).</li>
+  <li><b>Locked at request time</b> — the rider sees and confirms the surge multiplier before the ride is created. The <code>surge_multiplier</code> stored on the Ride row is the value at request time, not at completion.</li>
+</ul>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Fare estimate computed in &lt;&nbsp;100ms (Haversine + Redis surge lookup). Surge recomputation runs every 30 seconds in the background.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Surge is locked at request time — no surprise price changes. Actual fare uses GPS trace, not estimated distance. Minimum fare enforced.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Surge degrades to 1.0× if the calculator is down (TTL expiry). Fare config in Redis is reloadable without deploy.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 RIDE STATE MACHINE                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-state">5.4 Ride State Machine</h3>
+
+<p>Every ride is a state machine. Each state transition is a Kafka event consumed by multiple independent services. PostgreSQL stores the current state; Kafka stores the event history — a lightweight form of event sourcing.</p>
+
+<h4>States and Transitions</h4>
+
+<pre>
+            ┌──────────┐    ┌──────────┐    ┌────────────────┐    ┌────────────────┐
+            │ REQUESTED│───→│ MATCHING │───→│ DRIVER_ASSIGNED│───→│ DRIVER_EN_ROUTE│
+            └──────────┘    └──────────┘    └────────────────┘    └────────────────┘
+                 │                │                 │                      │
+                 ↓                ↓                 ↓                      ↓
+            CANCELLED        CANCELLED          CANCELLED            ┌─────────┐
+          (rider cancels)  (no driver found) (rider/driver)         │ ARRIVED │
+                                                                    └─────────┘
+                                                                         │
+                                                                         ↓
+                                                                   ┌─────────────┐
+                                                                   │ IN_PROGRESS │
+                                                                   └─────────────┘
+                                                                         │
+                                                              ┌──────────┴──────────┐
+                                                              ↓                     ↓
+                                                        ┌───────────┐         ┌───────────┐
+                                                        │ COMPLETED │         │ CANCELLED │
+                                                        └───────────┘         └───────────┘</pre>
+
+<h4>Idempotent State Transitions</h4>
+
+<pre>
+// service/ride.go — transition with expected-state guard
+func (s *RideService) TransitionStatus(ctx context.Context, rideID uuid.UUID, from, to string, updates map[string]any) error {
+    result, err := s.db.Exec(ctx,
+        `UPDATE rides SET status = $1, updated_at = NOW() WHERE id = $2 AND status = $3`,
+        to, rideID, from)
+    if err != nil {
+        return err
+    }
+    if result.RowsAffected() == 0 {
+        return ErrInvalidTransition  // concurrent update or wrong state
+    }
+
+    // Publish Kafka event
+    s.kafka.Produce("ride.events", rideID.String(), RideEvent{
+        RideID:    rideID,
+        EventType: to,
+        Data:      updates,
+        Timestamp: time.Now().UnixMilli(),
+    })
+    return nil
+}</pre>
+
+<p>The <code>WHERE status = $from</code> guard makes transitions idempotent. If two concurrent requests try to transition the same ride (e.g., both rider and driver cancel simultaneously), only one succeeds. The loser gets <code>ErrInvalidTransition</code> and the API returns 409 Conflict.</p>
+
+<h4>Kafka Event Types</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Event</th><th>Trigger</th><th>Key Data</th><th>Consumers</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>RideRequested</code></td><td>Rider requests ride</td><td>pickup/dropoff, surge, fare estimate</td><td>Match Worker, Surge Calculator, Analytics</td></tr>
+    <tr><td><code>DriverAssigned</code></td><td>Driver accepts</td><td>driver_id, vehicle info, ETA</td><td>Notification → rider WS, Analytics</td></tr>
+    <tr><td><code>DriverEnRoute</code></td><td>Driver starts driving to pickup</td><td>driver_id</td><td>Notification → rider WS</td></tr>
+    <tr><td><code>DriverArrived</code></td><td>Driver at pickup location</td><td>driver_id</td><td>Notification → rider WS</td></tr>
+    <tr><td><code>TripStarted</code></td><td>Driver starts the trip</td><td>started_at</td><td>Fare Calculator (begin distance accumulation), Notification</td></tr>
+    <tr><td><code>TripCompleted</code></td><td>Driver ends the trip</td><td>distance, duration, actual_fare</td><td>Billing, Rating Enabler, Notification, Analytics</td></tr>
+    <tr><td><code>RideCancelled</code></td><td>Rider or driver cancels</td><td>cancelled_by, reason</td><td>Notification, Analytics, (if driver) re-add to available pool</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Rating After Completion</h4>
+
+<pre>
+<strong>-- Ratings</strong>
+CREATE TABLE ratings (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ride_id      UUID NOT NULL REFERENCES rides(id),
+    from_user_id UUID NOT NULL REFERENCES users(id),
+    to_user_id   UUID NOT NULL REFERENCES users(id),
+    score        SMALLINT NOT NULL CHECK (score BETWEEN 1 AND 5),
+    comment      TEXT,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (ride_id, from_user_id)
+);</pre>
+
+<p>After a <code>TripCompleted</code> event, the Rating Enabler consumer unlocks the rating UI for both parties. Each party can submit one rating (enforced by the unique constraint). A PostgreSQL trigger updates the rated user's denormalized <code>rating</code> and <code>trip_count</code> on the <code>users</code> table.</p>
+
+<pre>
+CREATE OR REPLACE FUNCTION update_user_rating()
+RETURNS TRIGGER AS $$
+BEGIN
+    UPDATE users SET
+        rating = (SELECT AVG(score)::NUMERIC(3,2) FROM ratings WHERE to_user_id = NEW.to_user_id),
+        trip_count = (SELECT COUNT(*) FROM ratings WHERE to_user_id = NEW.to_user_id)
+    WHERE id = NEW.to_user_id;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_update_user_rating
+AFTER INSERT ON ratings
+FOR EACH ROW EXECUTE FUNCTION update_user_rating();</pre>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Idempotent state transitions prevent double-processing. Kafka event log provides full ride history for auditing. If a consumer crashes, it replays from the last committed offset.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — PostgreSQL CHECK constraint enforces valid states. UNIQUE constraint on ratings prevents duplicate ratings. Trigger keeps aggregate rating consistent.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Each consumer group scales independently. Adding a new consumer (e.g., fraud detection) requires zero changes to the API or existing consumers.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>The Go backend uses a hexagonal (ports-and-adapters) pattern. The key difference from the other projects in this repo is the multi-binary design: separate <code>cmd/</code> entry points for the API server, WebSocket server, and each Kafka consumer worker.</p>
+
+<h4>Project Layout</h4>
+
+<div class="file-tree"><span class="dir">uber/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">api/</span>
+│   │   └── main.go              <span class="comment"># REST API server (:8080)</span>
+│   ├── <span class="dir">ws/</span>
+│   │   └── main.go              <span class="comment"># WebSocket server (:8081)</span>
+│   ├── <span class="dir">location-indexer/</span>
+│   │   └── main.go              <span class="comment"># Kafka → Redis GEO</span>
+│   ├── <span class="dir">match-worker/</span>
+│   │   └── main.go              <span class="comment"># Kafka → ride dispatch</span>
+│   ├── <span class="dir">trip-tracker/</span>
+│   │   └── main.go              <span class="comment"># Kafka → WebSocket push</span>
+│   └── <span class="dir">surge-calculator/</span>
+│       └── main.go              <span class="comment"># Kafka → Redis surge</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go            <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── user.go              <span class="comment"># Entity + repository interface</span>
+│   │   ├── ride.go
+│   │   ├── rating.go
+│   │   └── driver.go
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go
+│   │   ├── ride.go
+│   │   ├── driver.go
+│   │   ├── fare.go
+│   │   └── helpers.go
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go              <span class="comment"># JWT + role check</span>
+│   │   ├── ratelimit.go
+│   │   └── cors.go
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">postgres/</span>
+│   │       ├── user.go
+│   │       ├── ride.go
+│   │       ├── driver.go
+│   │       └── rating.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go
+│   │   ├── ride.go              <span class="comment"># State machine + Kafka publish</span>
+│   │   ├── match.go             <span class="comment"># Redis GEO + scoring</span>
+│   │   ├── fare.go              <span class="comment"># Estimate + actual calculation</span>
+│   │   ├── location.go          <span class="comment"># Kafka publish + Redis GEO</span>
+│   │   └── driver.go
+│   ├── <span class="dir">kafka/</span>
+│   │   ├── producer.go          <span class="comment"># Generic Kafka producer</span>
+│   │   └── consumer.go          <span class="comment"># Generic consumer group wrapper</span>
+│   ├── <span class="dir">ws/</span>
+│   │   └── hub.go               <span class="comment"># WebSocket connection hub</span>
+│   └── <span class="dir">cache/</span>
+│       └── redis.go             <span class="comment"># GEO + Get/Set/Delete</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql
+│   └── 002_seed.sql
+├── <span class="dir">scripts/</span>
+│   ├── kafka-topics.sh          <span class="comment"># Create Kafka topics</span>
+│   └── seed.sh
+├── <span class="dir">web/</span>                          <span class="comment"># React frontend</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf
+├── docker-compose.yml
+├── Dockerfile
+├── Makefile
+├── go.mod
+└── go.sum</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>HTTP router (lightweight, stdlib-compatible)</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver + pool</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (GEO, cache, rate limiting)</td></tr>
+    <tr><td><code>segmentio/kafka-go</code></td><td>Kafka producer + consumer (pure Go, no CGO)</td></tr>
+    <tr><td><code>gorilla/websocket</code></td><td>WebSocket server</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT auth</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>golang.org/x/crypto</code></td><td>bcrypt password hashing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Nginx Configuration</h4>
+
+<pre>
+upstream api {
+    server api:8080;
+}
+upstream ws {
+    server ws:8081;
+}
+
+server {
+    listen 80;
+
+    location /api/ {
+        proxy_pass http://api;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    location /ws {
+        proxy_pass http://ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_read_timeout 86400s;
+    }
+
+    location / {
+        proxy_pass http://web:5173;
+    }
+}</pre>
+
+<h4>React Frontend Routes</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Route</th><th>Page</th><th>Role</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>/</code></td><td>Home — fare estimate (public)</td><td>Any</td></tr>
+    <tr><td><code>/login</code></td><td>Login</td><td>Any</td></tr>
+    <tr><td><code>/register</code></td><td>Registration (rider/driver)</td><td>Any</td></tr>
+    <tr><td><code>/ride</code></td><td>Request ride — map + pickup/dropoff</td><td>Rider</td></tr>
+    <tr><td><code>/ride/:id</code></td><td>Active ride — tracking map</td><td>Rider / Driver</td></tr>
+    <tr><td><code>/history</code></td><td>Trip history</td><td>Rider / Driver</td></tr>
+    <tr><td><code>/driver</code></td><td>Driver dashboard — go online, accept rides</td><td>Driver</td></tr>
+    <tr><td><code>/earnings</code></td><td>Earnings summary</td><td>Driver</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6 — NON-FUNCTIONAL REQUIREMENT DEEP DIVES              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section flips the perspective: each non-functional requirement is examined across all services, showing how the full stack collaborates to meet performance, rate limiting, scalability, and reliability targets.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Latency budgets, Redis GEO speed, Kafka throughput, WebSocket push</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Per-endpoint limits, location spam prevention, sliding window</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">Kafka partition scaling, consumer groups, multi-city sharding</span></span>
+  </a>
+  <a href="#nfr-integrity" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">Kafka durability, PG source of truth, idempotent transitions, failure modes</span></span>
+  </a>
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<h4>Latency Budget per Operation</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Target</th><th>Bottleneck</th><th>Typical Actual</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nearby drivers query</td><td>&lt; 50ms</td><td>Redis GEORADIUS</td><td>~1ms</td></tr>
+    <tr><td>Fare estimate</td><td>&lt; 100ms</td><td>Haversine + Redis surge lookup</td><td>~5ms</td></tr>
+    <tr><td>Ride request (API return)</td><td>&lt; 200ms</td><td>PG INSERT + Kafka produce</td><td>~30ms</td></tr>
+    <tr><td>Ride matching (system)</td><td>&lt; 500ms</td><td>Kafka consume + Redis GEO + WS push</td><td>~100ms</td></tr>
+    <tr><td>Location update processing</td><td>&lt; 100ms</td><td>Kafka produce + consume + Redis GEOADD</td><td>~20ms</td></tr>
+    <tr><td>WebSocket push</td><td>&lt; 200ms</td><td>Kafka consume → WS send</td><td>~50ms</td></tr>
+    <tr><td>Ride state transition</td><td>&lt; 100ms</td><td>PG UPDATE + Kafka produce</td><td>~15ms</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Redis GEORADIUS is the key performance enabler for matching — it returns results in under 1ms regardless of dataset size (O(log N + M) where N is total entries and M is results). Kafka's sequential disk I/O delivers consistent low-latency produces (~2ms) even under heavy load. The bottleneck is never Kafka throughput (the topic handles 12.5K msgs/sec using &lt;&nbsp;1% of capacity) — it's the consumer's processing logic.</p>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting is per-endpoint, with special treatment for the high-frequency location update endpoint. The sliding window counter (same pattern as the yelp and bitly projects) uses Redis INCR with two keys per window.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Limit</th><th>Identity</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>POST /api/drivers/location</code></td><td>1/sec per driver</td><td>user_id</td><td>GPS updates faster than 1/sec add no value and waste Kafka bandwidth</td></tr>
+    <tr><td><code>POST /api/rides</code></td><td>5/min per rider</td><td>user_id</td><td>Prevents request spam; legitimate users request 1–2 rides at a time</td></tr>
+    <tr><td><code>GET /api/fare/estimate</code></td><td>30/min per IP</td><td>IP (unauthenticated)</td><td>Public endpoint — rate limit by IP to prevent abuse</td></tr>
+    <tr><td>General API</td><td>100/min per user</td><td>user_id</td><td>Standard protection against runaway clients</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<h4>Scaling Each Component</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current Capacity</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Kafka</td><td>Millions msgs/sec (single broker)</td><td>Add brokers + partitions. 32 partitions on driver.location supports up to 32 consumer instances per group</td></tr>
+    <tr><td>Go API</td><td>~5K req/sec per instance</td><td>Add instances behind Nginx — stateless, no coordination</td></tr>
+    <tr><td>WebSocket Server</td><td>~50K connections per instance</td><td>Shard by user_id hash. Kafka consumers route messages to the correct WS instance via Redis pub/sub</td></tr>
+    <tr><td>Redis GEO</td><td>~100K ops/sec, ~50K entries</td><td>Single instance for one city. Shard by city for multi-city deployment</td></tr>
+    <tr><td>PostgreSQL</td><td>~5K simple queries/sec</td><td>Read replicas for history queries. Writes are low (~100/sec for ride state transitions)</td></tr>
+    <tr><td>Location Indexer</td><td>~12.5K msgs/sec (one instance)</td><td>Add instances — Kafka rebalances partitions automatically</td></tr>
+    <tr><td>Match Worker</td><td>~17 rides/sec (one instance)</td><td>Add instances for partition-parallel processing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>At 10× Scale (500K Concurrent Drivers)</h4>
+
+<ul>
+  <li><b>Kafka:</b> 125K location msgs/sec — still under 10% of a 3-node cluster's capacity. Increase partitions to 128 for more consumer parallelism.</li>
+  <li><b>Redis GEO:</b> 500K entries in one key. GEORADIUS still &lt;&nbsp;5ms. If multi-city, shard one Redis per city.</li>
+  <li><b>WebSocket:</b> 500K connections need ~10 WS server instances (50K each). Route via consistent hashing on user_id.</li>
+  <li><b>Consumers:</b> Scale each consumer group to match partition count. Location Indexer: 32 → 128 instances.</li>
+  <li><b>PostgreSQL:</b> Writes grow to ~1K/sec (ride transitions + ratings). Still well within a single primary's capacity. Add read replicas.</li>
+</ul>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<h4>Source of Truth Hierarchy</h4>
+
+<ul>
+  <li><b>PostgreSQL</b> — Single source of truth for all persistent entities (users, rides, ratings). Every ride state transition is an atomic PG update.</li>
+  <li><b>Kafka</b> — Durable event log. 24-hour retention for location, 7-day for ride events. If any consumer crashes, it replays from its last committed offset.</li>
+  <li><b>Redis</b> — Materialized view: driver positions (GEO), surge prices, ride cache. Fully rebuildable from PG data + Kafka replay. If Redis is lost, the system degrades gracefully (slower matching, no surge, no real-time tracking) but rides still work.</li>
+</ul>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis down</td><td>No matching (GEORADIUS unavailable). No surge pricing. No real-time tracking. Ride requests queue in Kafka.</td><td>Restart Redis. Location Indexer repopulates GEO from Kafka replay. Surge recalculates within 30s.</td></tr>
+    <tr><td>Kafka down</td><td>No new location updates processed. No new ride events dispatched. API can still create rides in PG (but no matching).</td><td>Restart Kafka. Consumers resume from last committed offsets. No data lost (replication factor 3).</td></tr>
+    <tr><td>WebSocket server down</td><td>Real-time push stops for connected users. Riders can't see driver location. Drivers can't receive ride offers.</td><td>Clients auto-reconnect. On reconnect, fetch current state from REST API (GET /api/rides/active).</td></tr>
+    <tr><td>Match Worker down</td><td>Ride requests accumulate in Kafka. No matching occurs.</td><td>Restart worker. It consumes all pending RideRequested events. Riders who waited too long have already cancelled.</td></tr>
+    <tr><td>Location Indexer down</td><td>Redis GEO becomes stale. Matching uses increasingly old driver positions.</td><td>Restart. Consumer replays from last offset. Redis GEO is refreshed within seconds.</td></tr>
+    <tr><td>PostgreSQL down</td><td>All writes fail. New rides can't be created. State transitions fail. Auth login fails.</td><td>Standard PG HA: streaming replication + failover. This is the critical path.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Idempotency Guarantees</h4>
+
+<p>Kafka provides at-least-once delivery — a consumer may process the same message twice after a crash. Every consumer is designed to be idempotent:</p>
+
+<ul>
+  <li><b>Location Indexer:</b> <code>GEOADD</code> is a natural upsert — writing the same position twice is harmless.</li>
+  <li><b>Ride state transition:</b> <code>UPDATE rides SET status = $new WHERE id = $id AND status = $expected</code> — if already transitioned, the WHERE doesn't match and nothing happens.</li>
+  <li><b>Trip Tracker:</b> WebSocket push of a duplicate position is harmless — the map re-renders at the same point.</li>
+  <li><b>Fare Calculator:</b> Distance accumulation uses sequential GPS timestamps — a replayed message with a timestamp already processed is skipped.</li>
+</ul>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 7 — DOCKER COMPOSE                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 9 services. Kafka uses KRaft mode (no ZooKeeper). The Go binaries rebuild on code changes via Air. The React dev server runs with Vite HMR.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: uber
+      POSTGRES_PASSWORD: uber_dev
+      POSTGRES_DB: uber
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uber"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  kafka:
+    image: bitnami/kafka:3.7
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_CFG_NODE_ID: 0
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+    volumes:
+      - kafkadata:/bitnami/kafka
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-api
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://uber:uber_dev@postgres:5432/uber?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      KAFKA_BROKERS: "kafka:9092"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  ws:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-ws
+    ports:
+      - "8081:8081"
+    volumes:
+      - .:/app
+    environment:
+      PORT: "8081"
+      REDIS_URL: "redis://redis:6379"
+      KAFKA_BROKERS: "kafka:9092"
+      JWT_SECRET: "dev-secret-change-in-production"
+    depends_on:
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  location-indexer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-location-indexer
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: "postgres://uber:uber_dev@postgres:5432/uber?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      KAFKA_BROKERS: "kafka:9092"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  match-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-match-worker
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: "postgres://uber:uber_dev@postgres:5432/uber?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      KAFKA_BROKERS: "kafka:9092"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  surge-calculator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-surge-calculator
+    volumes:
+      - .:/app
+    environment:
+      REDIS_URL: "redis://redis:6379"
+      KAFKA_BROKERS: "kafka:9092"
+    depends_on:
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+      - ws
+
+volumes:
+  pgdata:
+  kafkadata:</pre>
+
+<h3>Dockerfile (multi-stage, multi-binary)</h3>
+<pre>
+FROM golang:1.22-alpine AS base
+RUN go install github.com/air-verse/air@latest
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+
+FROM base AS dev-api
+CMD ["air", "-c", ".air.api.toml"]
+
+FROM base AS dev-ws
+CMD ["air", "-c", ".air.ws.toml"]
+
+FROM base AS dev-location-indexer
+CMD ["air", "-c", ".air.location-indexer.toml"]
+
+FROM base AS dev-match-worker
+CMD ["air", "-c", ".air.match-worker.toml"]
+
+FROM base AS dev-surge-calculator
+CMD ["air", "-c", ".air.surge-calculator.toml"]
+
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /bin/api ./cmd/api
+RUN CGO_ENABLED=0 go build -o /bin/ws ./cmd/ws
+RUN CGO_ENABLED=0 go build -o /bin/location-indexer ./cmd/location-indexer
+RUN CGO_ENABLED=0 go build -o /bin/match-worker ./cmd/match-worker
+RUN CGO_ENABLED=0 go build -o /bin/surge-calculator ./cmd/surge-calculator
+
+FROM alpine:3.19 AS production
+RUN apk add --no-cache ca-certificates
+COPY --from=build /bin/ /bin/
+ENTRYPOINT ["/bin/api"]</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser goes here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>REST API (bypass Nginx for debugging)</td></tr>
+    <tr><td>Go WebSocket</td><td><code>:8081</code></td><td>WebSocket server</td></tr>
+    <tr><td>PostgreSQL</td><td><code>:5432</code></td><td>Direct DB access</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access</td></tr>
+    <tr><td>Kafka</td><td><code>:9092</code></td><td>Kafka broker (for kcat/kafkacat debugging)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed topics test
+
+up:                              ## Start all services
+	docker compose up -d
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+logs-api:                        ## Tail API server logs
+	docker compose logs -f api
+
+topics:                          ## Create Kafka topics
+	bash scripts/kafka-topics.sh
+
+seed:                            ## Seed test data
+	bash scripts/seed.sh
+
+psql:                            ## Open psql shell
+	docker compose exec postgres psql -U uber
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+kafka-topics:                    ## List Kafka topics
+	docker compose exec kafka kafka-topics.sh --bootstrap-server localhost:9092 --list
+
+test:                            ## Run Go tests
+	docker compose exec api go test ./...</pre>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Clone and start everything
+git clone &lt;repo&gt; && cd system-design-go/uber
+make up-build                     # builds + starts all 9 services
+
+# 2. Wait for health checks (first run downloads images ~3 min)
+docker compose ps                 # all should show "healthy"
+
+# 3. Create Kafka topics
+make topics
+
+# 4. Seed test data
+make seed
+
+# 5. Open in browser
+open http://localhost              # → Nginx → React app
+# API at http://localhost:8080/api
+
+# 6. Test the ride flow
+# Register as rider → request ride → register as driver → go online
+# → accept ride → start trip → complete trip → rate</pre>
+
+<h3>Testing Each Layer</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>What to Test</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>REST API</td><td><code>curl http://localhost:8080/api/fare/estimate?pickup_lat=40.7&amp;pickup_lng=-74.0&amp;dropoff_lat=40.8&amp;dropoff_lng=-73.9</code></td></tr>
+    <tr><td>WebSocket</td><td><code>wscat -c "ws://localhost:8081/ws?token=&lt;jwt&gt;"</code></td></tr>
+    <tr><td>Kafka topics</td><td><code>make kafka-topics</code></td></tr>
+    <tr><td>Kafka consume</td><td><code>docker compose exec kafka kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic driver.location --from-beginning</code></td></tr>
+    <tr><td>Redis GEO</td><td><code>make redis-cli</code> → <code>GEORADIUS drivers:locations -74.0 40.7 5 km ASC COUNT 10</code></td></tr>
+    <tr><td>Surge pricing</td><td><code>make redis-cli</code> → <code>KEYS surge:*</code></td></tr>
+    <tr><td>DB state</td><td><code>make psql</code> → <code>SELECT * FROM rides WHERE status = 'in_progress';</code></td></tr>
+    <tr><td>Rate limiting</td><td><code>for i in $(seq 1 10); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/fare/estimate?pickup_lat=40.7&amp;pickup_lng=-74.0&amp;dropoff_lat=40.8&amp;dropoff_lng=-73.9; done</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 8 — IMPLEMENTATION PHASES                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with PostgreSQL + PostGIS, Redis, and Kafka. Working API with user/driver/ride CRUD.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 9 services</li>
+    <li>Create <code>Dockerfile</code> (multi-stage with dev targets per binary)</li>
+    <li>Create <code>nginx/nginx.conf</code> with API + WS proxy rules</li>
+    <li>Create <code>.air.*.toml</code> files for live reload per binary</li>
+    <li>Write migration SQL: users, driver_profiles, rides, ratings</li>
+    <li>Implement domain entities and repository interfaces</li>
+    <li>Implement PostgreSQL repositories</li>
+    <li>Implement auth service (bcrypt + JWT with role claim)</li>
+    <li>Implement HTTP handlers and middleware (auth, rate limit, CORS)</li>
+    <li>Wire up <code>cmd/api/main.go</code> with chi router</li>
+    <li>Test all CRUD endpoints with curl</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Driver Location Pipeline (Kafka)</h4>
+  <p>Kafka producer for location updates. Location Indexer consumer populates Redis GEO.</p>
+  <ol>
+    <li>Create <code>scripts/kafka-topics.sh</code> to create all topics</li>
+    <li>Implement <code>internal/kafka/producer.go</code> and <code>consumer.go</code></li>
+    <li>Add <code>POST /api/drivers/location</code> handler → Kafka produce</li>
+    <li>Implement <code>cmd/location-indexer/main.go</code>: consume → Redis GEOADD</li>
+    <li>Add <code>GET /api/drivers/nearby</code> handler → Redis GEORADIUS</li>
+    <li>Test: POST location updates, verify GEORADIUS returns them</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Ride Matching</h4>
+  <p>Match Worker consumes ride requests from Kafka, finds drivers via Redis GEO, dispatches via WebSocket.</p>
+  <ol>
+    <li>Add ride request handler: PG INSERT + Kafka publish RideRequested</li>
+    <li>Implement <code>cmd/match-worker/main.go</code>: consume RideRequested → GEORADIUS → score → dispatch</li>
+    <li>Implement <code>cmd/ws/main.go</code>: WebSocket server with JWT auth</li>
+    <li>Add accept/decline endpoints with idempotent state transitions</li>
+    <li>Implement radius expansion and 3-attempt retry logic</li>
+    <li>Test full matching flow end-to-end</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Real-Time Tracking</h4>
+  <p>Trip Tracker and ETA Updater consumers push driver location to rider via WebSocket during active rides.</p>
+  <ol>
+    <li>Implement <code>cmd/trip-tracker/main.go</code>: consume driver.location → check active ride → WS push</li>
+    <li>Add ETA calculation (Haversine + speed)</li>
+    <li>Implement active ride cache in Redis: <code>active_ride:{driver_id}</code></li>
+    <li>Add ride state transitions: en_route, arrived, in_progress</li>
+    <li>Test: start a ride, POST location updates, verify rider receives WS messages</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Fare &amp; Surge Pricing</h4>
+  <p>Surge Calculator consumer computes surge per geohash from Kafka streams. Fare service uses GPS trace for actual fare.</p>
+  <ol>
+    <li>Implement fare estimate endpoint (Haversine + road factor + surge)</li>
+    <li>Implement <code>cmd/surge-calculator/main.go</code>: aggregate demand/supply → Redis surge</li>
+    <li>Add Fare Calculator consumer: accumulate GPS distance during trips</li>
+    <li>Implement actual fare calculation on trip completion</li>
+    <li>Test: verify surge appears/disappears based on request volume</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Ride State Machine + Notifications</h4>
+  <p>Full state machine with Kafka events. Notification consumer pushes all status updates via WebSocket.</p>
+  <ol>
+    <li>Implement complete state transition flow in ride service</li>
+    <li>Add Notification consumer: ride.events → WebSocket push</li>
+    <li>Implement rating system with PG trigger for aggregate</li>
+    <li>Add Billing consumer: TripCompleted → fare finalization</li>
+    <li>Test full ride lifecycle: request → match → track → complete → rate</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Caching &amp; Rate Limiting</h4>
+  <p>Redis-backed sliding window rate limiter. Cache for ride details and driver profiles.</p>
+  <ol>
+    <li>Implement sliding window rate limiter middleware</li>
+    <li>Add per-endpoint rate limits (location: 1/sec, rides: 5/min)</li>
+    <li>Add Redis cache for ride detail and driver profile</li>
+    <li>Add <code>X-RateLimit-*</code> response headers</li>
+    <li>Test rate limit enforcement</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Frontend (React)</h4>
+  <p>Full SPA with role-based views: rider map + request, driver dashboard + accept, shared tracking view.</p>
+  <ol>
+    <li>Bootstrap with Vite + TypeScript in <code>web/</code></li>
+    <li>Build auth flow with role selection (rider/driver)</li>
+    <li>Build rider view: map with nearby drivers, pickup/dropoff selection, fare estimate</li>
+    <li>Build driver view: go online/offline, incoming ride offers, accept/decline</li>
+    <li>Build tracking view: real-time map with driver position (WebSocket)</li>
+    <li>Build history and earnings pages</li>
+    <li>Build rating form after ride completion</li>
+    <li>Test full flow at <code>http://localhost</code> (through Nginx)</li>
+  </ol>
+</div>
+
+<h2>Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Event backbone</td><td>Kafka (KRaft)</td><td>Durable, ordered, replayable event log. One event → multiple independent consumers. Redis Streams is single-consumer; RabbitMQ consumes messages once (queue, not log).</td></tr>
+    <tr><td>Real-time matching</td><td>Redis GEO</td><td>Sub-ms GEORADIUS on 50K entries. PostGIS can't handle 12.5K writes/sec.</td></tr>
+    <tr><td>Ride state</td><td>PG + Kafka events</td><td>PG for current state (ACID), Kafka for event history (replay, multi-consumer).</td></tr>
+    <tr><td>Location storage</td><td>Kafka + Redis (not PG)</td><td>12.5K writes/sec is too much for PG. Kafka retains 24h for replay. Redis for real-time queries.</td></tr>
+    <tr><td>Surge pricing</td><td>Kafka consumer → Redis</td><td>Emergent from event stream, not configured. 30s TTL = safe failure mode.</td></tr>
+    <tr><td>WebSocket</td><td>Separate Go server</td><td>Long-lived connections scale differently from request-response. Separate binary allows independent scaling.</td></tr>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic Go, stdlib-compatible</td></tr>
+    <tr><td>DB driver</td><td>pgx</td><td>Best PostgreSQL driver for Go; native types, connection pooling</td></tr>
+    <tr><td>Kafka client</td><td>segmentio/kafka-go</td><td>Pure Go (no CGO/librdkafka dependency), clean consumer group API</td></tr>
+    <tr><td>Auth</td><td>JWT with role claim</td><td>Stateless, role-based (rider/driver). No session store needed.</td></tr>
+    <tr><td>Structure</td><td>Hexagonal + multi-binary</td><td>Domain decoupled from infrastructure. Each Kafka consumer is a separate <code>cmd/</code> binary — scales independently.</td></tr>
+    <tr><td>Fare distance</td><td>GPS trace accumulation</td><td>Actual distance driven, not straight-line. More accurate, more fair.</td></tr>
+  </tbody>
+</table>
+</div>
