@@ -1,0 +1,2691 @@
+<meta charset="utf-8">
+<title>Zillow Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #0d9488;
+  --accent-soft: #ccfbf1;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #2dd4bf;
+    --accent-soft: #042f2e;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #2dd4bf;
+  --accent-soft: #042f2e;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>Zillow Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React + Leaflet, Go, PostgreSQL + PostGIS, Elasticsearch, Redis, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL + PostGIS</span>
+  <span class="tag">Elasticsearch</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">Leaflet</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-search"><span class="num">4.1</span> Property Search</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-map"><span class="num">4.2</span> Map Browsing</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-detail"><span class="num">4.3</span> Property Pages</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-saved"><span class="num">4.4</span> Saved Searches &amp; Notifications</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-search"><span class="num">5.1</span> Property Search</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-map"><span class="num">5.2</span> Map Browsing</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-detail"><span class="num">5.3</span> Property Pages</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-saved"><span class="num">5.4</span> Saved Searches &amp; Notifications</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 1 — REQUIREMENTS                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can search for properties by location, price, beds, baths, and property type so I can find homes that match my criteria.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can browse properties on an interactive map with clustering so I can explore neighborhoods visually.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view a property page with photos, details, price history, and estimated value so I can evaluate a home.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register an account and log in so I can save searches and favorite properties.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can save a search with filters and receive notifications when new matching listings appear.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can favorite and unfavorite properties to build a personal shortlist.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an agent,</span>
+  <span class="action">I can create and manage property listings with photos so buyers can find my properties.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an agent,</span>
+  <span class="action">I can update listing status (for_sale, pending, sold, off_market) to reflect the sale lifecycle.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Property Search</h4>
+    <ul>
+      <li>Full-text search across property titles, descriptions, and addresses</li>
+      <li>Filter by price range, beds, baths, property type, status, and square footage</li>
+      <li>Geo-distance search ("homes within 10 km of this point")</li>
+      <li>Bounding-box search for map viewport queries</li>
+      <li>Autocomplete suggestions for addresses and neighborhoods</li>
+      <li>Faceted results: price histogram, type counts, bed/bath distribution</li>
+      <li>Sort by relevance, price, newest, or days on market</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Property Pages</h4>
+    <ul>
+      <li>Display title, description, address, beds, baths, sqft, lot size, year built</li>
+      <li>Show current asking price and estimated value (Zestimate)</li>
+      <li>Price history timeline (listed, price changes, pending, sold, relisted)</li>
+      <li>Ordered photo gallery with primary image for cards</li>
+      <li>Map with property pin and nearby listings</li>
+      <li>Agent contact information</li>
+      <li>Days on market counter</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Listings Management</h4>
+    <ul>
+      <li>Agents create listings with property details and photos</li>
+      <li>Listing status lifecycle: draft → for_sale → pending → sold → off_market</li>
+      <li>Each status transition recorded as a price history event</li>
+      <li>Price changes create a new history event and update the denormalized price</li>
+      <li>Photo upload with ordering and primary image selection</li>
+      <li>Agents can only manage their own listings</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Saved Searches &amp; Notifications</h4>
+    <ul>
+      <li>Users save a set of filters + geographic boundary as a named search</li>
+      <li>Background worker matches new/updated listings against saved searches</li>
+      <li>Notifications queued when a new listing matches (email or log for V1)</li>
+      <li>Users can toggle notifications on/off per saved search</li>
+      <li>Deduplication prevents repeated notifications for the same listing</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Search results return in &lt; 200ms (p95)</li>
+      <li>Map cluster/pin queries return in &lt; 300ms (p95)</li>
+      <li>Property page loads in &lt; 150ms (p95, cached)</li>
+      <li>Autocomplete responds in &lt; 100ms</li>
+      <li>Redis caching for read-heavy endpoints (5 min TTL for property detail, 30s for map tiles)</li>
+      <li>Nginx proxy cache for GET endpoints and static assets</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>IP-based: 30 requests/minute for unauthenticated users</li>
+      <li>User-based: 100 requests/minute for authenticated users</li>
+      <li>Map endpoint: 60 requests/minute (geo queries are expensive)</li>
+      <li>Sliding window counter algorithm (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers on every response</li>
+      <li>Returns HTTP 429 with <code>Retry-After</code> when exceeded</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Stateless API servers (horizontally scalable behind Nginx)</li>
+      <li>Read-heavy workload (~95% reads) optimized with caching layers</li>
+      <li>Elasticsearch decoupled from write path via CDC</li>
+      <li>Denormalized current_price and status avoid expensive joins</li>
+      <li>PostGIS GIST indexes for efficient spatial queries on PostgreSQL</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL as single source of truth</li>
+      <li>ES sync via CDC guarantees eventual consistency</li>
+      <li>Append-only price history prevents data loss on updates</li>
+      <li>Cache invalidation on writes prevents stale reads</li>
+      <li>Listing status transitions enforced by CHECK constraint</li>
+      <li>Property type and price constraints enforced at DB level</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Properties</td><td>~2M</td><td>PostgreSQL + PostGIS handles easily; ES index ~5 GB</td></tr>
+        <tr><td>Users</td><td>~5M</td><td>JWT is stateless — no session store needed</td></tr>
+        <tr><td>Saved Searches</td><td>~20M</td><td>ES percolate index for efficient matching</td></tr>
+        <tr><td>Price History Events</td><td>~50M</td><td>Append-only, indexed by property_id + created_at</td></tr>
+        <tr><td>Read:Write ratio</td><td>~95:5</td><td>Caching strategy focuses on reads; map queries dominate</td></tr>
+        <tr><td>Peak QPS</td><td>~10K reads/s</td><td>Map browsing is the primary load; Nginx cache absorbs most</td></tr>
+        <tr><td>New Listings</td><td>~100/hour</td><td>Low write volume; notification matching is the expensive part</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 2 — ENTITIES                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">role</span> <span class="field-type">buyer | agent</span></div>
+      <div class="field"><span class="field-name">phone</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Can be a buyer (search, save, favorite) or agent (list properties)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Property</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">title</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">property_type</span> <span class="field-type">house | condo | …</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">draft | for_sale | …</span></div>
+      <div class="field"><span class="field-name">address, city, state, zip</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">latitude, longitude</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">bedrooms, bathrooms, sqft</span> <span class="field-type">NUMERIC</span></div>
+      <div class="field"><span class="field-name">year_built</span> <span class="field-type">SMALLINT</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">current_price</span> <span class="field-type">BIGINT (denorm)</span></div>
+      <div class="field"><span class="field-name">estimate_price</span> <span class="field-type">BIGINT (Zestimate)</span></div>
+      <div class="field"><span class="field-name">days_on_market</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name fk">agent_id → User</span> <span class="field-type">UUID FK</span></div>
+    </div>
+    <div class="constraint">Central entity — indexed in Elasticsearch for search + map queries</div>
+  </div>
+
+  <div class="entity-card">
+    <header>PriceHistory</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">property_id → Property</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">event_type</span> <span class="field-type">listed | price_change | …</span></div>
+      <div class="field"><span class="field-name">price</span> <span class="field-type">BIGINT (cents)</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Append-only event log — never updated or deleted</div>
+  </div>
+
+  <div class="entity-card">
+    <header>PropertyPhoto</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">property_id → Property</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">url</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">caption</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">sort_order</span> <span class="field-type">SMALLINT</span></div>
+      <div class="field"><span class="field-name">is_primary</span> <span class="field-type">BOOLEAN</span></div>
+    </div>
+    <div class="constraint">Ordered gallery — primary photo shown on search result cards</div>
+  </div>
+
+  <div class="entity-card">
+    <header>SavedSearch</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">filters</span> <span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">geo_boundary</span> <span class="field-type">JSONB (GeoJSON)</span></div>
+      <div class="field"><span class="field-name">notify</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">last_notified</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Filters + geo boundary stored as JSONB for flexible matching</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Favorite</header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">property_id → Property</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Composite PK (user_id, property_id) — one favorite per user per property</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  User ──┬── 1:N ──── Property          (agent owns listings)
+         ├── 1:N ──── SavedSearch
+         └── M:N ──── Property           (via Favorite)
+
+  Property ──┬── 1:N ──── PriceHistory   (append-only event log)
+             └── 1:N ──── PropertyPhoto  (ordered gallery)
+
+  Cardinality rules:
+  • An agent can own many properties
+  • A user can have many saved searches
+  • A user can favorite many properties (and vice versa)
+  • A property has an ordered list of price history events
+  • Photos and history cascade-delete when their property is deleted</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Denormalized price and status:</strong> <code>current_price</code>, <code>status</code>, and <code>days_on_market</code> are stored directly on <code>Property</code> rather than derived from the latest <code>PriceHistory</code> event. This avoids a subquery or join on every search result card and map pin. The application updates these fields in the same transaction as the history event INSERT.</p>
+<p><strong>Append-only price history:</strong> Instead of updating a mutable <code>price</code> column, every price change and status transition is an immutable event. This provides a complete audit trail for the property timeline view and prevents data loss from overwrites.</p>
+<p><strong>PostGIS for spatial queries:</strong> Property coordinates are stored as <code>DOUBLE PRECISION</code> and indexed with a GiST index via <code>ST_MakePoint</code>. This enables efficient radius-based queries and bounding-box intersections directly in PostgreSQL. The same coordinates are replicated to Elasticsearch as <code>geo_point</code> for search and map clustering.</p>
+<p><strong>JSONB for saved search criteria:</strong> Saved searches store filters and geo boundaries as JSONB rather than normalized columns. This allows arbitrary filter combinations without schema changes and maps directly to the Elasticsearch query DSL used for matching.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 3 — API                                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /auth/register</code> and <code>POST /auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>role</code> (buyer/agent), <code>exp</code> (24h expiry), <code>iat</code>.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register new user (buyer or agent)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>Search</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/properties/search?q=&amp;min_price=&amp;max_price=&amp;beds=&amp;baths=&amp;type=&amp;status=&amp;sort=&amp;page=</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/properties/suggest?q=</span> <span class="endpoint-desc">— Autocomplete addresses</span></div>
+
+  <h4>Map</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/properties/map?bounds=sw_lat,sw_lng,ne_lat,ne_lng&amp;zoom=&amp;…</span> <span class="endpoint-desc">— Clusters or pins</span></div>
+
+  <h4>Properties</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/properties/:id</span> <span class="endpoint-desc">— Detail with photos + estimate</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/properties</span> <span class="endpoint-desc">— Create listing (agent)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/properties/:id</span> <span class="endpoint-desc">— Update listing (agent/owner)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/properties/:id/status</span> <span class="endpoint-desc">— Transition status (agent/owner)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/properties/:id/history</span> <span class="endpoint-desc">— Price/status event timeline</span></div>
+
+  <h4>Photos</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/properties/:id/photos</span> <span class="endpoint-desc">— List ordered photos</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/properties/:id/photos</span> <span class="endpoint-desc">— Upload photo (agent/owner)</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/photos/:id</span> <span class="endpoint-desc">— Delete photo (agent/owner)</span></div>
+
+  <h4>Saved Searches</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/saved-searches</span> <span class="endpoint-desc">— List user's saved searches</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/saved-searches</span> <span class="endpoint-desc">— Save search criteria (auth)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/saved-searches/:id</span> <span class="endpoint-desc">— Update (toggle notify, rename)</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/saved-searches/:id</span> <span class="endpoint-desc">— Delete saved search</span></div>
+
+  <h4>Favorites</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/favorites/:propertyId</span> <span class="endpoint-desc">— Toggle favorite (auth)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/favorites</span> <span class="endpoint-desc">— List user's favorites (auth)</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 4 — HIGH-LEVEL DESIGN                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 650" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label-svg { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line-svg { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label-svg">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line-svg"/>
+
+  <text x="20" y="130" class="section-label-svg">Edge / Proxy</text>
+  <line x1="120" y1="126" x2="860" y2="126" class="section-line-svg"/>
+
+  <text x="20" y="240" class="section-label-svg">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line-svg"/>
+
+  <text x="20" y="420" class="section-label-svg">Data Stores</text>
+  <line x1="115" y1="416" x2="860" y2="416" class="section-line-svg"/>
+
+  <text x="20" y="560" class="section-label-svg">Background</text>
+  <line x1="115" y1="556" x2="860" y2="556" class="section-line-svg"/>
+
+  <!-- Client Tier -->
+  <rect x="280" y="44" width="320" height="52" class="box client-box"/>
+  <text x="440" y="66" class="label-bold">React SPA + Leaflet Map</text>
+  <text x="440" y="82" class="label-sm">Vite + TanStack Query</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">Reverse proxy · Cache · Static files</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrow: Client → Nginx -->
+  <line x1="440" y1="96" x2="440" y2="138" class="arrow"/>
+
+  <!-- Application Tier: Go API Server -->
+  <rect x="260" y="252" width="360" height="52" class="box api-box"/>
+  <text x="440" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="440" y="290" class="label-sm">:8080</text>
+
+  <!-- Arrow: Nginx → API -->
+  <line x1="440" y1="200" x2="440" y2="250" class="arrow"/>
+  <text x="470" y="228" class="label-xs">/api/*</text>
+
+  <!-- Middleware chain -->
+  <rect x="260" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="315" y="340" class="label-sm">Rate Limiter</text>
+
+  <rect x="385" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="440" y="340" class="label-sm">Auth (JWT)</text>
+
+  <rect x="510" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="565" y="340" class="label-sm">Handlers</text>
+
+  <!-- Arrows between middleware -->
+  <line x1="370" y1="336" x2="383" y2="336" class="arrow"/>
+  <line x1="495" y1="336" x2="508" y2="336" class="arrow"/>
+
+  <!-- Arrow: API → middleware -->
+  <line x1="440" y1="304" x2="440" y2="316" class="arrow"/>
+
+  <!-- Service boxes row -->
+  <rect x="60" y="370" width="120" height="32" class="box svc-box"/>
+  <text x="120" y="390" class="label-sm">Property Svc</text>
+
+  <rect x="200" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="255" y="390" class="label-sm">Search Svc</text>
+
+  <rect x="330" y="370" width="100" height="32" class="box svc-box"/>
+  <text x="380" y="390" class="label-sm">Map Svc</text>
+
+  <rect x="450" y="370" width="120" height="32" class="box svc-box"/>
+  <text x="510" y="390" class="label-sm">Notification Svc</text>
+
+  <rect x="590" y="370" width="100" height="32" class="box svc-box"/>
+  <text x="640" y="390" class="label-sm">Auth Svc</text>
+
+  <rect x="710" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="765" y="390" class="label-sm">Favorite Svc</text>
+
+  <!-- Data Stores -->
+  <rect x="60" y="440" width="230" height="70" class="box store-box"/>
+  <text x="175" y="466" class="label-bold">PostgreSQL + PostGIS</text>
+  <text x="175" y="482" class="label-xs">Source of truth · Spatial indexes</text>
+  <text x="175" y="498" class="label-sm">:5432</text>
+
+  <rect x="330" y="440" width="200" height="70" class="box store-box"/>
+  <text x="430" y="466" class="label-bold">Elasticsearch</text>
+  <text x="430" y="482" class="label-xs">Full-text · Geo queries · Clusters</text>
+  <text x="430" y="498" class="label-sm">:9200</text>
+
+  <rect x="570" y="440" width="200" height="70" class="box store-box"/>
+  <text x="670" y="466" class="label-bold">Redis</text>
+  <text x="670" y="482" class="label-xs">Cache · Rate limits · Notifications</text>
+  <text x="670" y="498" class="label-sm">:6379</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="120" y1="402" x2="130" y2="438" class="arrow"/>
+  <line x1="255" y1="402" x2="400" y2="438" class="arrow"/>
+  <line x1="380" y1="402" x2="410" y2="438" class="arrow"/>
+  <line x1="640" y1="402" x2="200" y2="438" class="arrow"/>
+
+  <!-- Rate limiter → Redis -->
+  <path d="M315,354 L315,370 Q315,390 350,410 L670,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Property/Map svc → Redis cache -->
+  <path d="M180,386 Q200,386 670,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Background Workers -->
+  <rect x="100" y="572" width="260" height="48" class="box worker-box"/>
+  <text x="230" y="592" class="label-bold">CDC Syncer (Go worker)</text>
+  <text x="230" y="608" class="label-xs">PG WAL → Elasticsearch index</text>
+
+  <rect x="420" y="572" width="300" height="48" class="box worker-box"/>
+  <text x="570" y="592" class="label-bold">Notification Worker (Go worker)</text>
+  <text x="570" y="608" class="label-xs">ES percolate · Match new listings → notify</text>
+
+  <!-- Arrow: PG → Syncer (CDC) -->
+  <path d="M175,510 L175,530 Q175,545 190,555 L190,570" class="arrow-data"/>
+  <text x="140" y="545" class="label-xs">WAL / CDC</text>
+
+  <!-- Arrow: Syncer → ES -->
+  <path d="M360,596 L410,596 Q430,596 430,540 L460,510" class="arrow-data"/>
+  <text x="455" y="555" class="label-xs">Index</text>
+
+  <!-- Arrow: Notification Worker → Redis -->
+  <path d="M670,572 L670,520" class="arrow-data"/>
+  <text x="700" y="548" class="label-xs">Queue</text>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (search, view property, map browse): Browser → Nginx checks cache → cache HIT returns immediately, cache MISS forwards to Go API → rate limiter checks Redis counter → handler calls service → service checks Redis cache → cache HIT returns, cache MISS queries PostgreSQL or Elasticsearch → response cached in Redis, returned through Nginx (which also caches it).</p>
+<p><strong>Write path</strong> (create listing, update status, change price): Browser → Nginx passes through (no cache for mutations) → Go API → rate limiter → auth middleware validates JWT and checks agent role → handler calls service → service writes to PostgreSQL (property + price_history event in same transaction) → updates denormalized fields → service invalidates Redis cache → CDC syncer picks up WAL change and indexes into Elasticsearch → notification worker percolates the new/changed listing against saved searches.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static file server, response cache</td><td>Absorbs repeated map/search reads, serves React build, terminates TLS in production</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, HTTP handlers</td><td>Stateless — horizontally scalable behind a load balancer</td></tr>
+    <tr><td><strong>PostgreSQL + PostGIS</strong></td><td>Primary data store, transactional writes, spatial indexes</td><td>Single source of truth; GiST indexes for geo queries; enforces constraints and triggers</td></tr>
+    <tr><td><strong>Elasticsearch</strong></td><td>Full-text search, geo queries, map clustering, percolate matching</td><td>Purpose-built for search + geo aggregations; decoupled from write path via CDC</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Application cache, rate limit counters, notification queue</td><td>Sub-millisecond reads for hot paths; natural fit for sliding window counters and job queues</td></tr>
+    <tr><td><strong>CDC Syncer</strong></td><td>Background worker: PG WAL → ES index</td><td>Guarantees eventual consistency without dual-write risk</td></tr>
+    <tr><td><strong>Notification Worker</strong></td><td>Matches new listings against saved searches via ES percolate</td><td>Decouples notification matching from the write path; runs asynchronously</td></tr>
+    <tr><td><strong>React SPA + Leaflet</strong></td><td>Client UI: search, map, property pages, saved searches</td><td>TanStack Query for server-state; Leaflet for interactive map with tile layers</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>How Components Connect</h3>
+<p><strong>Client → Nginx:</strong> All requests hit Nginx first. Static assets (JS, CSS, images) are served from cache. Map tile requests go to the tile provider directly from the browser. API requests for read-heavy endpoints are cached with short TTLs. Write requests pass through uncached.</p>
+<p><strong>Nginx → Go API:</strong> Nginx proxies <code>/api/*</code> requests to the Go server. The first middleware in the chain is the rate limiter, followed by auth, then the handler.</p>
+<p><strong>Services → Data Stores:</strong> Services talk to PostgreSQL via a repository layer, Elasticsearch via a search client, and Redis via a cache layer. All three are injected as dependencies.</p>
+<p><strong>PG → Syncer → ES:</strong> The syncer is a standalone Go process that tails PostgreSQL's write-ahead log and mirrors property data into Elasticsearch. This keeps search eventually consistent without coupling writes to ES availability.</p>
+<p><strong>CDC → Notification Worker:</strong> When a new listing or price change hits ES, the notification worker percolates it against the saved-search index. Matches are queued in Redis and processed asynchronously.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-search">4.1 Property Search — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-s); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-d); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-s" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-d" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Active path: React → Nginx → Go API → Redis → ES -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React SPA</text>
+  <text x="80" y="52" class="h-sub">search bar + filters</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="100" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Nginx</text>
+  <text x="220" y="52" class="h-sub">proxy_cache 30s</text>
+
+  <line x1="270" y1="42" x2="298" y2="42" class="h-arr"/>
+
+  <rect x="300" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="38" class="h-label">Go API</text>
+  <text x="365" y="52" class="h-sub">handler/search.go</text>
+
+  <line x1="430" y1="42" x2="458" y2="42" class="h-arr"/>
+
+  <rect x="460" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="515" y="38" class="h-label">Redis</text>
+  <text x="515" y="52" class="h-sub">search:{hash} 2m</text>
+
+  <line x1="570" y1="42" x2="598" y2="42" class="h-arr"/>
+
+  <rect x="600" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="670" y="38" class="h-label">Elasticsearch</text>
+  <text x="670" y="52" class="h-sub">bool + geo_distance</text>
+
+  <!-- Background: CDC sync -->
+  <rect x="300" y="100" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="118" class="h-label">PostgreSQL</text>
+  <text x="365" y="132" class="h-sub">source of truth</text>
+
+  <rect x="300" y="190" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="208" class="h-label">CDC Syncer</text>
+  <text x="365" y="222" class="h-sub">WAL listener</text>
+
+  <line x1="365" y1="144" x2="365" y2="188" class="h-arr-dim"/>
+  <text x="395" y="170" class="h-sub">WAL</text>
+
+  <path d="M430,212 L540,212 Q580,212 600,170 L670,66" class="h-arr-dim"/>
+  <text x="560" y="198" class="h-sub">index</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> The search bar and filter panel on React fire requests to <code>GET /api/properties/search</code> (full search) or <code>GET /api/properties/suggest</code> (autocomplete). Nginx caches search results for 30s. The Go API checks Redis for cached results (2-min TTL), then falls through to Elasticsearch for a <code>bool</code> query with <code>multi_match</code> and geo/filter clauses. The CDC syncer keeps ES in sync with PostgreSQL via WAL. PostgreSQL is never queried directly on the search path.</p>
+
+<h3 id="hld-map">4.2 Map Browsing — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <rect x="20" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="85" y="38" class="h-label">Leaflet Map</text>
+  <text x="85" y="52" class="h-sub">pan/zoom → bounds</text>
+
+  <line x1="150" y1="42" x2="178" y2="42" class="h-arr"/>
+
+  <rect x="180" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="245" y="38" class="h-label">Go API</text>
+  <text x="245" y="52" class="h-sub">handler/map.go</text>
+
+  <line x1="310" y1="42" x2="338" y2="42" class="h-arr"/>
+
+  <rect x="340" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="395" y="38" class="h-label">Redis</text>
+  <text x="395" y="52" class="h-sub">map:{hash} 30s</text>
+
+  <line x1="450" y1="42" x2="478" y2="42" class="h-arr"/>
+
+  <rect x="480" y="20" width="260" height="44" class="h-box h-active"/>
+  <text x="610" y="38" class="h-label">Elasticsearch</text>
+  <text x="610" y="52" class="h-sub">geotile_grid agg (clusters) or geo_bounding_box (pins)</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Every pan or zoom on the Leaflet map (debounced 300ms) sends the viewport bounding box and zoom level to <code>GET /api/properties/map</code>. At low zoom (≤12), the Go handler issues an ES <code>geotile_grid</code> aggregation that returns cluster markers with count and average price. At high zoom (&gt;12), it issues a <code>geo_bounding_box</code> filter returning individual pins with price labels. Redis caches by bounds+zoom+filters hash (30s TTL) — map queries from the same viewport are very repetitive. Nginx passes through (map bounds change too often for effective proxy caching).</p>
+
+<h3 id="hld-detail">4.3 Property Pages — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">/properties/:id</text>
+  <text x="80" y="52" class="h-sub">detail + history</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="225" y="38" class="h-label">Nginx</text>
+  <text x="225" y="52" class="h-sub">60s + stale 30s</text>
+
+  <line x1="280" y1="42" x2="308" y2="42" class="h-arr"/>
+
+  <rect x="310" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="38" class="h-label">Go API</text>
+  <text x="375" y="52" class="h-sub">service/property.go</text>
+
+  <line x1="440" y1="42" x2="468" y2="42" class="h-arr"/>
+
+  <rect x="470" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="525" y="38" class="h-label">Redis</text>
+  <text x="525" y="52" class="h-sub">property:{id} 5m</text>
+
+  <line x1="580" y1="42" x2="608" y2="42" class="h-arr"/>
+
+  <rect x="610" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="675" y="38" class="h-label">PostgreSQL</text>
+  <text x="675" y="52" class="h-sub">PK lookup + joins</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> A property page request flows through three cache layers: Nginx (60s with <code>stale-while-revalidate</code>), Redis (5-min TTL via read-through cache in <code>service/property.go</code>), and finally PostgreSQL for a primary-key lookup with photo and price history joins. Denormalized <code>current_price</code>, <code>status</code>, and <code>estimate_price</code> on the <code>properties</code> row eliminate aggregation queries. Photos and history are fetched as separate parallel requests. Elasticsearch is <em>not</em> involved.</p>
+
+<h3 id="hld-saved">4.4 Saved Searches &amp; Notifications — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <!-- Write path: new listing → PG → CDC → ES → Percolate → Redis → Notify -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">New Listing</text>
+  <text x="80" y="52" class="h-sub">POST /properties</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">PostgreSQL</text>
+  <text x="235" y="52" class="h-sub">INSERT property</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr-dim"/>
+
+  <rect x="330" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="390" y="38" class="h-label">CDC Syncer</text>
+  <text x="390" y="52" class="h-sub">WAL → ES index</text>
+
+  <line x1="450" y1="42" x2="478" y2="42" class="h-arr-dim"/>
+
+  <rect x="480" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="545" y="38" class="h-label">Elasticsearch</text>
+  <text x="545" y="52" class="h-sub">percolate query</text>
+
+  <!-- Percolate matches → Notification Worker -->
+  <rect x="330" y="110" width="160" height="44" class="h-box h-active"/>
+  <text x="410" y="128" class="h-label">Notification Worker</text>
+  <text x="410" y="142" class="h-sub">match → queue</text>
+
+  <line x1="545" y1="64" x2="545" y2="90" class="h-arr-dim"/>
+  <path d="M545,90 Q545,110 490,120 L490,120" class="h-arr-dim"/>
+  <text x="560" y="88" class="h-sub">matches</text>
+
+  <rect x="560" y="110" width="120" height="44" class="h-box h-active"/>
+  <text x="620" y="128" class="h-label">Redis</text>
+  <text x="620" y="142" class="h-sub">notification queue</text>
+
+  <line x1="490" y1="132" x2="558" y2="132" class="h-arr-dim"/>
+  <text x="524" y="122" class="h-sub">enqueue</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> When an agent creates a new listing, it's inserted into PostgreSQL and the CDC syncer indexes it into Elasticsearch. The notification worker then percolates the new document against the saved-search percolate index. Matching saved searches produce (search_id, property_id) pairs that are enqueued in a Redis list. The worker dequeues and sends notifications (email or log for V1). A Redis SET tracks already-notified pairs to prevent duplicates.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 5 — DEEP DIVES                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the React UI through Nginx, the Go API, caching, and down to the database. This shows how every service in the high-level design works together to fulfill each requirement, and how non-functional requirements (performance, rate limiting, scalability, data integrity) are met along the way.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-search" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Property Search</span><br><span class="dd-desc">Full-text, geo-filter, facets — React → Nginx → Go → Redis → Elasticsearch</span></span>
+  </a>
+  <a href="#dd-map" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Map Browsing</span><br><span class="dd-desc">Clusters + pins, geotile aggregation — Leaflet → Go → Redis → Elasticsearch</span></span>
+  </a>
+  <a href="#dd-detail" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Property Pages</span><br><span class="dd-desc">Detail, history, Zestimate — React → Nginx → Go → Redis → PostgreSQL</span></span>
+  </a>
+  <a href="#dd-saved" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Saved Searches</span><br><span class="dd-desc">Percolate matching, notification queue — CDC → ES → Redis → email</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Project layout, hexagonal design, Nginx caching, cross-cutting concerns</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 PROPERTY SEARCH                                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-search">5.1 Property Search</h3>
+
+<p>Search is the primary read path and highest-traffic feature. A user types a query or adjusts filters on the React frontend, which triggers two distinct flows: <b>autocomplete</b> (as-you-type suggestions for addresses and neighborhoods) and <b>full search</b> (paginated results with filters and facets). Both ultimately query Elasticsearch, but are optimized differently.</p>
+
+<h4>How It Works — Request Flow</h4>
+
+<p><b>Autocomplete</b> fires on every keystroke (debounced 150ms). The React search bar calls <code>GET /api/properties/suggest?q=123+main</code>. The request hits Nginx (no cache — autocomplete is too prefix-specific), passes to the Go API's <code>handler/search.go</code>, which calls the Elasticsearch completion suggester. ES uses an in-memory FST (finite state transducer) to return matching addresses and neighborhoods in &lt;&nbsp;100ms.</p>
+
+<p><b>Full search</b> fires on form submit or filter change. The React search results page calls <code>GET /api/properties/search?q=austin&amp;min_price=200000&amp;max_price=500000&amp;beds=3&amp;type=house&amp;status=for_sale&amp;sort=price_asc&amp;page=1</code>. This request flows through three cache layers before hitting Elasticsearch:</p>
+
+<ol>
+  <li><b>Nginx proxy_cache</b> — Caches GET <code>/api/properties/search</code> responses for 30 seconds. Identical queries from different users are served from Nginx memory without reaching Go.</li>
+  <li><b>Redis cache</b> — The Go handler hashes the query parameters into a cache key (<code>search:{hash}</code>, 2-minute TTL). Cache hit returns immediately. Cache miss falls through to ES.</li>
+  <li><b>Elasticsearch</b> — Executes a <code>bool</code> query with <code>multi_match</code> in the <code>must</code> clause and range/term/geo filters in the <code>filter</code> clause. Returns results plus aggregations for facets.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<p><b>Elasticsearch</b> is the read database for search. It does <em>not</em> query PostgreSQL at search time. Property data is synced from PostgreSQL to ES via Change Data Capture (CDC).</p>
+
+<p>The <b>ES index mapping</b> is designed around the search and map requirements:</p>
+
+<pre>
+{
+  "mappings": {
+    "properties": {
+      "id":             { "type": "keyword" },
+      "title":          { "type": "text", "analyzer": "standard",
+                          "fields": {
+                            "suggest": { "type": "completion" }
+                          }},
+      "description":    { "type": "text" },
+      "address":        { "type": "text",
+                          "fields": {
+                            "suggest": { "type": "completion" }
+                          }},
+      "city":           { "type": "keyword" },
+      "state":          { "type": "keyword" },
+      "zip_code":       { "type": "keyword" },
+      "location":       { "type": "geo_point" },
+      "property_type":  { "type": "keyword" },
+      "status":         { "type": "keyword" },
+      "bedrooms":       { "type": "short" },
+      "bathrooms":      { "type": "half_float" },
+      "sqft":           { "type": "integer" },
+      "current_price":  { "type": "long" },
+      "estimate_price": { "type": "long" },
+      "days_on_market": { "type": "integer" },
+      "year_built":     { "type": "short" },
+      "photo_url":      { "type": "keyword", "index": false },
+      "agent_id":       { "type": "keyword" },
+      "created_at":     { "type": "date" }
+    }
+  }
+}</pre>
+
+<ul>
+  <li><code>title</code> and <code>address</code> as <code>text</code> with nested <code>suggest</code> completion fields — supports both full-text search and prefix autocomplete</li>
+  <li><code>location</code> as <code>geo_point</code> — enables <code>geo_distance</code> filter ("within 10 km"), <code>geo_bounding_box</code> filter (map viewport), and <code>geotile_grid</code> aggregation (map clusters)</li>
+  <li><code>property_type</code> and <code>status</code> as <code>keyword</code> — exact-match filtering via <code>terms</code> query</li>
+  <li><code>current_price</code> as <code>long</code> (cents) — range filtering for price brackets and histogram aggregation</li>
+  <li><code>photo_url</code> stores the primary photo URL for search result cards without a separate query</li>
+</ul>
+
+<h4>Search Query</h4>
+<pre>
+{
+  "query": {
+    "bool": {
+      "must": [{
+        "multi_match": {
+          "query": "austin",
+          "fields": ["title^3", "address^2", "description", "city^2"]
+        }
+      }],
+      "filter": [
+        { "range": { "current_price": { "gte": 20000000, "lte": 50000000 } }},
+        { "term": { "property_type": "house" }},
+        { "term": { "status": "for_sale" }},
+        { "range": { "bedrooms": { "gte": 3 } }}
+      ]
+    }
+  },
+  "sort": [{ "current_price": "asc" }],
+  "aggs": {
+    "price_histogram": {
+      "histogram": { "field": "current_price", "interval": 5000000 }
+    },
+    "type_counts": {
+      "terms": { "field": "property_type" }
+    },
+    "bed_counts": {
+      "terms": { "field": "bedrooms" }
+    }
+  }
+}</pre>
+
+<p>Field boosting (<code>title^3</code>, <code>city^2</code>) ensures a property in Austin, TX ranks above one that mentions Austin in its description. Filters run as post-filters for efficient scoring. Aggregations provide faceted counts for the sidebar: how many properties exist in each price bracket, by type, and by bedroom count.</p>
+
+<h4>Autocomplete Query</h4>
+<pre>
+{
+  "suggest": {
+    "address-suggest": {
+      "prefix": "123 main",
+      "completion": {
+        "field": "address.suggest",
+        "size": 5,
+        "fuzzy": { "fuzziness": "AUTO" }
+      }
+    }
+  }
+}</pre>
+
+<h4>CDC Sync — Keeping Elasticsearch in Sync</h4>
+
+<p>A standalone Go worker (<code>cmd/syncer/main.go</code>) listens to PostgreSQL's logical replication WAL and indexes changes into Elasticsearch in near-real-time. CDC is chosen over dual-write because:</p>
+
+<ul>
+  <li><b>Consistency</b> — Every committed PostgreSQL change propagates. A dual-write risks one succeeding and the other failing.</li>
+  <li><b>Decoupling</b> — The API write path doesn't depend on ES availability. If ES is down, writes still succeed in PostgreSQL and sync when ES recovers.</li>
+  <li><b>Tradeoff</b> — Eventual consistency with seconds of lag. A newly listed property may not appear in search for a few seconds. This is acceptable for real estate listings.</li>
+</ul>
+
+<h4>Frontend — React Search UI</h4>
+
+<p>The <code>/search?q=</code> route renders results as property cards (primary photo, price, beds/baths/sqft, address) with a filter sidebar (price range slider, bed/bath selectors, property type checkboxes, status toggle). TanStack Query manages the search cache with <code>staleTime: 30s</code>, matching the Nginx cache TTL. As filters change, the query key updates and TanStack Query automatically refetches. Facet counts update the sidebar controls in real time.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Search results return in &lt;&nbsp;200ms (p95) via three cache layers. Autocomplete responds in &lt;&nbsp;100ms via ES's in-memory FST completion suggester.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — ES is decoupled from the write path via CDC. Nginx absorbs repeated identical queries. Redis absorbs popular filter combinations.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — Search requests pass through the rate limit middleware: 30 req/min (IP) for anonymous users, 100 req/min (user ID) for authenticated users.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 MAP BROWSING                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-map">5.2 Map Browsing</h3>
+
+<p>Map browsing is the most distinctive feature and the heaviest read path. Users explore neighborhoods by panning and zooming an interactive map. The system must display thousands of listings without overwhelming the browser — at city-level zoom, clusters show counts and average prices; at street-level zoom, individual pins show listing prices.</p>
+
+<h4>How It Works — Two-Mode Response</h4>
+
+<p>Every pan or zoom on the Leaflet map fires a request with the viewport bounding box and current zoom level (debounced 300ms to avoid flooding):</p>
+
+<p><code>GET /api/properties/map?sw_lat=30.2&amp;sw_lng=-97.8&amp;ne_lat=30.4&amp;ne_lng=-97.6&amp;zoom=11&amp;status=for_sale</code></p>
+
+<p>The Go handler (<code>handler/map.go</code>) branches on the zoom level:</p>
+
+<ol>
+  <li><b>Low zoom (≤12) — Cluster mode:</b> The handler issues an ES <code>geotile_grid</code> aggregation within the bounding box. Each tile bucket contains the count of listings and a <code>avg</code> sub-aggregation on <code>current_price</code>. The response is a list of cluster markers: <code>{ lat, lng, count, avg_price }</code>.</li>
+  <li><b>High zoom (&gt;12) — Pin mode:</b> The handler issues an ES <code>geo_bounding_box</code> filter that returns individual properties (capped at 500 per viewport). Each pin carries: <code>{ id, lat, lng, price, beds, sqft, photo_url }</code>.</li>
+</ol>
+
+<h4>Cluster Query (Low Zoom)</h4>
+<pre>
+{
+  "size": 0,
+  "query": {
+    "bool": {
+      "filter": [
+        { "geo_bounding_box": {
+            "location": {
+              "top_left": { "lat": 30.4, "lon": -97.8 },
+              "bottom_right": { "lat": 30.2, "lon": -97.6 }
+            }
+        }},
+        { "term": { "status": "for_sale" }}
+      ]
+    }
+  },
+  "aggs": {
+    "grid": {
+      "geotile_grid": {
+        "field": "location",
+        "precision": 10
+      },
+      "aggs": {
+        "avg_price": { "avg": { "field": "current_price" } },
+        "centroid": { "geo_centroid": { "field": "location" } }
+      }
+    }
+  }
+}</pre>
+
+<p>The <code>precision</code> parameter controls cluster granularity — it's derived from the zoom level (roughly <code>zoom - 1</code>). The <code>geo_centroid</code> sub-aggregation positions each cluster marker at the center of its constituent listings rather than the tile center.</p>
+
+<h4>Pin Query (High Zoom)</h4>
+<pre>
+{
+  "size": 500,
+  "query": {
+    "bool": {
+      "filter": [
+        { "geo_bounding_box": {
+            "location": {
+              "top_left": { "lat": 30.31, "lon": -97.76 },
+              "bottom_right": { "lat": 30.29, "lon": -97.73 }
+            }
+        }},
+        { "term": { "status": "for_sale" }}
+      ]
+    }
+  },
+  "_source": ["id", "location", "current_price", "bedrooms", "sqft", "photo_url"]
+}</pre>
+
+<h4>Caching Strategy</h4>
+
+<p>Map queries are highly repetitive — many users view the same metro area at similar zoom levels. The Go handler hashes the bounding box (rounded to 3 decimal places), zoom level, and active filters into a Redis cache key (<code>map:{hash}</code>, 30s TTL). This absorbs ~70% of map queries at popular zoom levels.</p>
+
+<p>Nginx proxy_cache is <em>not</em> used for map queries because the bounds change continuously as users pan — the URL rarely repeats exactly. Redis is the effective cache layer.</p>
+
+<h4>Frontend — Leaflet Map Integration</h4>
+
+<p>The React <code>/map</code> route mounts a Leaflet map with OpenStreetMap tiles. A custom React hook watches the map's <code>moveend</code> event (debounced 300ms), extracts the viewport bounds and zoom, and fires a TanStack Query with those parameters. On response:</p>
+
+<ul>
+  <li><b>Clusters</b> render as circle markers sized by count, labeled with the count and formatted average price (e.g., "24 · $325K").</li>
+  <li><b>Pins</b> render as price chip markers (e.g., "$425K") that, when clicked, open a popup with the primary photo, beds/baths/sqft, and a link to the detail page.</li>
+</ul>
+
+<p>When the user zooms in past the threshold, the UI transitions smoothly from clusters to pins as the query mode switches.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Map queries return in &lt;&nbsp;300ms (p95). ES geotile_grid aggregation is highly optimized for bounding-box + bucket-level operations. Redis absorbs ~70% of queries at popular viewports.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Map queries are the heaviest read path (~60% of peak traffic). Redis caching and ES's efficient geo aggregations keep database load manageable. The 500-pin cap prevents oversized responses at any zoom.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — Map endpoint has a dedicated rate limit of 60 req/min (vs. 100 for general API), reflecting the higher cost per query.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 PROPERTY PAGES                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-detail">5.3 Property Pages</h3>
+
+<p>The property detail page is the highest-value page in the app. A visitor arriving from search results or the map sees the full listing: photos, details (beds, baths, sqft, year built), the current asking price, the Zestimate, a price history timeline, a map pin, and agent contact info — all in a single page load.</p>
+
+<h4>How It Works — Request Flow</h4>
+
+<p>When a user navigates to <code>/properties/:id</code>, the React page component fires three parallel TanStack Query requests:</p>
+
+<ol>
+  <li><b>Property detail</b> — <code>GET /api/properties/:id</code></li>
+  <li><b>Price history</b> — <code>GET /api/properties/:id/history</code></li>
+  <li><b>Photos</b> — <code>GET /api/properties/:id/photos</code></li>
+</ol>
+
+<p>Each request flows through three cache layers:</p>
+
+<ol>
+  <li><b>Nginx proxy_cache</b> — Property detail is cached for 60 seconds with <code>stale-while-revalidate=30</code>. After 60s, Nginx serves the stale response while fetching a fresh one in the background.</li>
+  <li><b>Redis read-through cache</b> — The Go <code>service/property.go</code> checks Redis key <code>property:{id}</code> (5-minute TTL). On hit, it returns the cached JSON. On miss, it queries PostgreSQL, populates the cache, and returns.</li>
+  <li><b>PostgreSQL</b> — Queries the <code>properties</code> table by primary key. The denormalized <code>current_price</code>, <code>status</code>, <code>estimate_price</code>, and <code>days_on_market</code> columns mean no expensive aggregation at query time.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Properties (PostGIS-enabled)</strong>
+CREATE TABLE properties (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title           VARCHAR(255) NOT NULL,
+    description     TEXT,
+    property_type   VARCHAR(50) NOT NULL
+        CHECK (property_type IN ('house','condo','townhouse','land','multi_family')),
+    status          VARCHAR(20) NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft','for_sale','pending','sold','off_market')),
+    address         TEXT NOT NULL,
+    city            VARCHAR(100) NOT NULL,
+    state           VARCHAR(50) NOT NULL,
+    zip_code        VARCHAR(20) NOT NULL,
+    latitude        DOUBLE PRECISION NOT NULL,
+    longitude       DOUBLE PRECISION NOT NULL,
+    bedrooms        SMALLINT,
+    bathrooms       NUMERIC(3,1),
+    sqft            INTEGER,
+    lot_sqft        INTEGER,
+    year_built      SMALLINT,
+    current_price   BIGINT NOT NULL,                    -- cents, denormalized
+    estimate_price  BIGINT,                              -- Zestimate in cents
+    estimate_date   DATE,
+    days_on_market  INTEGER NOT NULL DEFAULT 0,
+    agent_id        UUID NOT NULL REFERENCES users(id),
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_properties_location ON properties
+    USING GIST (ST_MakePoint(longitude, latitude));
+CREATE INDEX idx_properties_status ON properties (status);
+CREATE INDEX idx_properties_agent ON properties (agent_id);
+CREATE INDEX idx_properties_city_price ON properties (city, current_price);</pre>
+
+<h4>Price History — Append-Only Event Log</h4>
+
+<pre>
+<strong>-- Price History (append-only)</strong>
+CREATE TABLE price_history (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    property_id UUID NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    event_type  VARCHAR(20) NOT NULL
+        CHECK (event_type IN ('listed','price_change','pending','sold','off_market','relisted')),
+    price       BIGINT,          -- cents, nullable for status-only events
+    description TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_price_history_property ON price_history (property_id, created_at DESC);</pre>
+
+<p>The price history is an append-only event log. When an agent lists a property, changes the price, or transitions the status, a new row is appended. The <code>property.current_price</code> and <code>property.status</code> columns are updated in the same transaction to keep the denormalized fields consistent. The event log is queried with <code>ORDER BY created_at DESC</code> for the timeline view on the detail page.</p>
+
+<h4>Zestimate Calculation</h4>
+
+<p>A nightly batch job (or a Go worker on a cron schedule) computes a simplified property value estimate for each listing:</p>
+
+<ol>
+  <li>Find comparable sales ("comps"): same <code>property_type</code>, within 1 km (PostGIS <code>ST_DWithin</code>), sold in the last 6 months.</li>
+  <li>Calculate median price per sqft across comps.</li>
+  <li>Multiply by the property's <code>sqft</code> to get the base estimate.</li>
+  <li>Store as <code>estimate_price</code> and <code>estimate_date</code> on the property row.</li>
+</ol>
+
+<pre>
+// Simplified Zestimate calculation
+func (s *PropertyService) ComputeEstimate(ctx context.Context, p *Property) (int64, error) {
+    comps, err := s.repo.FindComps(ctx, FindCompsParams{
+        PropertyType: p.PropertyType,
+        Latitude:     p.Latitude,
+        Longitude:    p.Longitude,
+        RadiusKm:     1.0,
+        SoldAfter:    time.Now().AddDate(0, -6, 0),
+        Limit:        20,
+    })
+    if err != nil || len(comps) < 3 {
+        return 0, errors.New("insufficient comps")
+    }
+
+    // Median price per sqft
+    priceSqfts := make([]float64, len(comps))
+    for i, c := range comps {
+        priceSqfts[i] = float64(c.CurrentPrice) / float64(c.Sqft)
+    }
+    sort.Float64s(priceSqfts)
+    median := priceSqfts[len(priceSqfts)/2]
+
+    return int64(median * float64(p.Sqft)), nil
+}</pre>
+
+<h4>Photo Gallery</h4>
+
+<pre>
+<strong>-- Property Photos</strong>
+CREATE TABLE property_photos (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    property_id UUID NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    url         TEXT NOT NULL,
+    caption     VARCHAR(255),
+    sort_order  SMALLINT NOT NULL DEFAULT 0,
+    is_primary  BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_photos_property ON property_photos (property_id, sort_order);</pre>
+
+<p>Photos are ordered by <code>sort_order</code>. The <code>is_primary</code> flag marks the photo shown on search result cards and map pin popups. The primary photo's URL is replicated to the ES index (<code>photo_url</code> field) so search results never need a separate photo query.</p>
+
+<h4>Caching Strategy</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Cache Layer</th><th>Key</th><th>TTL</th><th>Invalidation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx proxy_cache</td><td>URL path</td><td>60s + 30s stale</td><td>TTL expiry</td></tr>
+    <tr><td>Redis</td><td><code>property:{id}</code></td><td>5 min</td><td>On price change / status update (write-invalidate)</td></tr>
+    <tr><td>Redis</td><td><code>property:{id}:photos</code></td><td>10 min</td><td>On photo upload/delete</td></tr>
+    <tr><td>Redis</td><td><code>property:{id}:history</code></td><td>5 min</td><td>On new price history event</td></tr>
+    <tr><td>TanStack Query</td><td><code>['property', id]</code></td><td>60s staleTime</td><td>On mutation via <code>invalidateQueries</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Property page loads in &lt;&nbsp;150ms (p95) via triple-layer caching (Nginx → Redis → PG). Denormalized price/status eliminate joins. PostGIS GIST index enables sub-millisecond geo lookups for the map pin.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Append-only price history preserves the full audit trail. <code>ON DELETE CASCADE</code> prevents orphaned photos and history. Status transitions constrained at the DB level. Denormalized fields updated in the same transaction as the history event.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — At 95:5 read:write, Nginx absorbs ~80% of property page requests. Redis handles the next layer. PostgreSQL serves only ~100 uncached reads/s at peak.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 SAVED SEARCHES & NOTIFICATIONS                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-saved">5.4 Saved Searches &amp; Notifications</h3>
+
+<p>Saved searches are the primary engagement feature. A buyer configures their search filters and geographic area, saves it, and receives a notification whenever a new listing matches. The challenge is efficiently matching ~100 new listings/hour against ~20M saved searches without scanning all of them.</p>
+
+<h4>How It Works — Saving a Search</h4>
+
+<ol>
+  <li><b>React</b> — On the search results page, the user clicks "Save this search." The frontend serializes the current filters and map bounding box into a JSON payload and sends <code>POST /api/saved-searches</code>.</li>
+  <li><b>Go handler</b> — Validates the payload and INSERTs into the <code>saved_searches</code> table with the filters as JSONB.</li>
+  <li><b>ES percolate registration</b> — The Go service also registers the saved search as a percolate query in a dedicated ES percolate index. This converts the saved search filters into an ES query document that can be efficiently matched against incoming listings.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Saved Searches</strong>
+CREATE TABLE saved_searches (
+    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id       UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name          VARCHAR(100),
+    filters       JSONB NOT NULL,
+    geo_boundary  JSONB NOT NULL,
+    notify        BOOLEAN NOT NULL DEFAULT TRUE,
+    last_notified TIMESTAMPTZ,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_saved_searches_user ON saved_searches (user_id);
+CREATE INDEX idx_saved_searches_notify ON saved_searches (notify) WHERE notify = TRUE;
+
+<strong>-- Favorites</strong>
+CREATE TABLE favorites (
+    user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    property_id UUID NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, property_id)
+);</pre>
+
+<h4>Percolate Query Pattern</h4>
+
+<p>Elasticsearch's percolate feature inverts the normal query model: instead of "find documents matching this query," it asks "find queries matching this document." This is ideal for saved searches:</p>
+
+<ol>
+  <li><b>Registration:</b> When a user saves a search, the service registers a percolate query in the <code>saved_searches_percolate</code> index. The query contains the same filters and geo boundary that the search endpoint would use.</li>
+  <li><b>Matching:</b> When a new listing is indexed in ES (via CDC), the notification worker percolates the new listing document against the percolate index. ES returns the IDs of all matching saved searches.</li>
+  <li><b>Efficiency:</b> ES handles the fan-out internally. Matching ~100 listings/hour against ~20M saved searches is trivially fast because ES pre-indexes the percolate queries and uses its inverted index to match efficiently.</li>
+</ol>
+
+<pre>
+// Register a saved search as a percolate query
+{
+  "query": {
+    "bool": {
+      "filter": [
+        { "range": { "current_price": { "gte": 20000000, "lte": 50000000 } }},
+        { "term": { "property_type": "house" }},
+        { "term": { "status": "for_sale" }},
+        { "range": { "bedrooms": { "gte": 3 } }},
+        { "geo_bounding_box": {
+            "location": {
+              "top_left": { "lat": 30.4, "lon": -97.8 },
+              "bottom_right": { "lat": 30.2, "lon": -97.6 }
+            }
+        }}
+      ]
+    }
+  }
+}
+
+// Percolate a new listing
+{
+  "query": { "percolate": {
+    "field": "query",
+    "document": {
+      "current_price": 35000000,
+      "property_type": "house",
+      "status": "for_sale",
+      "bedrooms": 4,
+      "location": { "lat": 30.3, "lon": -97.7 }
+    }
+  }}
+}</pre>
+
+<h4>Notification Delivery</h4>
+
+<p>The notification worker (<code>cmd/notifier/main.go</code>) runs as a background process:</p>
+
+<ol>
+  <li>Receives new listing events from the CDC syncer (or polls ES for recently indexed listings).</li>
+  <li>Percolates each listing against the saved-search percolate index.</li>
+  <li>For each match: checks Redis SET <code>notified:{search_id}:{property_id}</code> for dedup.</li>
+  <li>If not already notified: pushes <code>{search_id, property_id, user_id}</code> to a Redis list <code>notifications:pending</code> and adds the dedup key.</li>
+  <li>A second goroutine drains the Redis list and sends notifications (email via SMTP, or log line for V1).</li>
+  <li>Updates <code>saved_searches.last_notified</code> in PostgreSQL.</li>
+</ol>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — ES percolate handles 20M saved searches efficiently via pre-indexed queries. The notification worker processes ~100 listings/hour with minimal resource usage. Matching is O(1) per listing in ES, not O(N) across all saved searches.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Redis dedup SET prevents duplicate notifications. Append-only <code>last_notified</code> tracking enables resume-from-last. The worker is idempotent — reprocessing a listing produces no additional notifications.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Saved search criteria stored in PostgreSQL (source of truth) and mirrored to ES percolate index. ON DELETE CASCADE removes saved searches when a user is deleted.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>This section covers the cross-cutting concerns shared by all functional requirements: how the Go backend is structured, how Nginx serves as the CDN/cache layer, and how the React frontend is organized.</p>
+
+<h4>Go Backend — Hexagonal Architecture</h4>
+
+<p>The Go backend uses a ports-and-adapters (hexagonal) pattern. <code>internal/domain/</code> defines pure entities and repository interfaces with no external dependencies. <code>internal/repository/</code> implements those interfaces for PostgreSQL and Elasticsearch. <code>internal/service/</code> orchestrates business logic, caching, and cross-cutting concerns. <code>internal/handler/</code> is thin: parse request, call service, write response.</p>
+
+<div class="file-tree"><span class="dir">zillow/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">server/</span>
+│   │   └── main.go              <span class="comment"># HTTP server entry point</span>
+│   ├── <span class="dir">syncer/</span>
+│   │   └── main.go              <span class="comment"># CDC: PG WAL → ES index</span>
+│   └── <span class="dir">notifier/</span>
+│       └── main.go              <span class="comment"># Saved search matching + notifications</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go            <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── property.go          <span class="comment"># Entity + repository interface</span>
+│   │   ├── price_history.go
+│   │   ├── photo.go
+│   │   ├── user.go
+│   │   ├── saved_search.go
+│   │   └── favorite.go
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go              <span class="comment"># Register, Login</span>
+│   │   ├── property.go          <span class="comment"># CRUD + status transitions</span>
+│   │   ├── search.go            <span class="comment"># Search + suggest</span>
+│   │   ├── map.go               <span class="comment"># Cluster + pin queries</span>
+│   │   ├── photo.go
+│   │   ├── history.go           <span class="comment"># Price history timeline</span>
+│   │   ├── saved_search.go
+│   │   ├── favorite.go
+│   │   └── helpers.go
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go              <span class="comment"># JWT validation + role check</span>
+│   │   ├── ratelimit.go         <span class="comment"># Sliding window</span>
+│   │   ├── cors.go
+│   │   └── logging.go
+│   ├── <span class="dir">repository/</span>
+│   │   ├── <span class="dir">postgres/</span>
+│   │   │   ├── property.go      <span class="comment"># PostGIS queries</span>
+│   │   │   ├── price_history.go
+│   │   │   ├── user.go
+│   │   │   ├── photo.go
+│   │   │   ├── saved_search.go
+│   │   │   └── favorite.go
+│   │   └── <span class="dir">elasticsearch/</span>
+│   │       ├── search.go        <span class="comment"># Full-text + geo queries</span>
+│   │       ├── map.go           <span class="comment"># Cluster aggregation + pins</span>
+│   │       └── percolate.go     <span class="comment"># Saved search matching</span>
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go              <span class="comment"># JWT + bcrypt</span>
+│   │   ├── property.go          <span class="comment"># + cache orchestration</span>
+│   │   ├── search.go
+│   │   ├── map.go
+│   │   ├── notification.go      <span class="comment"># Percolate + queue</span>
+│   │   ├── photo.go
+│   │   └── favorite.go
+│   └── <span class="dir">cache/</span>
+│       └── redis.go             <span class="comment"># Generic Get/Set/Delete</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql           <span class="comment"># All tables + indexes + PostGIS</span>
+│   └── 002_seed.sql             <span class="comment"># Sample data</span>
+├── <span class="dir">web/</span>                          <span class="comment"># React frontend</span>
+│   ├── Dockerfile
+│   ├── package.json
+│   └── <span class="dir">src/</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf
+├── docker-compose.yml
+├── Dockerfile.api
+├── Makefile
+├── go.mod
+└── go.sum</div>
+
+<h4>Key Dependencies</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>Router (lightweight, stdlib-compatible)</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver + pool</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client</td></tr>
+    <tr><td><code>elastic/go-elasticsearch/v8</code></td><td>Elasticsearch client</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT auth</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>golang.org/x/crypto</code></td><td>bcrypt password hashing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Nginx — CDN / Cache Layer</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Cache-Control</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /api/properties/:id</code></td><td><code>public, max-age=60, stale-while-revalidate=30</code></td><td>Cache property detail; serve stale while revalidating</td></tr>
+    <tr><td><code>GET /api/properties/search</code></td><td><code>public, max-age=30</code></td><td>Cache search results for repeated queries</td></tr>
+    <tr><td><code>GET /api/properties/map</code></td><td><code>no-store</code></td><td>Map bounds change too often; Redis is the cache layer</td></tr>
+    <tr><td><code>POST/PUT/DELETE *</code></td><td><code>no-store</code></td><td>Never cache mutations</td></tr>
+    <tr><td>Static assets (JS/CSS)</td><td><code>public, max-age=31536000, immutable</code></td><td>Vite content-hashed filenames; cache forever</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>React Frontend Structure</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Route</th><th>Page</th><th>Functional Requirement</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>/</code></td><td>Home — search bar + featured listings</td><td>Search</td></tr>
+    <tr><td><code>/search?q=</code></td><td>Search results + filters + facets</td><td>Search</td></tr>
+    <tr><td><code>/map</code></td><td>Full-screen map with clusters/pins</td><td>Map Browsing</td></tr>
+    <tr><td><code>/properties/:id</code></td><td>Property detail + photos + history</td><td>Property Pages</td></tr>
+    <tr><td><code>/login</code></td><td>Login</td><td>Authentication</td></tr>
+    <tr><td><code>/register</code></td><td>Registration</td><td>Authentication</td></tr>
+    <tr><td><code>/saved-searches</code></td><td>Saved searches list (auth)</td><td>Saved Searches</td></tr>
+    <tr><td><code>/favorites</code></td><td>Favorited properties (auth)</td><td>Favorites</td></tr>
+    <tr><td><code>/listings/new</code></td><td>Create listing form (agent)</td><td>Listings Management</td></tr>
+    <tr><td><code>/listings</code></td><td>Agent's listings dashboard</td><td>Listings Management</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><b>State management:</b> TanStack Query + React Context. Auth state lives in Context with <code>localStorage</code> persistence. All server data goes through TanStack Query with configurable stale times per query key (60s for property detail, 30s for search, 5s for map). Leaflet map state is managed locally in the map component. No Redux needed.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6 — NON-FUNCTIONAL REQUIREMENT DEEP DIVES              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section flips the perspective: each non-functional requirement is examined across <em>all</em> services, showing how the full stack collaborates to meet performance, rate limiting, scalability, and data integrity targets.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Three-layer caching, denormalization, and latency budgets per endpoint</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Sliding window counters, map-specific limits, and Redis-backed shared state</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">Stateless API, geo-sharding, read:write optimization, and capacity math</span></span>
+  </a>
+  <a href="#nfr-integrity" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">Source of truth, append-only history, constraint enforcement, cache coherence</span></span>
+  </a>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.1 PERFORMANCE                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<p>The performance target is aggressive: p95 latency under 200ms for search, under 300ms for map queries, under 150ms for property pages, and under 100ms for autocomplete — at 10K peak reads/s with map browsing as the dominant load.</p>
+
+<h4>Latency Budget per Endpoint</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Target (p95)</th><th>Nginx Cache</th><th>Redis Cache</th><th>Database</th><th>Typical Actual</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /api/properties/search</code></td><td>&lt; 200ms</td><td>30s — serves ~60%</td><td>2 min — serves ~30%</td><td>ES multi_match — ~80ms</td><td>~2ms cached, ~120ms uncached</td></tr>
+    <tr><td><code>GET /api/properties/map</code></td><td>&lt; 300ms</td><td>Not cached</td><td>30s — serves ~70%</td><td>ES geotile_grid — ~150ms</td><td>~3ms cached, ~200ms uncached</td></tr>
+    <tr><td><code>GET /api/properties/:id</code></td><td>&lt; 150ms</td><td>60s + stale 30s</td><td>5 min — serves ~85%</td><td>PG primary-key — ~5ms</td><td>~2ms cached, ~15ms uncached</td></tr>
+    <tr><td><code>GET /api/properties/suggest</code></td><td>&lt; 100ms</td><td>Not cached</td><td>Not cached</td><td>ES completion FST — ~20ms</td><td>~30ms</td></tr>
+    <tr><td><code>GET /api/properties/:id/history</code></td><td>&lt; 200ms</td><td>30s</td><td>5 min</td><td>PG index scan — ~8ms</td><td>~2ms cached, ~15ms uncached</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Three-Layer Cache Architecture</h4>
+
+<pre>
+Client → <b>Nginx proxy_cache</b> (layer 1)
+           ↓ MISS
+         <b>Go API → Redis</b> (layer 2)
+           ↓ MISS
+         <b>PostgreSQL / Elasticsearch</b> (layer 3)
+           ↓ result
+         Redis SET (populate) → Response
+</pre>
+
+<ol>
+  <li><b>Nginx proxy_cache (layer 1)</b> — Operates at the HTTP level. Absorbs ~80% of search and property detail requests. Map queries bypass Nginx cache (bounds change too frequently) but are covered by Redis.</li>
+  <li><b>Redis (layer 2)</b> — Application-level read-through cache. The critical layer for map queries — caching by bounds+zoom hash absorbs ~70% of map traffic at popular viewports.</li>
+  <li><b>Database (layer 3)</b> — PostgreSQL for property details (PK lookup, ~5ms). Elasticsearch for search and map queries (~80–150ms). Only reached on double cache miss.</li>
+</ol>
+
+<h4>Denormalization — Avoiding Expensive Joins</h4>
+
+<p>The <code>current_price</code>, <code>status</code>, <code>estimate_price</code>, and <code>days_on_market</code> columns on <code>properties</code> are denormalized. Without this, every search result card and map pin would require a subquery against <code>price_history</code> to find the latest event — an aggregation over potentially dozens of rows, multiplied by hundreds of results per map view.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.2 RATE LIMITING                                                -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting protects the API from abuse and ensures fair usage. The design differentiates between anonymous and authenticated traffic, and applies a tighter limit to map queries due to their higher computational cost.</p>
+
+<h4>Sliding Window Counter Algorithm</h4>
+
+<p>The rate limiter uses Redis sliding window counters — the same algorithm as the yelp clone. Two keys per window: <code>{identifier}:{current_minute}</code> and <code>{identifier}:{previous_minute}</code>. The effective count is <code>previous_count × (1 - elapsed_fraction) + current_count</code>. The entire check is a single Redis pipeline (~0.5ms).</p>
+
+<h4>Limits by Endpoint and Identity</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Unauthenticated (IP)</th><th>Authenticated (User)</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>General API</td><td>30 req/min</td><td>100 req/min</td><td>Normal browsing is ~15 req/min; 30 catches scrapers</td></tr>
+    <tr><td>Map queries</td><td>20 req/min</td><td>60 req/min</td><td>Geo aggregations are expensive; rapid pan/zoom generates bursts</td></tr>
+    <tr><td>Listing creation</td><td>N/A (auth required)</td><td>10 req/min</td><td>Prevents bulk listing spam</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Every response includes <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, and <code>X-RateLimit-Reset</code> headers. When exceeded: HTTP 429 with <code>Retry-After</code> and a JSON error body. Rate limit state lives in Redis so all API instances share the same counters.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.3 SCALABILITY                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<p>The system is designed for a 95:5 read:write ratio at ~10K peak reads/s, with map browsing as the dominant load. The key strategy is to push reads as close to the client as possible through caching, while keeping the write path simple.</p>
+
+<h4>How Traffic Flows at Peak Load</h4>
+
+<pre>
+10,000 reads/s → <b>Nginx proxy_cache</b> absorbs ~6,000/s (60%)
+                    ↓ 4,000/s MISS
+                 <b>Redis cache</b> absorbs ~3,000/s (75% of misses)
+                    ↓ 1,000/s MISS
+                 <b>PostgreSQL / Elasticsearch</b> handles ~1,000/s
+
+    500 writes/s → <b>Go API → PostgreSQL</b> (direct, no cache)
+                    ↓ same transaction
+                 <b>Cache invalidation</b> (Redis DELETE)
+                    ↓ WAL
+                 <b>CDC syncer → Elasticsearch</b> (async)
+                    ↓ percolate
+                 <b>Notification worker</b> (async)
+</pre>
+
+<h4>Scaling Each Component</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current Capacity</th><th>Bottleneck</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td>~10K req/s</td><td>CPU (mostly idle)</td><td>Already overprovisioned; add instances or cloud LB</td></tr>
+    <tr><td>Go API</td><td>~200 req/s per instance</td><td>Goroutine pool + DB pool</td><td>5 instances = 1,000 req/s uncached, matches the 1K that reach the API</td></tr>
+    <tr><td>Redis</td><td>~100K ops/s</td><td>Memory (~2GB at 2M properties)</td><td>Single instance handles this; Redis Cluster for memory at 10x</td></tr>
+    <tr><td>PostgreSQL</td><td>~5K simple queries/s</td><td>Disk I/O for PostGIS</td><td>Read replicas for search-adjacent queries; partition by state at 10x</td></tr>
+    <tr><td>Elasticsearch</td><td>~1K search/s (single node)</td><td>Heap for geo aggregations</td><td>Add data nodes; shard by geo hash. The ~5GB index fits on one node</td></tr>
+    <tr><td>CDC Syncer</td><td>~1K changes/s</td><td>ES bulk indexing</td><td>Partition by property region, run multiple syncers</td></tr>
+    <tr><td>Notification Worker</td><td>~100 listings/hour</td><td>Percolate throughput</td><td>Batch percolation; run multiple workers partitioned by region</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>What Changes at 10× Scale</h4>
+
+<p>At 100K reads/s and 5K writes/s (10× current targets):</p>
+
+<ul>
+  <li><b>Elasticsearch</b> — Shard the properties index across 5 data nodes using geo hash routing. Map cluster queries hit a single shard when the viewport is narrow enough.</li>
+  <li><b>PostgreSQL</b> — Partition the <code>properties</code> table by <code>state</code> (50 partitions). Add 2 read replicas for the detail endpoint. PostGIS queries automatically use partition pruning when <code>state</code> is in the filter.</li>
+  <li><b>Redis</b> — Move to Redis Cluster (3 shards) for memory. Map cache keys are well-distributed by hash.</li>
+  <li><b>Go API</b> — Scale to 15–20 instances. Still stateless.</li>
+  <li><b>Notifications</b> — Partition saved searches by geo region across 5 worker instances. Each worker handles percolation for its region.</li>
+</ul>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.4 RELIABILITY & DATA INTEGRITY                                 -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<p>Data integrity in this system means: every write is durable, every read reflects a consistent (if slightly delayed) state, and no invalid data can enter the system even if the application layer has bugs.</p>
+
+<h4>PostgreSQL as Single Source of Truth</h4>
+
+<p>All writes go to PostgreSQL. No other data store accepts writes directly from the application. If Redis is down, the system still works (slower). If Elasticsearch is down, search and map are unavailable but property pages and auth still work. If PostgreSQL is down, the system is down.</p>
+
+<h4>Database-Level Constraints</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Business Rule</th><th>Database Constraint</th><th>Application Behavior</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Valid property types only</td><td><code>CHECK (property_type IN (...))</code></td><td>Handler validates; DB rejects if bypassed</td></tr>
+    <tr><td>Valid listing statuses only</td><td><code>CHECK (status IN (...))</code></td><td>Handler validates transitions; DB enforces valid values</td></tr>
+    <tr><td>Valid history event types</td><td><code>CHECK (event_type IN (...))</code></td><td>Service layer validates; DB rejects invalid events</td></tr>
+    <tr><td>No duplicate email accounts</td><td><code>UNIQUE (email)</code></td><td>Handler catches constraint violation → HTTP 409</td></tr>
+    <tr><td>One favorite per user per property</td><td><code>PRIMARY KEY (user_id, property_id)</code></td><td>Toggle endpoint uses INSERT ON CONFLICT</td></tr>
+    <tr><td>Deleting property removes all history</td><td><code>ON DELETE CASCADE</code></td><td>No orphaned history, photos, or favorites</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Consistency Model</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data Path</th><th>Consistency</th><th>Latency</th><th>Acceptable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Write → PostgreSQL</td><td><b>Strong</b> (ACID)</td><td>Immediate</td><td>Required — source of truth</td></tr>
+    <tr><td>Write → Denormalized fields</td><td><b>Strong</b> (same transaction)</td><td>Immediate</td><td>Required — agent sees correct price/status</td></tr>
+    <tr><td>Write → Cache invalidation</td><td><b>Strong</b> (synchronous DELETE)</td><td>~1ms</td><td>Required — writing user sees fresh data</td></tr>
+    <tr><td>Write → CDC → Elasticsearch</td><td><b>Eventual</b></td><td>1–5 seconds</td><td>Acceptable — new listing may not appear in search/map for a few seconds</td></tr>
+    <tr><td>Write → Nginx cache expiry</td><td><b>Eventual</b></td><td>Up to 60s</td><td>Acceptable — other users may see old price for up to 60s</td></tr>
+    <tr><td>Write → Notification delivery</td><td><b>Eventual</b></td><td>Seconds to minutes</td><td>Acceptable — notifications are inherently async</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis down</td><td>All reads fall through to PG/ES. Latency increases. Rate limiting disabled.</td><td>Restart Redis. Cache rebuilds organically via read-through.</td></tr>
+    <tr><td>Elasticsearch down</td><td>Search, map, and autocomplete unavailable. Property pages, auth, favorites unaffected.</td><td>Restart ES. CDC syncer replays from last WAL LSN. Full reindex available.</td></tr>
+    <tr><td>CDC syncer crash</td><td>ES index falls behind PG. Search/map show stale data.</td><td>Restart syncer. Resumes from last committed WAL LSN.</td></tr>
+    <tr><td>Notification worker crash</td><td>Saved search notifications delayed. No data loss.</td><td>Restart. Worker resumes from Redis queue + last_notified timestamp.</td></tr>
+    <tr><td>Go API crash</td><td>Requests to that instance fail. Nginx routes to remaining instances.</td><td>Restart. Stateless — no recovery needed.</td></tr>
+    <tr><td>PostgreSQL down</td><td>All writes fail. Uncached reads fail. Cached reads continue.</td><td>Standard PG HA (streaming replication, pg_basebackup).</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 7 — DOCKER COMPOSE                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 7 services. The Go API rebuilds on code changes via Air live reload. All data stores are pre-configured with health checks so services wait for their dependencies.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: zillow
+      POSTGRES_PASSWORD: zillow_dev
+      POSTGRES_DB: zillow
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zillow"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Application Services ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://zillow:zillow_dev@postgres:5432/zillow?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  syncer:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      target: dev-syncer
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: "postgres://zillow:zillow_dev@postgres:5432/zillow?sslmode=disable"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  notifier:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+      target: dev-notifier
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: "postgres://zillow:zillow_dev@postgres:5432/zillow?sslmode=disable"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+      REDIS_URL: "redis://redis:6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ── Reverse Proxy / CDN ─────────────────────────
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:
+  esdata:</pre>
+
+<h3>Dockerfile.api (multi-stage for Go)</h3>
+<pre>
+# ── Dev stage: live reload with Air ────────────────
+FROM golang:1.22-alpine AS dev
+RUN go install github.com/air-verse/air@latest
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+CMD ["air", "-c", ".air.toml"]
+
+# ── Dev syncer stage ───────────────────────────────
+FROM dev AS dev-syncer
+CMD ["air", "-c", ".air.syncer.toml"]
+
+# ── Dev notifier stage ─────────────────────────────
+FROM dev AS dev-notifier
+CMD ["air", "-c", ".air.notifier.toml"]
+
+# ── Production build ───────────────────────────────
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /bin/server ./cmd/server
+RUN CGO_ENABLED=0 go build -o /bin/syncer ./cmd/syncer
+RUN CGO_ENABLED=0 go build -o /bin/notifier ./cmd/notifier
+
+FROM alpine:3.19 AS production
+RUN apk add --no-cache ca-certificates
+COPY --from=build /bin/server /bin/server
+COPY --from=build /bin/syncer /bin/syncer
+COPY --from=build /bin/notifier /bin/notifier
+ENTRYPOINT ["/bin/server"]</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser goes here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>PostgreSQL</td><td><code>:5432</code></td><td>Direct DB access (psql, pgAdmin, IDE)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+    <tr><td>Elasticsearch</td><td><code>:9200</code></td><td>Direct ES access (curl, Kibana)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed migrate test
+
+up:                              ## Start all services
+	docker compose up -d
+	@echo "Zillow clone running at http://localhost"
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+logs-api:                        ## Tail API server logs
+	docker compose logs -f api
+
+seed:                            ## Seed test data
+	bash scripts/seed.sh
+
+migrate:                         ## Run database migrations
+	bash scripts/migrate.sh
+
+es-index:                        ## Create Elasticsearch index
+	bash scripts/es-index.sh
+
+psql:                            ## Open psql shell
+	docker compose exec postgres psql -U zillow
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+test:                            ## Run Go tests
+	docker compose exec api go test ./...</pre>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Clone and start everything
+git clone &lt;repo&gt; && cd system-design-go/zillow
+make up-build                     # builds + starts all 7 services
+
+# 2. Wait for health checks (first run downloads images ~3 min)
+docker compose ps                 # all should show "healthy"
+
+# 3. Run migrations and create ES index
+make migrate
+make es-index
+
+# 4. Seed test data (sample properties across US metros)
+make seed
+
+# 5. Open in browser
+open http://localhost              # → Nginx → React app
+# API available at http://localhost/api and http://localhost:8080/api
+
+# 6. Develop with live reload
+#    - Edit Go files → Air rebuilds API in ~1s
+#    - Edit nginx config → docker compose restart nginx</pre>
+
+<h3>Testing Each Layer</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>What to Test</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>API endpoints</td><td><code>curl http://localhost:8080/api/properties/search?q=austin</code></td></tr>
+    <tr><td>Map clusters</td><td><code>curl "http://localhost:8080/api/properties/map?sw_lat=30.2&amp;sw_lng=-97.8&amp;ne_lat=30.4&amp;ne_lng=-97.6&amp;zoom=11"</code></td></tr>
+    <tr><td>Autocomplete</td><td><code>curl "http://localhost:8080/api/properties/suggest?q=123+main"</code></td></tr>
+    <tr><td>Nginx cache</td><td>Check <code>X-Cache-Status</code>: <code>curl -v http://localhost/api/properties/:id</code></td></tr>
+    <tr><td>Rate limiting</td><td><code>for i in $(seq 1 35); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/properties/search; done</code></td></tr>
+    <tr><td>Redis cache</td><td><code>make redis-cli</code> → <code>KEYS property:*</code></td></tr>
+    <tr><td>ES index</td><td><code>curl http://localhost:9200/properties/_count</code></td></tr>
+    <tr><td>PostGIS</td><td><code>make psql</code> → <code>SELECT ST_AsText(ST_MakePoint(-97.7, 30.3));</code></td></tr>
+    <tr><td>Auth flow</td><td>Register → login → use JWT to POST listing</td></tr>
+    <tr><td>Go tests</td><td><code>make test</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 8 — IMPLEMENTATION PHASES                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with PostgreSQL + PostGIS. Working API with live reload. Property CRUD and auth.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 7 services (PG+PostGIS, Redis, ES, API, syncer, notifier, Nginx)</li>
+    <li>Create <code>Dockerfile.api</code> (multi-stage: dev with Air, production)</li>
+    <li>Create <code>nginx/nginx.conf</code> with reverse proxy rules</li>
+    <li>Create <code>.air.toml</code>, <code>.air.syncer.toml</code>, <code>.air.notifier.toml</code></li>
+    <li>Create <code>Makefile</code> with convenience targets</li>
+    <li>Create <code>internal/config/config.go</code></li>
+    <li>Write migration SQL: users, properties (PostGIS), price_history, photos, saved_searches, favorites</li>
+    <li>Implement domain entities and repository interfaces</li>
+    <li>Implement PostgreSQL repositories for all entities</li>
+    <li>Implement services with direct repository calls</li>
+    <li>Implement HTTP handlers and JWT auth middleware with role check</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Test all CRUD endpoints with curl</li>
+    <li>Write <code>scripts/seed.sh</code> with sample properties across US metros</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Search (Elasticsearch)</h4>
+  <p>Full-text search, geo filtering, autocomplete. ES is already running in Docker Compose.</p>
+  <ol>
+    <li>Write <code>scripts/es-index.sh</code> to create index with mapping (geo_point, completion)</li>
+    <li>Implement <code>internal/repository/elasticsearch/search.go</code></li>
+    <li>Implement <code>internal/service/search.go</code></li>
+    <li>Implement <code>internal/handler/search.go</code> (search + suggest)</li>
+    <li>Build <code>cmd/syncer/main.go</code> for PostgreSQL → ES sync</li>
+    <li>Add faceted aggregations (price histogram, type counts, bed/bath)</li>
+    <li>Test: <code>curl "http://localhost:8080/api/properties/search?q=austin&amp;beds=3"</code></li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Map Browsing</h4>
+  <p>Cluster and pin queries for the interactive map. ES geo aggregations.</p>
+  <ol>
+    <li>Implement <code>internal/repository/elasticsearch/map.go</code> (geotile_grid + geo_bounding_box)</li>
+    <li>Implement <code>internal/service/map.go</code> with zoom-level branching</li>
+    <li>Implement <code>internal/handler/map.go</code></li>
+    <li>Add Redis caching for map queries (bounds+zoom hash, 30s TTL)</li>
+    <li>Test: <code>curl "http://localhost:8080/api/properties/map?sw_lat=30.2&amp;sw_lng=-97.8&amp;ne_lat=30.4&amp;ne_lng=-97.6&amp;zoom=11"</code></li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Price History &amp; Zestimate</h4>
+  <p>Append-only event log and nightly value estimation.</p>
+  <ol>
+    <li>Implement price history event creation on listing creation, price change, and status transition</li>
+    <li>Implement <code>handler/history.go</code> for the timeline endpoint</li>
+    <li>Implement Zestimate calculation in <code>service/property.go</code></li>
+    <li>Build a nightly cron job or goroutine to recompute estimates</li>
+    <li>Update the seed script to include price history events and estimates</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Saved Searches &amp; Notifications</h4>
+  <p>ES percolate matching and notification delivery.</p>
+  <ol>
+    <li>Implement saved search CRUD in handler/service/repository</li>
+    <li>Implement <code>internal/repository/elasticsearch/percolate.go</code></li>
+    <li>Register saved searches as ES percolate queries on creation</li>
+    <li>Build <code>cmd/notifier/main.go</code>: percolate new listings, dedup, queue, deliver</li>
+    <li>Implement favorites toggle (INSERT ON CONFLICT DELETE)</li>
+    <li>Test: create saved search → create matching listing → verify notification in logs</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Caching &amp; Rate Limiting</h4>
+  <p>Redis caching for property detail and map queries. Sliding window rate limiter.</p>
+  <ol>
+    <li>Implement <code>internal/cache/redis.go</code> with generic Get/Set/Delete</li>
+    <li>Add read-through caching to <code>PropertyService.Get</code></li>
+    <li>Add write-invalidation on price change and status update</li>
+    <li>Implement <code>internal/middleware/ratelimit.go</code> with sliding window</li>
+    <li>Add per-endpoint rate limits (general, map, listing creation)</li>
+    <li>Add <code>Cache-Control</code> and <code>X-RateLimit-*</code> headers</li>
+    <li>Tune Nginx <code>proxy_cache</code> TTLs</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Frontend (React + Leaflet)</h4>
+  <p>Full SPA with search, interactive map, property detail, and agent dashboard.</p>
+  <ol>
+    <li>Bootstrap with Vite + TypeScript in <code>web/</code></li>
+    <li>Build API client layer with Axios + JWT interceptor</li>
+    <li>Build auth flow (register, login, context provider)</li>
+    <li>Home page with search bar and autocomplete</li>
+    <li>Search results with filters, facets, and pagination</li>
+    <li>Interactive Leaflet map with cluster/pin rendering</li>
+    <li>Property detail page with photo gallery and price history timeline</li>
+    <li>Saved searches management page</li>
+    <li>Favorites list</li>
+    <li>Agent listing dashboard (create, edit, status transitions)</li>
+    <li>Responsive styling</li>
+    <li>Test full flow at <code>http://localhost</code></li>
+  </ol>
+</div>
+
+<h2>Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>DB driver</td><td>pgx</td><td>Best performance, native PostgreSQL types</td></tr>
+    <tr><td>Spatial queries</td><td>PostGIS + ES geo_point</td><td>PostGIS for source-of-truth writes; ES for search/map reads</td></tr>
+    <tr><td>Map clustering</td><td>ES geotile_grid</td><td>Server-side aggregation scales to millions of points</td></tr>
+    <tr><td>Price tracking</td><td>Append-only event log</td><td>Complete audit trail; no data loss from overwrites</td></tr>
+    <tr><td>Zestimate</td><td>Comp-based median $/sqft</td><td>Simple, interpretable, good enough for a demo; nightly batch</td></tr>
+    <tr><td>Saved search matching</td><td>ES percolate</td><td>Efficient O(1) per listing; scales to millions of saved searches</td></tr>
+    <tr><td>ES sync</td><td>CDC (WAL listener)</td><td>Consistency guarantee, no dual-write risk</td></tr>
+    <tr><td>Rate limiting</td><td>Sliding window</td><td>Good accuracy without per-request timestamps</td></tr>
+    <tr><td>Caching</td><td>Read-through + invalidate</td><td>Simple, predictable, avoids stale data</td></tr>
+    <tr><td>Frontend map</td><td>Leaflet + OSM</td><td>Open-source, no API key needed, well-maintained React bindings</td></tr>
+    <tr><td>Frontend state</td><td>TanStack Query</td><td>Server-state dominance, no Redux overhead</td></tr>
+    <tr><td>Auth</td><td>Stateless JWT with role</td><td>Simple, no session store; role claim enables agent/buyer distinction</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from infrastructure</td></tr>
+  </tbody>
+</table>
+</div>
