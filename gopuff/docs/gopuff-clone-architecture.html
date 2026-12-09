@@ -1,0 +1,2844 @@
+<meta charset="utf-8">
+<title>GoPuff Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #4338ca;
+  --accent-soft: #eef2ff;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #818cf8;
+    --accent-soft: #1e1b4b;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #818cf8;
+  --accent-soft: #1e1b4b;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>GoPuff Clone Architecture</h1>
+<p class="subtitle">Instant delivery from dark stores — React, Go, PostgreSQL + PostGIS, Redis, WebSocket, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL + PostGIS</span>
+  <span class="tag primary">Redis</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-catalog"><span class="num">4.1</span> Catalog &amp; Inventory</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-cart"><span class="num">4.2</span> Cart &amp; Checkout</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-fulfillment"><span class="num">4.3</span> Order Fulfillment</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-delivery"><span class="num">4.4</span> Delivery &amp; Tracking</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-inventory"><span class="num">5.1</span> Real-Time Inventory</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-cart"><span class="num">5.2</span> Cart &amp; Checkout</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-fulfillment"><span class="num">5.3</span> Order Fulfillment Pipeline</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-delivery"><span class="num">5.4</span> Delivery &amp; Tracking</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose &mdash; Local Dev Environment</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 1. REQUIREMENTS                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can browse the product catalog for my delivery area so I can see what's available.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register as a customer so I can place orders.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a customer,</span>
+  <span class="action">I can see which products are available at my nearest store with real-time stock counts.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a customer,</span>
+  <span class="action">I can add items to my cart, which reserves inventory for 15 minutes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a customer,</span>
+  <span class="action">I can check out and place an order with delivery to my address.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a customer,</span>
+  <span class="action">I can track my order in real time as it moves through picking, packing, and delivery.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a customer,</span>
+  <span class="action">I can see an estimated delivery time that updates as the order progresses.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a customer,</span>
+  <span class="action">I can view my order history and quickly reorder past orders.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a picker,</span>
+  <span class="action">I can see my assigned orders and mark each item as picked from the shelves.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a picker,</span>
+  <span class="action">I can flag items as out-of-stock during picking, triggering partial fulfillment.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a driver,</span>
+  <span class="action">I can go online/offline and see delivery assignments at my store.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a driver,</span>
+  <span class="action">I can mark orders as picked up from the store and delivered to the customer.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an admin,</span>
+  <span class="action">I can manage store inventory — add products, update quantities, and set prices.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an admin,</span>
+  <span class="action">I can view store performance metrics including orders per hour and average fulfillment time.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Catalog &amp; Inventory</h4>
+    <ul>
+      <li>Browse products by category with real-time availability from Redis</li>
+      <li>Store assignment via PostGIS geofencing (nearest dark store within delivery radius)</li>
+      <li>Per-store pricing and stock levels</li>
+      <li>Product search within assigned store catalog</li>
+      <li>Low-stock alerts for admin when inventory crosses threshold</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Cart &amp; Checkout</h4>
+    <ul>
+      <li>Cart lives in Redis with 15-minute TTL (soft reservation)</li>
+      <li>Adding to cart atomically decrements Redis inventory (HINCRBY)</li>
+      <li>Removing from cart restores reserved quantity</li>
+      <li>Checkout uses Lua script for atomic multi-item validation</li>
+      <li>Delivery address validated against store's delivery zone (PostGIS)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Order Fulfillment</h4>
+    <ul>
+      <li>Order state machine: PLACED → PICKING → PICKED → PACKED → DRIVER_ASSIGNED → OUT_FOR_DELIVERY → DELIVERED</li>
+      <li>Picker queue via Redis List (BRPOP for instant assignment)</li>
+      <li>Partial fulfillment when picker flags items as out-of-stock</li>
+      <li>Driver assignment from per-store available driver pool</li>
+      <li>Cancellation at any stage with inventory restoration</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Delivery &amp; Tracking</h4>
+    <ul>
+      <li>Real-time order status updates via WebSocket</li>
+      <li>Driver location tracking during delivery (Redis GEO)</li>
+      <li>Dynamic ETA estimation based on queue depth, pick time, and distance</li>
+      <li>Delivery confirmation with timestamp</li>
+      <li>Order history with reorder capability</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Browse catalog &lt; 50ms (Redis HGETALL for availability)</li>
+      <li>Add to cart &lt; 10ms (single Redis HINCRBY)</li>
+      <li>Checkout &lt; 200ms (Lua script + PostgreSQL INSERT)</li>
+      <li>Order status push &lt; 100ms (Redis Pub/Sub → WebSocket)</li>
+      <li>Redis single-thread handles 100K+ ops/sec</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Cart operations: 60/min per customer</li>
+      <li>Catalog browse: 200/min per user</li>
+      <li>Checkout: 5/min per customer (prevent duplicate orders)</li>
+      <li>Sliding window counter (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers and HTTP 429 when exceeded</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Data naturally partitioned by store — one Redis hash per store</li>
+      <li>Stateless API servers behind Nginx</li>
+      <li>WebSocket servers scale horizontally with Redis Pub/Sub</li>
+      <li>No cross-store queries — each store is self-contained</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>Redis AOF + RDB persistence for sub-second durability</li>
+      <li>PostgreSQL as durable source of truth</li>
+      <li>Write-behind sync: Redis → PostgreSQL every 30 seconds</li>
+      <li>Lua scripts guarantee atomic multi-item checkout (no overselling)</li>
+      <li>Compensating transactions restore inventory on checkout failure</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Customers</td><td>~200K</td><td>JWT stateless — no session store needed</td></tr>
+        <tr><td>Dark stores</td><td>~50</td><td>Each store gets its own Redis hash — natural partitioning</td></tr>
+        <tr><td>SKUs per store</td><td>~5,000</td><td>Fits in a single Redis hash (~200KB per store)</td></tr>
+        <tr><td>Concurrent orders</td><td>~500</td><td>~10 per store avg — well within Redis capacity</td></tr>
+        <tr><td>Peak orders/hour</td><td>~2,000</td><td>~0.6/sec — PostgreSQL handles easily</td></tr>
+        <tr><td>Cart operations</td><td>~10K/min peak</td><td>Redis HINCRBY at ~167/sec — trivial load</td></tr>
+        <tr><td>Inventory checks</td><td>~50K/min peak</td><td>Redis HGETALL at ~833/sec — well under capacity</td></tr>
+        <tr><td>Delivery radius</td><td>5–10 km</td><td>PostGIS ST_DWithin for store assignment</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 2. CORE ENTITIES                                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User — PostgreSQL</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span><span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">phone</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">role</span><span class="field-type">ENUM(customer,picker,driver,admin)</span></div>
+      <div class="field"><span class="field-name fk">store_id</span><span class="field-type">UUID FK nullable</span></div>
+      <div class="field"><span class="field-name">avatar_url</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">default_lat</span><span class="field-type">FLOAT8</span></div>
+      <div class="field"><span class="field-name">default_lng</span><span class="field-type">FLOAT8</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">store_id set for picker/driver roles only</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Store — PostgreSQL</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">address</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">location</span><span class="field-type">GEOGRAPHY(POINT)</span></div>
+      <div class="field"><span class="field-name">delivery_zone</span><span class="field-type">GEOGRAPHY(POLYGON)</span></div>
+      <div class="field"><span class="field-name">delivery_radius_km</span><span class="field-type">FLOAT8</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">opens_at</span><span class="field-type">TIME</span></div>
+      <div class="field"><span class="field-name">closes_at</span><span class="field-type">TIME</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostGIS GIST index on delivery_zone</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Product — PostgreSQL</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">category</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">image_url</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">weight_grams</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Global catalog — shared across all stores</div>
+  </div>
+
+  <div class="entity-card">
+    <header>StoreProduct — PostgreSQL + Redis</header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">store_id</span><span class="field-type">UUID FK (PK)</span></div>
+      <div class="field"><span class="field-name fk">product_id</span><span class="field-type">UUID FK (PK)</span></div>
+      <div class="field"><span class="field-name">price_cents</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">quantity</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">is_available</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">aisle_location</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PK(store_id, product_id) · Quantity mirrored in Redis hash</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Cart — Redis Only</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">cart:{customer_id}</span><span class="field-type">HASH</span></div>
+      <div class="field"><span class="field-name">product_id → qty</span><span class="field-type">field → value</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">cart_meta:{customer_id}</span><span class="field-type">HASH</span></div>
+      <div class="field"><span class="field-name">store_id</span><span class="field-type">field</span></div>
+    </div>
+    <div class="constraint">15-minute TTL · Not persisted to PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Order — PostgreSQL</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">customer_id</span><span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">store_id</span><span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">status</span><span class="field-type">ENUM(state machine)</span></div>
+      <div class="field"><span class="field-name">delivery_address</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">delivery_lat/lng</span><span class="field-type">FLOAT8</span></div>
+      <div class="field"><span class="field-name fk">picker_id</span><span class="field-type">UUID FK nullable</span></div>
+      <div class="field"><span class="field-name fk">driver_id</span><span class="field-type">UUID FK nullable</span></div>
+      <div class="field"><span class="field-name">estimated_delivery_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">subtotal_cents</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">delivery_fee_cents</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">total_cents</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">placed_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">picked_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">packed_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">dispatched_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">delivered_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">cancelled_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">cancel_reason</span><span class="field-type">TEXT</span></div>
+    </div>
+    <div class="constraint">IDX(customer_id, placed_at DESC) · IDX(store_id, status)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>OrderItem — PostgreSQL</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">order_id</span><span class="field-type">UUID FK CASCADE</span></div>
+      <div class="field"><span class="field-name fk">product_id</span><span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">quantity</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">price_cents</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">picked_quantity</span><span class="field-type">INTEGER</span></div>
+    </div>
+    <div class="constraint">picked_quantity tracks partial fulfillment</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+┌──────────┐     ┌───────────────┐     ┌───────────┐
+│   User   │────▶│    Store      │◀────│  Product   │
+│  (PG)    │     │   (PG+GIS)   │     │   (PG)    │
+│          │     │               │     │           │
+│ customer │     │ dark store    │     │ global    │
+│ picker   │     │ delivery_zone │     │ catalog   │
+│ driver   │     │ hours         │     │           │
+│ admin    │     └───────┬───────┘     └─────┬─────┘
+└────┬─────┘             │                   │
+     │            ┌──────┴───────┐           │
+     │            │ StoreProduct │───────────┘
+     │            │  (PG+Redis)  │
+     │            │ price, qty   │  ◀── quantity mirrored in Redis
+     │            │ aisle_loc    │      inventory:{store_id} hash
+     │            └──────────────┘
+     │
+     ├────▶ ┌─────────────┐     ┌─────────────┐
+     │      │    Order    │────▶│  OrderItem  │
+     │      │    (PG)     │     │    (PG)     │
+     │      │ state mach  │     │ qty, price  │
+     │      │ timestamps  │     │ picked_qty  │
+     │      └─────────────┘     └─────────────┘
+     │
+     └────▶ ┌─────────────────────────────────┐
+            │        Cart (Redis ONLY)         │
+            │  cart:{customer_id} → HASH       │
+            │  cart_meta:{customer_id} → HASH  │
+            │  15-min TTL · ephemeral          │
+            └─────────────────────────────────┘
+</div>
+
+<h3>Key Design Decisions</h3>
+<ul>
+  <li><strong>Cart lives ONLY in Redis</strong> — it's ephemeral, high-frequency (add/remove constantly), and has a natural TTL. No PostgreSQL writes for abandoned carts.</li>
+  <li><strong>Inventory dual-write: Redis (hot) + PostgreSQL (cold)</strong> — Redis for real-time atomic operations during cart/checkout; PostgreSQL as durable source of truth. Write-behind sync every 30 seconds.</li>
+  <li><strong>Store assignment is determined once</strong> — when a customer provides their address, we assign the nearest store and show only that store's catalog. No cross-store queries.</li>
+  <li><strong>Per-store partitioning</strong> — each store has its own Redis hash (<code>inventory:{store_id}</code>), its own picker queue, its own driver pool. Natural data isolation.</li>
+</ul>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 3. API DESIGN                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="api">3. API Design</h2>
+
+<p>REST API with JWT authentication. Roles: <code>customer</code>, <code>picker</code>, <code>driver</code>, <code>admin</code>. WebSocket for real-time order tracking.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/register</span>
+    <span class="endpoint-desc">— Register with email, password, name, phone</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/login</span>
+    <span class="endpoint-desc">— Returns JWT with role claim</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Store</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/stores/nearest?lat=&amp;lng=</span>
+    <span class="endpoint-desc">— Find nearest dark store for customer address</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Catalog</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/catalog?store_id=&amp;category=&amp;search=</span>
+    <span class="endpoint-desc">— Browse products with real-time availability from Redis</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/catalog/:productId?store_id=</span>
+    <span class="endpoint-desc">— Product detail with live stock count</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Cart (Customer)</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/cart</span>
+    <span class="endpoint-desc">— Get cart contents with current prices</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/cart/items</span>
+    <span class="endpoint-desc">— Add item to cart (Redis HINCRBY reservation)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/cart/items/:productId</span>
+    <span class="endpoint-desc">— Update quantity in cart</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/cart/items/:productId</span>
+    <span class="endpoint-desc">— Remove from cart (release reservation)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Orders (Customer)</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/orders</span>
+    <span class="endpoint-desc">— Checkout: Lua atomic decrement → PG insert → picker queue</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/orders/:id</span>
+    <span class="endpoint-desc">— Order details with current status and ETA</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/orders/active</span>
+    <span class="endpoint-desc">— Current active order (if any)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/orders/history?cursor=</span>
+    <span class="endpoint-desc">— Paginated order history</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/orders/:id/cancel</span>
+    <span class="endpoint-desc">— Cancel order (restore inventory)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Picker</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/picker/orders</span>
+    <span class="endpoint-desc">— Current assigned order (BRPOP from queue)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/picker/orders/:id/pick-item</span>
+    <span class="endpoint-desc">— Mark item as picked (body: {product_id, picked_qty})</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/picker/orders/:id/out-of-stock</span>
+    <span class="endpoint-desc">— Flag item unavailable (partial fulfillment)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/picker/orders/:id/complete-pick</span>
+    <span class="endpoint-desc">— All items picked → status PICKED</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Driver</h4>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/driver/status</span>
+    <span class="endpoint-desc">— Go online/offline (body: {online: true/false})</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/driver/orders</span>
+    <span class="endpoint-desc">— Current delivery assignment</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/driver/orders/:id/pickup</span>
+    <span class="endpoint-desc">— Mark order picked up from store</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/driver/orders/:id/deliver</span>
+    <span class="endpoint-desc">— Mark order delivered to customer</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/driver/location</span>
+    <span class="endpoint-desc">— Update driver GPS position (every 10s)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Admin</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/admin/inventory</span>
+    <span class="endpoint-desc">— Bulk update inventory (Redis + PostgreSQL)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/admin/stores/:id/metrics</span>
+    <span class="endpoint-desc">— Store performance: orders/hour, avg fulfillment time</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>WebSocket</h4>
+  <div class="endpoint">
+    <span class="method ws">WS</span>
+    <span class="endpoint-path">/ws</span>
+    <span class="endpoint-desc">— Real-time order tracking + driver location push</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 4. HIGH-LEVEL DESIGN                                            -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="hld">4. High-Level Design</h2>
+
+<h3>System Architecture</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 680" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .redis-box { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="130" class="section-label">Edge / Proxy</text>
+  <line x1="120" y1="126" x2="860" y2="126" class="section-line"/>
+
+  <text x="20" y="240" class="section-label">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line"/>
+
+  <text x="20" y="420" class="section-label">Data Stores</text>
+  <line x1="115" y1="416" x2="860" y2="416" class="section-line"/>
+
+  <text x="20" y="580" class="section-label">Background</text>
+  <line x1="115" y1="576" x2="860" y2="576" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="230" y="44" width="180" height="52" class="box client-box"/>
+  <text x="320" y="66" class="label-bold">React SPA</text>
+  <text x="320" y="82" class="label-sm">Customer · Picker · Driver</text>
+
+  <rect x="480" y="44" width="180" height="52" class="box client-box"/>
+  <text x="570" y="66" class="label-bold">Admin Dashboard</text>
+  <text x="570" y="82" class="label-sm">Inventory · Metrics</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">Reverse proxy · Static files</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrows: Client → Nginx -->
+  <line x1="320" y1="96" x2="400" y2="138" class="arrow"/>
+  <line x1="570" y1="96" x2="490" y2="138" class="arrow"/>
+
+  <!-- Application Tier -->
+  <rect x="200" y="252" width="240" height="52" class="box api-box"/>
+  <text x="320" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="320" y="290" class="label-sm">:8080</text>
+
+  <rect x="500" y="252" width="240" height="52" class="box api-box"/>
+  <text x="620" y="274" class="label-bold">Go WebSocket Server</text>
+  <text x="620" y="290" class="label-sm">:8081</text>
+
+  <!-- Arrows: Nginx → Servers -->
+  <line x1="400" y1="200" x2="340" y2="250" class="arrow"/>
+  <text x="340" y="228" class="label-xs">/api/*</text>
+  <line x1="480" y1="200" x2="580" y2="250" class="arrow"/>
+  <text x="560" y="228" class="label-xs">/ws</text>
+
+  <!-- Middleware chain -->
+  <rect x="200" y="318" width="100" height="32" class="box svc-box"/>
+  <text x="250" y="338" class="label-sm">Rate Limiter</text>
+
+  <rect x="314" y="318" width="100" height="32" class="box svc-box"/>
+  <text x="364" y="338" class="label-sm">Auth (JWT)</text>
+
+  <!-- Arrow between middleware -->
+  <line x1="300" y1="334" x2="312" y2="334" class="arrow"/>
+
+  <!-- Service boxes row -->
+  <rect x="60" y="366" width="110" height="32" class="box svc-box"/>
+  <text x="115" y="386" class="label-sm">Catalog Svc</text>
+
+  <rect x="185" y="366" width="100" height="32" class="box svc-box"/>
+  <text x="235" y="386" class="label-sm">Cart Svc</text>
+
+  <rect x="300" y="366" width="100" height="32" class="box svc-box"/>
+  <text x="350" y="386" class="label-sm">Order Svc</text>
+
+  <rect x="415" y="366" width="120" height="32" class="box svc-box"/>
+  <text x="475" y="386" class="label-sm">Fulfillment Svc</text>
+
+  <rect x="550" y="366" width="110" height="32" class="box svc-box"/>
+  <text x="605" y="386" class="label-sm">Delivery Svc</text>
+
+  <rect x="675" y="366" width="100" height="32" class="box svc-box"/>
+  <text x="725" y="386" class="label-sm">Auth Svc</text>
+
+  <!-- Data Stores — Redis prominent -->
+  <rect x="300" y="435" width="280" height="80" class="box redis-box"/>
+  <text x="440" y="460" class="label-bold">Redis</text>
+  <text x="440" y="476" class="label-xs">Inventory hashes · Cart · Queues</text>
+  <text x="440" y="490" class="label-xs">Pub/Sub · Driver GEO · Rate limits</text>
+  <text x="440" y="504" class="label-sm">:6379</text>
+
+  <rect x="60" y="440" width="200" height="70" class="box store-box"/>
+  <text x="160" y="466" class="label-bold">PostgreSQL + PostGIS</text>
+  <text x="160" y="482" class="label-xs">Source of truth · Geofencing</text>
+  <text x="160" y="498" class="label-sm">:5432</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="115" y1="398" x2="140" y2="438" class="arrow"/>
+  <line x1="235" y1="398" x2="380" y2="433" class="arrow"/>
+  <line x1="350" y1="398" x2="400" y2="433" class="arrow"/>
+  <line x1="475" y1="398" x2="460" y2="433" class="arrow"/>
+  <line x1="605" y1="398" x2="500" y2="433" class="arrow"/>
+  <line x1="350" y1="398" x2="160" y2="438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- WebSocket → Redis Pub/Sub -->
+  <line x1="620" y1="304" x2="560" y2="433" class="arrow-data"/>
+  <text x="610" y="380" class="label-xs">Pub/Sub</text>
+
+  <!-- Background Workers -->
+  <rect x="100" y="592" width="260" height="48" class="box worker-box"/>
+  <text x="230" y="612" class="label-bold">Inventory Sync Worker</text>
+  <text x="230" y="628" class="label-xs">Redis → PostgreSQL · every 30s</text>
+
+  <rect x="420" y="592" width="260" height="48" class="box worker-box"/>
+  <text x="550" y="612" class="label-bold">Cart Expiry Handler</text>
+  <text x="550" y="628" class="label-xs">Restores inventory on cart TTL expiry</text>
+
+  <!-- Arrows: Workers → Stores -->
+  <path d="M230,592 L230,530 Q230,520 200,515 L200,510" class="arrow-data"/>
+  <text x="260" y="556" class="label-xs">Write-behind</text>
+  <path d="M300,616 L380,616 Q400,616 440,530 L440,515" class="arrow-data"/>
+  <text x="420" y="558" class="label-xs">HINCRBY restore</text>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (browse catalog): Customer → Nginx → Go API → rate limiter → handler calls Catalog Svc → service reads product data from PostgreSQL + stock counts from Redis HGETALL <code>inventory:{store_id}</code> → merges availability into product response → returns.</p>
+<p><strong>Write path</strong> (add to cart): Customer → Nginx → Go API → auth middleware → Cart Svc → Redis HINCRBY <code>inventory:{store_id}</code> product_id -1 → check result >= 0 → Redis HSET <code>cart:{customer_id}</code> → EXPIRE 15min → returns. Entirely Redis — no PostgreSQL hit.</p>
+<p><strong>Checkout path</strong>: Customer → Go API → Cart Svc reads cart from Redis → Order Svc executes Lua script on Redis (atomic multi-item validation + decrement) → on success: PostgreSQL INSERT order + items → Redis LPUSH <code>picker_queue:{store_id}</code> → Redis DEL cart → Redis PUBLISH order status → WebSocket pushes to customer.</p>
+<p><strong>Fulfillment path</strong>: Picker calls BRPOP on <code>picker_queue:{store_id}</code> → gets order → picks items → marks complete → order status PACKED → Redis SPOP from <code>available_drivers:{store_id}</code> → driver assigned → WebSocket pushes to customer at each step.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Redis</strong></td><td>Real-time inventory, cart, picker/driver queues, Pub/Sub, rate limits</td><td>Atomic HINCRBY for inventory; Lua scripts for multi-item checkout; BRPOP for instant picker assignment; 100K+ ops/sec</td></tr>
+    <tr><td><strong>PostgreSQL + PostGIS</strong></td><td>Durable source of truth, geofencing, order history</td><td>ACID transactions for orders; PostGIS for delivery zone containment; reliable persistence</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, HTTP handlers</td><td>Stateless — horizontally scalable; orchestrates Redis + PostgreSQL</td></tr>
+    <tr><td><strong>Go WebSocket Server</strong></td><td>Real-time order tracking, driver location push</td><td>Persistent connections; Redis Pub/Sub for multi-instance broadcasting</td></tr>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static files</td><td>Routes /api/* to API, /ws to WebSocket; serves React build</td></tr>
+    <tr><td><strong>Inventory Sync Worker</strong></td><td>Write-behind: Redis → PostgreSQL every 30s</td><td>Keeps PostgreSQL in sync without blocking hot path</td></tr>
+    <tr><td><strong>Cart Expiry Handler</strong></td><td>Restores inventory when cart TTL expires</td><td>Prevents inventory from being held by abandoned carts</td></tr>
+    <tr><td><strong>React SPA</strong></td><td>Customer, picker, and driver views</td><td>Role-based routing; WebSocket for real-time updates</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- Per-requirement component views -->
+
+<h3 id="hld-catalog">4.1 Catalog &amp; Inventory — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-ci); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-di); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-ci" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-di" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React SPA</text>
+  <text x="80" y="52" class="h-sub">browse catalog</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="100" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Go API</text>
+  <text x="220" y="52" class="h-sub">Catalog Svc</text>
+
+  <line x1="270" y1="42" x2="298" y2="42" class="h-arr"/>
+
+  <rect x="300" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="370" y="38" class="h-label">PostgreSQL</text>
+  <text x="370" y="52" class="h-sub">products + prices</text>
+
+  <line x1="220" y1="64" x2="220" y2="108" class="h-arr"/>
+
+  <rect x="150" y="110" width="140" height="44" class="h-box h-active"/>
+  <text x="220" y="128" class="h-label">Redis</text>
+  <text x="220" y="142" class="h-sub">inventory:{store_id}</text>
+
+  <line x1="220" y1="154" x2="220" y2="188" class="h-arr"/>
+
+  <rect x="130" y="190" width="180" height="44" class="h-box h-active"/>
+  <text x="220" y="208" class="h-label">Merged Response</text>
+  <text x="220" y="222" class="h-sub">product + availability</text>
+
+  <!-- Store assignment path -->
+  <rect x="500" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="570" y="38" class="h-label">PostGIS</text>
+  <text x="570" y="52" class="h-sub">ST_Contains(zone, pt)</text>
+
+  <rect x="500" y="110" width="140" height="44" class="h-box h-active"/>
+  <text x="570" y="128" class="h-label">Store Assignment</text>
+  <text x="570" y="142" class="h-sub">nearest dark store</text>
+
+  <line x1="570" y1="64" x2="570" y2="108" class="h-arr"/>
+</svg>
+</div>
+
+<h3 id="hld-cart">4.2 Cart &amp; Checkout — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .c-box { rx: 8; ry: 8; stroke-width: 2; }
+    .c-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .c-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .c-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .c-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-cc); }
+  </style>
+  <defs>
+    <marker id="ah-cc" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Add to cart flow -->
+  <rect x="20" y="20" width="120" height="40" class="c-box c-active"/>
+  <text x="80" y="38" class="c-label">Add to Cart</text>
+  <text x="80" y="50" class="c-sub">POST /cart/items</text>
+
+  <line x1="140" y1="40" x2="168" y2="40" class="c-arr"/>
+
+  <rect x="170" y="20" width="130" height="40" class="c-box c-active"/>
+  <text x="235" y="38" class="c-label">Redis HINCRBY</text>
+  <text x="235" y="50" class="c-sub">inventory -1</text>
+
+  <line x1="300" y1="40" x2="328" y2="40" class="c-arr"/>
+
+  <rect x="330" y="20" width="120" height="40" class="c-box c-active"/>
+  <text x="390" y="38" class="c-label">Redis HSET</text>
+  <text x="390" y="50" class="c-sub">cart:{cust_id}</text>
+
+  <line x1="450" y1="40" x2="478" y2="40" class="c-arr"/>
+
+  <rect x="480" y="20" width="120" height="40" class="c-box c-active"/>
+  <text x="540" y="38" class="c-label">EXPIRE 15m</text>
+  <text x="540" y="50" class="c-sub">TTL reservation</text>
+
+  <!-- Checkout flow -->
+  <rect x="20" y="100" width="120" height="40" class="c-box c-active"/>
+  <text x="80" y="118" class="c-label">Checkout</text>
+  <text x="80" y="130" class="c-sub">POST /orders</text>
+
+  <line x1="140" y1="120" x2="168" y2="120" class="c-arr"/>
+
+  <rect x="170" y="100" width="130" height="40" class="c-box c-active"/>
+  <text x="235" y="118" class="c-label">Lua Script</text>
+  <text x="235" y="130" class="c-sub">atomic validate+decr</text>
+
+  <line x1="300" y1="120" x2="328" y2="120" class="c-arr"/>
+
+  <rect x="330" y="100" width="130" height="40" class="c-box c-active"/>
+  <text x="395" y="118" class="c-label">PG INSERT</text>
+  <text x="395" y="130" class="c-sub">order + items</text>
+
+  <line x1="460" y1="120" x2="488" y2="120" class="c-arr"/>
+
+  <rect x="490" y="100" width="130" height="40" class="c-box c-active"/>
+  <text x="555" y="118" class="c-label">Redis LPUSH</text>
+  <text x="555" y="130" class="c-sub">picker_queue</text>
+
+  <!-- Failure path -->
+  <rect x="330" y="180" width="130" height="40" class="c-box c-active"/>
+  <text x="395" y="198" class="c-label">PG Fails?</text>
+  <text x="395" y="210" class="c-sub">compensating txn</text>
+
+  <line x1="395" y1="140" x2="395" y2="178" class="c-arr"/>
+
+  <rect x="490" y="180" width="150" height="40" class="c-box c-active"/>
+  <text x="565" y="198" class="c-label">Lua Restore</text>
+  <text x="565" y="210" class="c-sub">HINCRBY +qty (rollback)</text>
+
+  <line x1="460" y1="200" x2="488" y2="200" class="c-arr"/>
+</svg>
+</div>
+
+<h3 id="hld-fulfillment">4.3 Order Fulfillment — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 240" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .f-box { rx: 8; ry: 8; stroke-width: 2; }
+    .f-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .f-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .f-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .f-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-ff); }
+  </style>
+  <defs>
+    <marker id="ah-ff" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Pipeline: Order → Picker Queue → Picker → Packing → Driver Queue → Driver → Delivered -->
+  <rect x="20" y="30" width="90" height="50" class="f-box f-active"/>
+  <text x="65" y="50" class="f-label">PLACED</text>
+  <text x="65" y="65" class="f-sub">PG INSERT</text>
+
+  <line x1="110" y1="55" x2="128" y2="55" class="f-arr"/>
+
+  <rect x="130" y="30" width="100" height="50" class="f-box f-active"/>
+  <text x="180" y="50" class="f-label">Picker Queue</text>
+  <text x="180" y="65" class="f-sub">Redis LPUSH</text>
+
+  <line x1="230" y1="55" x2="248" y2="55" class="f-arr"/>
+
+  <rect x="250" y="30" width="100" height="50" class="f-box f-active"/>
+  <text x="300" y="50" class="f-label">PICKING</text>
+  <text x="300" y="65" class="f-sub">BRPOP assign</text>
+
+  <line x1="350" y1="55" x2="368" y2="55" class="f-arr"/>
+
+  <rect x="370" y="30" width="90" height="50" class="f-box f-active"/>
+  <text x="415" y="50" class="f-label">PACKED</text>
+  <text x="415" y="65" class="f-sub">bag items</text>
+
+  <line x1="460" y1="55" x2="478" y2="55" class="f-arr"/>
+
+  <rect x="480" y="30" width="100" height="50" class="f-box f-active"/>
+  <text x="530" y="50" class="f-label">Driver Queue</text>
+  <text x="530" y="65" class="f-sub">Redis LPUSH</text>
+
+  <line x1="580" y1="55" x2="598" y2="55" class="f-arr"/>
+
+  <rect x="600" y="30" width="120" height="50" class="f-box f-active"/>
+  <text x="660" y="50" class="f-label">DELIVERING</text>
+  <text x="660" y="65" class="f-sub">driver assigned</text>
+
+  <!-- WebSocket notifications -->
+  <rect x="250" y="140" width="260" height="40" class="f-box f-active"/>
+  <text x="380" y="158" class="f-label">WebSocket → Customer</text>
+  <text x="380" y="170" class="f-sub">status push at every transition</text>
+
+  <line x1="65" y1="80" x2="300" y2="138" class="f-arr" style="stroke-dasharray: 5 3;"/>
+  <line x1="300" y1="80" x2="340" y2="138" class="f-arr" style="stroke-dasharray: 5 3;"/>
+  <line x1="415" y1="80" x2="380" y2="138" class="f-arr" style="stroke-dasharray: 5 3;"/>
+  <line x1="660" y1="80" x2="460" y2="138" class="f-arr" style="stroke-dasharray: 5 3;"/>
+</svg>
+</div>
+
+<h3 id="hld-delivery">4.4 Delivery &amp; Tracking — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 240" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .d-box { rx: 8; ry: 8; stroke-width: 2; }
+    .d-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .d-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .d-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .d-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-dd); }
+  </style>
+  <defs>
+    <marker id="ah-dd" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Driver location flow -->
+  <rect x="20" y="20" width="120" height="44" class="d-box d-active"/>
+  <text x="80" y="38" class="d-label">Driver App</text>
+  <text x="80" y="52" class="d-sub">GPS every 10s</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="d-arr"/>
+
+  <rect x="170" y="20" width="120" height="44" class="d-box d-active"/>
+  <text x="230" y="38" class="d-label">Go API</text>
+  <text x="230" y="52" class="d-sub">POST /location</text>
+
+  <line x1="290" y1="42" x2="318" y2="42" class="d-arr"/>
+
+  <rect x="320" y="20" width="140" height="44" class="d-box d-active"/>
+  <text x="390" y="38" class="d-label">Redis GEO</text>
+  <text x="390" y="52" class="d-sub">GEOADD drivers:loc</text>
+
+  <line x1="460" y1="42" x2="488" y2="42" class="d-arr"/>
+
+  <rect x="490" y="20" width="130" height="44" class="d-box d-active"/>
+  <text x="555" y="38" class="d-label">Redis PUBLISH</text>
+  <text x="555" y="52" class="d-sub">order:{id}:status</text>
+
+  <line x1="555" y1="64" x2="555" y2="98" class="d-arr"/>
+
+  <rect x="490" y="100" width="130" height="44" class="d-box d-active"/>
+  <text x="555" y="118" class="d-label">WebSocket Srv</text>
+  <text x="555" y="132" class="d-sub">push to customer</text>
+
+  <line x1="555" y1="144" x2="555" y2="178" class="d-arr"/>
+
+  <rect x="490" y="180" width="130" height="44" class="d-box d-active"/>
+  <text x="555" y="198" class="d-label">Customer App</text>
+  <text x="555" y="212" class="d-sub">live driver on map</text>
+
+  <!-- ETA -->
+  <rect x="170" y="120" width="180" height="44" class="d-box d-active"/>
+  <text x="260" y="138" class="d-label">ETA Calculator</text>
+  <text x="260" y="152" class="d-sub">queue_depth + distance / speed</text>
+
+  <line x1="350" y1="142" x2="488" y2="120" class="d-arr" style="stroke-dasharray: 5 3;"/>
+</svg>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5. DEEP DIVES                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<div class="deep-dive-intro">
+  <a class="dd-link" href="#dd-inventory">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Real-Time Inventory</span><br><span class="dd-desc">Redis hashes, Lua scripts, write-behind sync</span></span>
+  </a>
+  <a class="dd-link" href="#dd-cart">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Cart &amp; Checkout</span><br><span class="dd-desc">Ephemeral cart, TTL reservation, atomic checkout</span></span>
+  </a>
+  <a class="dd-link" href="#dd-fulfillment">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Order Fulfillment</span><br><span class="dd-desc">Picker queues, driver pool, state machine</span></span>
+  </a>
+  <a class="dd-link" href="#dd-delivery">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Delivery &amp; Tracking</span><br><span class="dd-desc">WebSocket, ETA estimation, driver location</span></span>
+  </a>
+  <a class="dd-link" href="#dd-architecture">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Hexagonal layout, Redis key design, file tree</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 REAL-TIME INVENTORY                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-inventory">5.1 Real-Time Inventory Management</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Catalog &amp; Inventory</b> — Real-time stock counts, per-store availability, low-stock alerts</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Browse catalog &lt; 50ms with Redis HGETALL</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — No overselling via atomic HINCRBY; write-behind sync for durability</li>
+  </ul>
+</div>
+
+<p>This is the core system design lesson of the GoPuff clone: using <strong>Redis as a first-class real-time inventory store</strong>, not just a cache. Each dark store's inventory is a Redis hash where the key is <code>inventory:{store_id}</code> and each field is a product_id mapping to its current quantity. All inventory operations — stock checks, reservations, decrements — hit Redis first. PostgreSQL is the durable source of truth, synchronized via a write-behind worker.</p>
+
+<h4>Redis Data Structures for Inventory</h4>
+
+<pre>
+<strong># Per-store inventory (Redis Hash)</strong>
+HSET inventory:store_42 product_101 50    # 50 units of product 101
+HSET inventory:store_42 product_102 30    # 30 units of product 102
+HSET inventory:store_42 product_103 12    # 12 units of product 103
+
+<strong># Check stock for a single product</strong>
+HGET inventory:store_42 product_101       # → "50"
+
+<strong># Check stock for all products (catalog browse)</strong>
+HGETALL inventory:store_42                # → {product_101: "50", product_102: "30", ...}
+
+<strong># Reserve 1 unit (atomic decrement)</strong>
+HINCRBY inventory:store_42 product_101 -1 # → 49 (success: result >= 0)
+
+<strong># If result < 0, item is out of stock — rollback immediately</strong>
+HINCRBY inventory:store_42 product_101 1  # → 50 (restored)
+
+<strong># Reserve multiple units</strong>
+HINCRBY inventory:store_42 product_101 -3 # → 47 (reserve 3 units)
+</pre>
+
+<p>Why HINCRBY is the perfect primitive: it's O(1), executes atomically (no race conditions), and returns the new value so we can immediately check if the result went negative. No locks, no retries, no contention — even at 100K operations per second.</p>
+
+<h4>Multi-Item Atomic Checkout — Lua Script</h4>
+
+<p>The critical path is checkout: when a customer has 5 items in their cart, we must decrement all 5 atomically. If any item is out of stock, none should be decremented. Redis Lua scripts execute atomically — the server processes the entire script without interleaving other commands.</p>
+
+<pre>
+<strong>-- checkout.lua: Atomic multi-item inventory validation + decrement</strong>
+-- KEYS[1] = inventory:{store_id}
+-- ARGV = product_id1, qty1, product_id2, qty2, ...
+-- Returns: {1} on success, {0, failed_product_id} on insufficient stock
+
+local inv_key = KEYS[1]
+local items = {}
+
+-- Phase 1: Validate all items have sufficient stock
+for i = 1, #ARGV, 2 do
+  local product_id = ARGV[i]
+  local requested_qty = tonumber(ARGV[i + 1])
+  local current_stock = tonumber(redis.call('HGET', inv_key, product_id) or '0')
+
+  if current_stock < requested_qty then
+    -- Insufficient stock — fail fast, no partial decrement
+    return {0, product_id, tostring(current_stock)}
+  end
+
+  table.insert(items, {product_id, requested_qty})
+end
+
+-- Phase 2: All items validated — decrement atomically
+for _, item in ipairs(items) do
+  redis.call('HINCRBY', inv_key, item[1], -item[2])
+end
+
+return {1}
+</pre>
+
+<p>This two-phase approach (validate all, then decrement all) guarantees that either the entire cart is fulfilled or nothing changes. The Lua script executes atomically in Redis's single-threaded event loop — no other command can interleave between the validation and decrement phases.</p>
+
+<h4>Go Integration</h4>
+
+<pre>
+func (s *InventoryService) AtomicCheckout(ctx context.Context, storeID uuid.UUID,
+    items []CartItem) (bool, string, error) {
+
+    // Build ARGV: product_id1, qty1, product_id2, qty2, ...
+    args := make([]interface{}, 0, len(items)*2)
+    for _, item := range items {
+        args = append(args, item.ProductID.String(), item.Quantity)
+    }
+
+    result, err := s.redis.EvalSha(ctx, s.checkoutScriptSHA,
+        []string{fmt.Sprintf("inventory:%s", storeID)},
+        args...,
+    ).Result()
+    if err != nil {
+        return false, "", fmt.Errorf("checkout script failed: %w", err)
+    }
+
+    arr := result.([]interface{})
+    success := arr[0].(int64)
+    if success == 0 {
+        failedProduct := arr[1].(string)
+        return false, failedProduct, nil
+    }
+    return true, "", nil
+}
+</pre>
+
+<h4>Why Redis for Inventory (Not PostgreSQL Row Locks)</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Dimension</th><th>Redis HINCRBY</th><th>PostgreSQL SELECT FOR UPDATE</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Throughput</td><td>~100K ops/sec (single thread)</td><td>~5K ops/sec under contention</td></tr>
+    <tr><td>Latency</td><td>~0.1ms per operation</td><td>~5-50ms with row locks</td></tr>
+    <tr><td>Atomicity</td><td>HINCRBY is inherently atomic</td><td>Requires explicit transactions + locks</td></tr>
+    <tr><td>Multi-item</td><td>Lua script: atomic, no deadlocks</td><td>Must lock rows in consistent order to avoid deadlocks</td></tr>
+    <tr><td>Contention</td><td>None — single-threaded, no locks</td><td>Row-level locks serialize concurrent checkouts</td></tr>
+    <tr><td>Durability</td><td>Volatile (data loss on crash)</td><td>ACID — fully durable</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The tradeoff is clear: Redis is 20-100× faster for inventory operations but is volatile. We solve this with the write-behind sync pattern — Redis for speed, PostgreSQL for durability.</p>
+
+<h4>Inventory Sync — Write-Behind Pattern</h4>
+
+<p>A background goroutine syncs Redis inventory back to PostgreSQL every 30 seconds:</p>
+
+<pre>
+func (w *InventorySyncWorker) Run(ctx context.Context) {
+    ticker := time.NewTicker(30 * time.Second)
+    defer ticker.Stop()
+
+    for {
+        select {
+        case &lt;-ctx.Done():
+            return
+        case &lt;-ticker.C:
+            w.syncAllStores(ctx)
+        }
+    }
+}
+
+func (w *InventorySyncWorker) syncAllStores(ctx context.Context) {
+    stores, _ := w.storeRepo.ListActive(ctx)
+    for _, store := range stores {
+        key := fmt.Sprintf("inventory:%s", store.ID)
+        inventory, err := w.redis.HGetAll(ctx, key).Result()
+        if err != nil {
+            continue
+        }
+        for productID, qtyStr := range inventory {
+            qty, _ := strconv.Atoi(qtyStr)
+            _ = w.storeProductRepo.UpdateQuantity(ctx, store.ID, productID, qty)
+        }
+    }
+}
+</pre>
+
+<p><strong>On store open</strong>: PostgreSQL → Redis (bulk load):</p>
+<pre>
+func (s *InventoryService) LoadStoreInventory(ctx context.Context, storeID uuid.UUID) error {
+    products, err := s.storeProductRepo.ListByStore(ctx, storeID)
+    if err != nil {
+        return err
+    }
+
+    key := fmt.Sprintf("inventory:%s", storeID)
+    pipe := s.redis.Pipeline()
+    for _, p := range products {
+        pipe.HSet(ctx, key, p.ProductID.String(), p.Quantity)
+    }
+    _, err = pipe.Exec(ctx)
+    return err
+}
+</pre>
+
+<p><strong>On Redis crash/restart</strong>: same LoadStoreInventory runs for all active stores. Since PostgreSQL is at most 30 seconds behind, the worst case is losing 30 seconds of inventory changes — easily reconcilable from recent order records.</p>
+
+<h4>Overselling Prevention</h4>
+
+<ol>
+  <li><strong>Atomic decrement</strong> — Redis HINCRBY guarantees that two concurrent requests cannot both buy the last item. The decrement is atomic; the first request gets quantity 0 (success), the second gets -1 (failure, immediately rolled back).</li>
+  <li><strong>Lua script atomicity</strong> — The checkout Lua script validates all items and decrements all items in one atomic block. If Redis crashes mid-script, no items are decremented (Lua scripts are all-or-nothing).</li>
+  <li><strong>Compensating transaction</strong> — If the Lua script succeeds (inventory decremented in Redis) but the PostgreSQL INSERT for the order fails, we run a compensating Lua script that HINCRBY's all items back (restoring inventory).</li>
+  <li><strong>Double-check on pick</strong> — When the picker physically grabs items, if something is actually out of stock (shelf empty despite Redis showing availability), the picker flags it. The system adjusts the order total and notifies the customer of partial fulfillment.</li>
+</ol>
+
+<h4>Low-Stock Alerts</h4>
+
+<pre>
+// After every HINCRBY, check if stock crossed the alert threshold
+func (s *InventoryService) checkLowStock(ctx context.Context, storeID, productID string, newQty int64) {
+    if newQty > 0 && newQty <= 5 {
+        s.redis.Publish(ctx,
+            fmt.Sprintf("alerts:store:%s", storeID),
+            fmt.Sprintf("low_stock:%s:%d", productID, newQty),
+        )
+    }
+}
+</pre>
+
+<p>Admin dashboards subscribe to the <code>alerts:store:{id}</code> channel via WebSocket to receive real-time notifications when any product drops below the threshold.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 CART & CHECKOUT                                             -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-cart">5.2 Cart &amp; Checkout</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Cart &amp; Checkout</b> — Ephemeral cart with TTL reservation, atomic multi-item checkout, delivery address validation</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Add to cart &lt; 10ms (single Redis op), checkout &lt; 200ms</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Compensating transactions prevent inventory leaks</li>
+  </ul>
+</div>
+
+<h4>Cart in Redis</h4>
+
+<p>The cart is <strong>entirely ephemeral</strong> — it lives only in Redis, never touches PostgreSQL. This is a deliberate choice: carts are high-frequency (customers add/remove items constantly), most are abandoned (never checked out), and they have a natural lifetime (15 minutes). Persisting abandoned carts to PostgreSQL would waste writes.</p>
+
+<pre>
+<strong># Add 2 units of product_101 to customer's cart</strong>
+HSET cart:customer_123 product_101 2
+EXPIRE cart:customer_123 900              # 15-minute TTL
+
+<strong># Add another product — reset TTL on activity</strong>
+HSET cart:customer_123 product_205 1
+EXPIRE cart:customer_123 900              # Reset to 15 min
+
+<strong># Track which store this cart is for</strong>
+HSET cart_meta:customer_123 store_id "store_42"
+EXPIRE cart_meta:customer_123 900
+
+<strong># Remove item from cart</strong>
+HDEL cart:customer_123 product_101
+# ALSO: HINCRBY inventory:store_42 product_101 2  (restore 2 units)
+
+<strong># Get full cart contents</strong>
+HGETALL cart:customer_123
+# → {"product_101": "2", "product_205": "1"}
+</pre>
+
+<h4>Cart Reservation &amp; Expiry</h4>
+
+<p>When a customer adds an item to their cart, we immediately decrement that product's inventory in Redis (a "soft reservation"). This prevents two customers from both seeing "5 in stock" and both trying to buy the last item. The reservation expires with the cart.</p>
+
+<p><strong>The expiry problem</strong>: when a Redis key expires, its contents are gone — we can't read the cart to know which products to restore. Solution: a separate reservation tracking structure.</p>
+
+<pre>
+<strong># Reservation tracking — Sorted Set with expiry timestamps</strong>
+ZADD reservations:store_42 {expiry_timestamp} "customer_123:product_101:2"
+ZADD reservations:store_42 {expiry_timestamp} "customer_123:product_205:1"
+</pre>
+
+<p>A background goroutine scans for expired reservations every 10 seconds:</p>
+
+<pre>
+func (w *CartExpiryWorker) Run(ctx context.Context) {
+    ticker := time.NewTicker(10 * time.Second)
+    defer ticker.Stop()
+
+    for {
+        select {
+        case &lt;-ctx.Done():
+            return
+        case &lt;-ticker.C:
+            w.processExpiredReservations(ctx)
+        }
+    }
+}
+
+func (w *CartExpiryWorker) processExpiredReservations(ctx context.Context) {
+    stores, _ := w.storeRepo.ListActive(ctx)
+    now := time.Now().Unix()
+
+    for _, store := range stores {
+        key := fmt.Sprintf("reservations:%s", store.ID)
+        // Get all reservations that have expired
+        expired, _ := w.redis.ZRangeByScore(ctx, key, &redis.ZRangeBy{
+            Min: "-inf",
+            Max: strconv.FormatInt(now, 10),
+        }).Result()
+
+        for _, entry := range expired {
+            // Parse "customer_123:product_101:2"
+            parts := strings.SplitN(entry, ":", 3)
+            customerID, productID, qtyStr := parts[0], parts[1], parts[2]
+            qty, _ := strconv.Atoi(qtyStr)
+
+            // Check if cart still exists (customer might have checked out)
+            exists, _ := w.redis.Exists(ctx, fmt.Sprintf("cart:%s", customerID)).Result()
+            if exists == 0 {
+                // Cart expired — restore inventory
+                invKey := fmt.Sprintf("inventory:%s", store.ID)
+                w.redis.HIncrBy(ctx, invKey, productID, int64(qty))
+            }
+
+            // Remove the processed reservation
+            w.redis.ZRem(ctx, key, entry)
+        }
+    }
+}
+</pre>
+
+<h4>Checkout Flow — Step by Step</h4>
+
+<ol>
+  <li><strong>Customer taps "Checkout"</strong> — sends POST /api/orders with delivery address.</li>
+  <li><strong>Validate delivery address</strong> — PostGIS <code>ST_Contains(store.delivery_zone, customer_point)</code>. If outside delivery zone, return 400.</li>
+  <li><strong>Read cart from Redis</strong> — <code>HGETALL cart:{customer_id}</code>. If empty, return 400 "cart is empty".</li>
+  <li><strong>Read store_id from cart metadata</strong> — <code>HGET cart_meta:{customer_id} store_id</code>.</li>
+  <li><strong>Execute Lua checkout script</strong> — passes inventory key + all cart items. The script validates all items have sufficient stock (beyond what's already reserved in cart) and performs the final atomic decrement.</li>
+  <li><strong>If Lua returns failure</strong> — return 409 with the out-of-stock product ID. The customer sees which item is unavailable and can remove it from their cart.</li>
+  <li><strong>Fetch current prices from PostgreSQL</strong> — <code>SELECT price_cents FROM store_products WHERE store_id = $1 AND product_id = ANY($2)</code>. Prices come from PostgreSQL at checkout time, not from the cart — prices could change between cart and checkout.</li>
+  <li><strong>Calculate totals</strong> — <code>subtotal = Σ(price × qty)</code>, <code>delivery_fee = fixed_fee</code>, <code>total = subtotal + delivery_fee</code>.</li>
+  <li><strong>PostgreSQL INSERT</strong> — single transaction: INSERT order + INSERT order_items. If this fails → compensating transaction (Lua script restores all quantities).</li>
+  <li><strong>Push to picker queue</strong> — <code>LPUSH picker_queue:{store_id} {order_id}</code>.</li>
+  <li><strong>Delete cart</strong> — <code>DEL cart:{customer_id} cart_meta:{customer_id}</code>. Remove reservations: <code>ZREM reservations:{store_id} ...</code>.</li>
+  <li><strong>Publish order status</strong> — <code>PUBLISH order:{order_id}:status PLACED</code>. WebSocket server picks this up and pushes to the customer.</li>
+  <li><strong>Return order confirmation</strong> — order ID, estimated delivery time, total.</li>
+</ol>
+
+<h4>Compensating Transaction on PostgreSQL Failure</h4>
+
+<pre>
+<strong>-- restore.lua: Compensating script to restore inventory after PG failure</strong>
+-- KEYS[1] = inventory:{store_id}
+-- ARGV = product_id1, qty1, product_id2, qty2, ...
+
+local inv_key = KEYS[1]
+for i = 1, #ARGV, 2 do
+  local product_id = ARGV[i]
+  local qty = tonumber(ARGV[i + 1])
+  redis.call('HINCRBY', inv_key, product_id, qty)
+end
+return {1}
+</pre>
+
+<p>If the PostgreSQL order INSERT fails (connection error, constraint violation), the Go service immediately runs this restore script to put all quantities back. The customer sees an error message and can retry checkout.</p>
+
+<h4>Idempotent Order Placement</h4>
+
+<p>To prevent duplicate orders (customer double-taps the checkout button), each checkout request includes an idempotency key (UUID generated client-side). The API checks <code>SETNX idempotency:{key} 1 EX 60</code> in Redis — if the key already exists, the request is a duplicate and returns the existing order.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 ORDER FULFILLMENT PIPELINE                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-fulfillment">5.3 Order Fulfillment Pipeline</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Order Fulfillment</b> — State machine, picker queue, driver assignment, partial fulfillment, cancellation</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Per-store queues with no cross-store coordination</li>
+  </ul>
+</div>
+
+<h4>Order State Machine</h4>
+
+<pre>
+              ┌──────────┐
+              │ PLACED   │  → customer confirmed checkout
+              └────┬─────┘
+                   │ LPUSH picker_queue
+              ┌────▼─────┐
+              │ PICKING  │  → picker is walking the shelves
+              └────┬─────┘
+                   │ picker marks all items done
+              ┌────▼─────┐
+              │ PICKED   │  → all items collected
+              └────┬─────┘
+                   │ packer bags the order
+              ┌────▼─────┐
+              │ PACKED   │  → ready for driver
+              └────┬─────┘
+                   │ LPUSH driver_queue
+         ┌────────▼──────────┐
+         │ DRIVER_ASSIGNED   │  → driver accepted delivery
+         └────────┬──────────┘
+                  │ driver departs store
+      ┌───────────▼─────────────┐
+      │ OUT_FOR_DELIVERY        │  → driver en route
+      └───────────┬─────────────┘
+                  │ driver arrives at customer
+            ┌─────▼─────┐
+            │ DELIVERED  │  → order complete
+            └───────────┘
+
+  Any state before DELIVERED can transition to CANCELLED:
+    PLACED → CANCELLED (customer cancels)
+    PICKING → CANCELLED (admin cancels, inventory restored)
+    DRIVER_ASSIGNED → CANCELLED (rare edge case)
+</pre>
+
+<p>Each transition is recorded in PostgreSQL with a timestamp column (<code>placed_at</code>, <code>picked_at</code>, <code>packed_at</code>, <code>dispatched_at</code>, <code>delivered_at</code>, <code>cancelled_at</code>). Every transition triggers a Redis PUBLISH to the order's status channel.</p>
+
+<h4>Picker Queue — Redis List</h4>
+
+<pre>
+<strong># New order enters picker queue</strong>
+LPUSH picker_queue:store_42 "order_789"
+
+<strong># Picker fetches next order (blocking — waits if queue empty)</strong>
+BRPOP picker_queue:store_42 30   # 30-second timeout, returns oldest order
+
+<strong># Check queue depth (for ETA estimation)</strong>
+LLEN picker_queue:store_42       # → 3 orders waiting
+</pre>
+
+<p>BRPOP is the ideal primitive for this: the picker's dashboard makes a request to <code>GET /api/picker/orders</code>, which calls BRPOP. If the queue is empty, the connection blocks (up to 30 seconds) until an order arrives — instant assignment, no polling. FIFO order ensures fairness: the first customer to check out gets picked first.</p>
+
+<h4>Picker Workflow</h4>
+
+<ol>
+  <li><strong>Picker receives order</strong> — BRPOP returns the order ID. API fetches order details from PostgreSQL, including <code>OrderItem.aisle_location</code> for each product (sorted by aisle for efficient walking).</li>
+  <li><strong>Picker walks the store</strong> — mobile dashboard shows a checklist of items with aisle locations.</li>
+  <li><strong>Mark item as picked</strong> — <code>PUT /api/picker/orders/:id/pick-item</code> with <code>{product_id, picked_qty}</code>. Updates <code>OrderItem.picked_quantity</code> in PostgreSQL.</li>
+  <li><strong>Item out of stock</strong> — if the shelf is empty despite Redis showing availability (a discrepancy), picker calls <code>PUT /api/picker/orders/:id/out-of-stock</code> with <code>{product_id}</code>. This sets <code>picked_quantity = 0</code>, adjusts the order total, and updates Redis inventory to 0 for that product.</li>
+  <li><strong>All items picked</strong> — <code>PUT /api/picker/orders/:id/complete-pick</code>. Order status transitions to PICKED. If any items were flagged out-of-stock, the customer receives a WebSocket notification with the adjusted total.</li>
+  <li><strong>Packing</strong> — picker or dedicated packer bags the items. Status transitions to PACKED. Order enters driver queue: <code>LPUSH driver_queue:{store_id} {order_id}</code>.</li>
+</ol>
+
+<h4>Driver Assignment</h4>
+
+<p>Drivers are assigned to a specific store (unlike Uber's city-wide matching). This simplifies matching to a within-store pool:</p>
+
+<pre>
+<strong># Driver goes online at their assigned store</strong>
+SADD available_drivers:store_42 "driver_567"
+
+<strong># Driver goes offline</strong>
+SREM available_drivers:store_42 "driver_567"
+
+<strong># When order is packed — check for available driver</strong>
+SMEMBERS available_drivers:store_42    # → ["driver_567", "driver_890"]
+
+<strong># Assign driver (remove from available pool)</strong>
+SPOP available_drivers:store_42        # → "driver_567" (random)
+</pre>
+
+<p>If no drivers are available, the order waits in <code>driver_queue:{store_id}</code>. When a driver comes online and completes their current delivery, they call BRPOP on the driver queue to pick up the next order.</p>
+
+<pre>
+func (s *FulfillmentService) AssignDriver(ctx context.Context, storeID, orderID uuid.UUID) error {
+    driversKey := fmt.Sprintf("available_drivers:%s", storeID)
+
+    // Try to pop an available driver
+    driverID, err := s.redis.SPop(ctx, driversKey).Result()
+    if err == redis.Nil {
+        // No drivers available — push to driver queue
+        queueKey := fmt.Sprintf("driver_queue:%s", storeID)
+        return s.redis.LPush(ctx, queueKey, orderID.String()).Err()
+    }
+
+    // Driver found — assign to order
+    return s.orderRepo.AssignDriver(ctx, orderID, uuid.MustParse(driverID))
+}
+</pre>
+
+<h4>Cancellation &amp; Inventory Restoration</h4>
+
+<p>When an order is cancelled (by customer or admin), inventory must be restored to Redis:</p>
+
+<pre>
+func (s *OrderService) Cancel(ctx context.Context, orderID uuid.UUID, reason string) error {
+    order, _ := s.orderRepo.GetByID(ctx, orderID)
+
+    // Only allow cancellation before DELIVERED
+    if order.Status == "DELIVERED" {
+        return errors.New("cannot cancel delivered order")
+    }
+
+    // Restore inventory for all items
+    items, _ := s.orderItemRepo.ListByOrder(ctx, orderID)
+    invKey := fmt.Sprintf("inventory:%s", order.StoreID)
+    pipe := s.redis.Pipeline()
+    for _, item := range items {
+        pipe.HIncrBy(ctx, invKey, item.ProductID.String(), int64(item.Quantity))
+    }
+    pipe.Exec(ctx)
+
+    // Update order status
+    return s.orderRepo.UpdateStatus(ctx, orderID, "CANCELLED", reason)
+}
+</pre>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 DELIVERY & TRACKING                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-delivery">5.4 Delivery &amp; Real-Time Tracking</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Delivery &amp; Tracking</b> — Real-time status updates, driver location, dynamic ETA</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Status push &lt; 100ms via Redis Pub/Sub → WebSocket</li>
+  </ul>
+</div>
+
+<h4>WebSocket Architecture</h4>
+
+<p>The Go WebSocket server maintains a connection map: <code>userID → *websocket.Conn</code>. When a customer opens the order tracking page, they connect to <code>/ws</code> with their JWT. The server authenticates the token, adds the connection to the map, and subscribes to the customer's order status channels in Redis.</p>
+
+<pre>
+type WSServer struct {
+    connections sync.Map // userID → *websocket.Conn
+    redis       *redis.Client
+}
+
+func (ws *WSServer) HandleConnection(w http.ResponseWriter, r *http.Request) {
+    userID := middleware.UserIDFromContext(r.Context())
+    conn, _ := upgrader.Upgrade(w, r, nil)
+    ws.connections.Store(userID.String(), conn)
+
+    // Subscribe to this user's order updates
+    activeOrder, _ := ws.orderRepo.GetActiveByCustomer(r.Context(), userID)
+    if activeOrder != nil {
+        go ws.subscribeToOrderStatus(userID, activeOrder.ID, conn)
+    }
+
+    defer func() {
+        ws.connections.Delete(userID.String())
+        conn.Close()
+    }()
+
+    // Keep connection alive with ping/pong
+    for {
+        _, _, err := conn.ReadMessage()
+        if err != nil {
+            break
+        }
+    }
+}
+</pre>
+
+<h4>Order Status Updates</h4>
+
+<p>Every order status transition publishes to Redis Pub/Sub:</p>
+
+<pre>
+func (s *OrderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, status string) error {
+    err := s.orderRepo.UpdateStatus(ctx, orderID, status)
+    if err != nil {
+        return err
+    }
+
+    // Publish status change
+    msg := StatusUpdate{
+        OrderID: orderID,
+        Status:  status,
+        Time:    time.Now(),
+    }
+    data, _ := json.Marshal(msg)
+    s.redis.Publish(ctx, fmt.Sprintf("order:%s:status", orderID), data)
+    return nil
+}
+</pre>
+
+<p>The WebSocket server subscribes to <code>order:{order_id}:status</code> and forwards messages to the connected customer:</p>
+
+<pre>
+func (ws *WSServer) subscribeToOrderStatus(userID, orderID uuid.UUID, conn *websocket.Conn) {
+    sub := ws.redis.Subscribe(context.Background(),
+        fmt.Sprintf("order:%s:status", orderID))
+    defer sub.Close()
+
+    for msg := range sub.Channel() {
+        conn.WriteMessage(websocket.TextMessage, []byte(msg.Payload))
+    }
+}
+</pre>
+
+<h4>Driver Location During Delivery</h4>
+
+<p>Once a driver is assigned and en route, the driver app sends GPS coordinates every 10 seconds:</p>
+
+<pre>
+<strong># Driver location update</strong>
+GEOADD drivers:locations:{store_id} {lng} {lat} "driver_567"
+
+<strong># Publish to order channel for customer's live map</strong>
+PUBLISH order:{order_id}:location '{"lat": 40.7128, "lng": -74.0060, "heading": 180}'
+</pre>
+
+<p>The WebSocket server forwards location updates to the customer's connection, which renders the driver's position on a map.</p>
+
+<h4>ETA Estimation</h4>
+
+<p>ETA is recomputed at each state transition and during delivery:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Order Status</th><th>ETA Formula</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>PLACED</td><td><code>queue_depth × avg_pick_time + avg_pack_time + avg_driver_wait + distance / avg_speed</code></td></tr>
+    <tr><td>PICKING</td><td><code>remaining_items × per_item_pick_time + avg_pack_time + avg_driver_wait + distance / avg_speed</code></td></tr>
+    <tr><td>PACKED</td><td><code>avg_driver_wait + distance / avg_speed</code></td></tr>
+    <tr><td>OUT_FOR_DELIVERY</td><td><code>remaining_distance / avg_speed</code> (recalculated from driver GPS)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+func (s *ETAService) Calculate(ctx context.Context, order *domain.Order) time.Duration {
+    switch order.Status {
+    case "PLACED":
+        queueDepth, _ := s.redis.LLen(ctx,
+            fmt.Sprintf("picker_queue:%s", order.StoreID)).Result()
+        return time.Duration(queueDepth)*s.avgPickTime +
+            s.avgPackTime + s.avgDriverWait +
+            s.estimateDriveTime(order.StoreID, order.DeliveryLat, order.DeliveryLng)
+
+    case "PICKING":
+        remaining := s.countUnpickedItems(ctx, order.ID)
+        return time.Duration(remaining)*s.perItemPickTime +
+            s.avgPackTime + s.avgDriverWait +
+            s.estimateDriveTime(order.StoreID, order.DeliveryLat, order.DeliveryLng)
+
+    case "PACKED":
+        return s.avgDriverWait +
+            s.estimateDriveTime(order.StoreID, order.DeliveryLat, order.DeliveryLng)
+
+    case "OUT_FOR_DELIVERY":
+        driverLat, driverLng := s.getDriverLocation(ctx, order.DriverID)
+        return s.estimateDriveTimeDirect(driverLat, driverLng,
+            order.DeliveryLat, order.DeliveryLng)
+    }
+    return 0
+}
+</pre>
+
+<p>Drive time estimation uses Haversine distance divided by average speed for the area (simplified). In production, this would integrate with a routing API.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<h4>Go Backend — Hexagonal Architecture</h4>
+
+<p>The Go backend follows the same ports-and-adapters pattern as the other projects in this repo. <code>internal/domain/</code> defines pure entities and repository interfaces. <code>internal/repository/</code> implements them for PostgreSQL. <code>internal/service/</code> orchestrates business logic, Redis operations, and cross-cutting concerns. <code>internal/handler/</code> parses requests, calls services, writes responses.</p>
+
+<div class="file-tree"><span class="dir">gopuff/</span>
+├── <span class="dir">cmd/</span>
+│   └── <span class="dir">server/</span>
+│       └── main.go              <span class="comment"># HTTP + WebSocket entry point</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go            <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── user.go              <span class="comment"># Entity + repository interface</span>
+│   │   ├── store.go
+│   │   ├── product.go
+│   │   ├── store_product.go
+│   │   ├── order.go             <span class="comment"># Order + OrderItem entities</span>
+│   │   └── cart.go              <span class="comment"># Cart types (Redis-only)</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go              <span class="comment"># Register, Login</span>
+│   │   ├── catalog.go           <span class="comment"># Browse products</span>
+│   │   ├── cart.go              <span class="comment"># Add/remove/view cart</span>
+│   │   ├── order.go             <span class="comment"># Checkout, cancel, history</span>
+│   │   ├── picker.go            <span class="comment"># Picker dashboard endpoints</span>
+│   │   ├── driver.go            <span class="comment"># Driver status, delivery</span>
+│   │   ├── admin.go             <span class="comment"># Inventory mgmt, metrics</span>
+│   │   ├── websocket.go         <span class="comment"># WebSocket upgrade handler</span>
+│   │   └── helpers.go           <span class="comment"># writeJSON, writeError, queryInt</span>
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go              <span class="comment"># JWT validation + role check</span>
+│   │   ├── ratelimit.go         <span class="comment"># Sliding window (Redis)</span>
+│   │   └── cors.go
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">postgres/</span>
+│   │       ├── user.go
+│   │       ├── store.go         <span class="comment"># PostGIS queries</span>
+│   │       ├── product.go
+│   │       ├── store_product.go
+│   │       ├── order.go
+│   │       └── order_item.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go              <span class="comment"># JWT + bcrypt</span>
+│   │   ├── catalog.go           <span class="comment"># PG products + Redis availability</span>
+│   │   ├── cart.go              <span class="comment"># Redis cart operations</span>
+│   │   ├── order.go             <span class="comment"># Checkout orchestration</span>
+│   │   ├── inventory.go         <span class="comment"># Redis inventory + Lua scripts</span>
+│   │   ├── fulfillment.go       <span class="comment"># Picker/driver assignment</span>
+│   │   ├── delivery.go          <span class="comment"># ETA calculation</span>
+│   │   └── cache.go             <span class="comment"># Redis cache interface</span>
+│   ├── <span class="dir">cache/</span>
+│   │   └── redis.go             <span class="comment"># Redis client wrapper</span>
+│   └── <span class="dir">scripts/</span>
+│       ├── checkout.lua         <span class="comment"># Atomic multi-item checkout</span>
+│       └── restore.lua          <span class="comment"># Compensating inventory restore</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql           <span class="comment"># Tables + PostGIS + indexes</span>
+│   └── 002_seed.sql             <span class="comment"># 3 stores, 100 products, inventory</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf               <span class="comment"># /api → :8080, /ws → :8080</span>
+├── <span class="dir">web/</span>
+│   └── <span class="dir">src/</span>                      <span class="comment"># React SPA (role-based views)</span>
+├── docker-compose.yml
+├── Dockerfile
+├── Makefile
+├── go.mod
+└── .gitignore
+</div>
+
+<h4>Redis Key Namespace</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Key Pattern</th><th>Type</th><th>TTL</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>inventory:{store_id}</code></td><td>Hash</td><td>None</td><td>Real-time stock counts (product_id → qty)</td></tr>
+    <tr><td><code>cart:{customer_id}</code></td><td>Hash</td><td>15 min</td><td>Cart items (product_id → qty)</td></tr>
+    <tr><td><code>cart_meta:{customer_id}</code></td><td>Hash</td><td>15 min</td><td>Cart metadata (store_id)</td></tr>
+    <tr><td><code>reservations:{store_id}</code></td><td>Sorted Set</td><td>None</td><td>Reservation expiry tracking (score = timestamp)</td></tr>
+    <tr><td><code>picker_queue:{store_id}</code></td><td>List</td><td>None</td><td>FIFO order queue for pickers (BRPOP)</td></tr>
+    <tr><td><code>driver_queue:{store_id}</code></td><td>List</td><td>None</td><td>FIFO order queue for drivers (BRPOP)</td></tr>
+    <tr><td><code>available_drivers:{store_id}</code></td><td>Set</td><td>None</td><td>Online drivers at this store</td></tr>
+    <tr><td><code>drivers:locations:{store_id}</code></td><td>GEO</td><td>None</td><td>Driver GPS positions (for location push)</td></tr>
+    <tr><td><code>order:{order_id}:status</code></td><td>Pub/Sub</td><td>n/a</td><td>Order status change events</td></tr>
+    <tr><td><code>alerts:store:{store_id}</code></td><td>Pub/Sub</td><td>n/a</td><td>Low-stock alerts for admin</td></tr>
+    <tr><td><code>store:{store_id}:metrics</code></td><td>Hash</td><td>None</td><td>Real-time metrics (orders_today, avg_fulfillment_ms)</td></tr>
+    <tr><td><code>rate:{identifier}</code></td><td>String</td><td>1 min</td><td>Rate limiting counters</td></tr>
+    <tr><td><code>idempotency:{key}</code></td><td>String</td><td>60s</td><td>Checkout idempotency keys</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Role</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>HTTP router with middleware chain</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver (connection pooling)</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (pipelining, Lua scripting, Pub/Sub)</td></tr>
+    <tr><td><code>gorilla/websocket</code></td><td>WebSocket connections</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT creation and validation</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>golang.org/x/crypto</code></td><td>bcrypt password hashing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>React Frontend — Role-Based Views</h4>
+
+<p>The React SPA uses JWT role claims to show different views:</p>
+
+<ul>
+  <li><strong>Customer</strong>: browse catalog → add to cart → checkout → track order → order history</li>
+  <li><strong>Picker</strong>: order queue → pick list (items with aisle locations) → mark picked/out-of-stock → complete</li>
+  <li><strong>Driver</strong>: go online/offline → delivery assignment → navigation → mark delivered</li>
+  <li><strong>Admin</strong>: inventory management → store metrics dashboard</li>
+</ul>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 6. NFR DEEP DIVES                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Target</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Browse catalog</td><td>&lt; 50ms</td><td>Redis HGETALL for availability + PostgreSQL for product details (parallel)</td></tr>
+    <tr><td>Add to cart</td><td>&lt; 10ms</td><td>Single Redis HINCRBY + HSET — no PostgreSQL</td></tr>
+    <tr><td>Checkout</td><td>&lt; 200ms</td><td>Lua script (~1ms) + PostgreSQL INSERT (~10ms) + Redis LPUSH (~1ms)</td></tr>
+    <tr><td>Order status push</td><td>&lt; 100ms</td><td>Redis PUBLISH → WebSocket server → customer connection</td></tr>
+    <tr><td>Picker assignment</td><td>&lt; 1ms</td><td>Redis BRPOP — instant when queue non-empty</td></tr>
+    <tr><td>Store assignment</td><td>&lt; 20ms</td><td>PostGIS ST_DWithin with GIST index</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The critical insight: <strong>the entire cart flow (add, remove, update) touches only Redis</strong>. PostgreSQL is involved only at checkout and for catalog product details. This means the highest-frequency operations (customers browsing and building carts) run at Redis speed — sub-millisecond.</p>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint Group</th><th>Limit</th><th>Identifier</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Cart operations</td><td>60/min</td><td>User ID</td></tr>
+    <tr><td>Catalog browse</td><td>200/min</td><td>IP (unauthenticated) or User ID</td></tr>
+    <tr><td>Checkout</td><td>5/min</td><td>User ID</td></tr>
+    <tr><td>Picker/Driver endpoints</td><td>120/min</td><td>User ID</td></tr>
+    <tr><td>Admin endpoints</td><td>60/min</td><td>User ID</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Sliding window counter using Redis INCR/EXPIRE. The checkout limit of 5/min is intentionally low to prevent duplicate orders (combined with the idempotency key for extra safety).</p>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<p>The natural partitioning by store makes this system inherently scalable:</p>
+
+<ul>
+  <li><strong>Redis</strong> — each store's inventory is a separate hash. At 50 stores with 5,000 SKUs each, total Redis memory is ~50 × 200KB = ~10MB. Even at 500 stores, it's ~100MB — a single Redis instance handles this trivially. If needed, partition by store: stores 1-250 on Redis instance A, 251-500 on instance B.</li>
+  <li><strong>PostgreSQL</strong> — shard by store_id for orders and store_products. Catalog (products table) is global and read-only, easily cached. At 500 stores × 2K orders/day = 1M rows/day — well within a single PostgreSQL instance.</li>
+  <li><strong>Go API servers</strong> — stateless, horizontally scalable behind Nginx. Add instances as needed.</li>
+  <li><strong>WebSocket servers</strong> — multiple instances, each subscribed to relevant Redis Pub/Sub channels. Load balanced by user hash.</li>
+</ul>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-reliability">6.4 Reliability &amp; Data Integrity</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure Mode</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis crashes</td><td>Cart + inventory hot state lost</td><td>Restore from AOF (sub-second data loss), reload inventory from PostgreSQL, carts are lost (acceptable — they're ephemeral)</td></tr>
+    <tr><td>PostgreSQL down</td><td>Can't checkout (need PG for orders)</td><td>Cart and browsing still work (Redis). Checkout returns 503. Resume when PG recovers.</td></tr>
+    <tr><td>WebSocket server crashes</td><td>Real-time updates stop</td><td>Customers reconnect automatically. Order state is in PG — no data loss.</td></tr>
+    <tr><td>Checkout PG INSERT fails</td><td>Inventory decremented in Redis but no order</td><td>Compensating Lua script restores all quantities immediately.</td></tr>
+    <tr><td>Picker flags wrong item</td><td>Partial fulfillment inaccuracy</td><td>Customer notified; admin can adjust. Physical inventory reconciliation during shift change.</td></tr>
+    <tr><td>Inventory Sync Worker down</td><td>Redis and PG diverge beyond 30s</td><td>Worker restarts and catches up. PG inventory is at most 30s stale.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><strong>Redis persistence configuration</strong>: RDB snapshots every 60 seconds + AOF (appendfsync everysec). This provides sub-second durability for Redis data. The worst case on Redis crash is losing &lt; 1 second of inventory changes — easily reconcilable from recent order records in PostgreSQL.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 7. DOCKER COMPOSE                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="docker">7. Docker Compose &mdash; Local Dev Environment</h2>
+
+<h3>Service Stack</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Image</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>postgres</strong></td><td>postgis/postgis:16-3.4-alpine</td><td>5432</td><td>Source of truth + geospatial queries</td></tr>
+    <tr><td><strong>redis</strong></td><td>redis:7-alpine</td><td>6379</td><td>Inventory, cart, queues, Pub/Sub</td></tr>
+    <tr><td><strong>api</strong></td><td>Custom (Go)</td><td>8080</td><td>HTTP API + WebSocket + background workers</td></tr>
+    <tr><td><strong>nginx</strong></td><td>nginx:alpine</td><td>80</td><td>Reverse proxy, static files</td></tr>
+    <tr><td><strong>redis-commander</strong></td><td>rediscommander/redis-commander</td><td>8082</td><td>Redis GUI (dev only)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>docker-compose.yml</h3>
+
+<pre>
+version: "3.9"
+
+services:
+  postgres:
+    image: postgis/postgis:16-3.4-alpine
+    environment:
+      POSTGRES_DB: gopuff
+      POSTGRES_USER: gopuff
+      POSTGRES_PASSWORD: gopuff
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gopuff"]
+      interval: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --save 60 1000
+      --maxmemory 256mb
+      --maxmemory-policy noeviction
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports: ["8080:8080"]
+    environment:
+      DATABASE_URL: postgres://gopuff:gopuff@postgres:5432/gopuff?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-secret-change-in-production
+      PORT: "8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  nginx:
+    image: nginx:alpine
+    ports: ["80:80"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [api]
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    ports: ["8082:8081"]
+    depends_on: [redis]
+    profiles: [dev]
+
+volumes:
+  pgdata:
+  redisdata:
+</pre>
+
+<h3>Dockerfile</h3>
+
+<pre>
+FROM golang:1.22-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /gopuff ./cmd/server
+
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates tzdata
+COPY --from=builder /gopuff /gopuff
+COPY internal/scripts/*.lua /scripts/
+EXPOSE 8080
+CMD ["/gopuff"]
+</pre>
+
+<h3>Makefile</h3>
+
+<pre>
+.PHONY: up down logs restart seed
+
+up:
+	docker compose up -d
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f api
+
+restart:
+	docker compose restart api
+
+seed:
+	docker compose exec postgres psql -U gopuff -d gopuff -f /docker-entrypoint-initdb.d/002_seed.sql
+
+dev:
+	docker compose --profile dev up -d
+
+redis-cli:
+	docker compose exec redis redis-cli
+</pre>
+
+<h3>Getting Started</h3>
+
+<pre>
+cd gopuff
+make up                # Start all services
+make dev               # Start with Redis Commander GUI
+# Wait for healthchecks...
+curl http://localhost/api/stores/nearest?lat=40.7128&amp;lng=-74.0060
+# → {"store": {"id": "...", "name": "Downtown Dark Store", ...}}
+make redis-cli         # Inspect Redis state
+> HGETALL inventory:store_1
+> LLEN picker_queue:store_1
+</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 8. IMPLEMENTATION PHASES                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Foundation: database schema, user/store/product models, auth.</p>
+  <ol>
+    <li>Docker Compose with PostgreSQL (PostGIS), Redis, Nginx</li>
+    <li>Database migrations: users, stores, products, store_products, orders, order_items</li>
+    <li>Domain types and repository interfaces</li>
+    <li>PostgreSQL repositories for users, stores, products</li>
+    <li>Auth service (JWT + bcrypt), middleware (auth, rate limiting, CORS)</li>
+    <li>Seed data: 3 stores with delivery zones, 100 products, initial inventory</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Inventory Management</h4>
+  <p>The Redis showcase: real-time inventory with atomic operations.</p>
+  <ol>
+    <li>Redis inventory hashes: load from PostgreSQL on startup</li>
+    <li>Lua checkout script: atomic multi-item validation + decrement</li>
+    <li>Lua restore script: compensating transaction for rollback</li>
+    <li>Inventory sync worker: Redis → PostgreSQL write-behind (30s)</li>
+    <li>Drift detection: compare Redis vs PostgreSQL, alert on divergence</li>
+    <li>Admin inventory management endpoints</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Cart</h4>
+  <p>Ephemeral Redis cart with TTL-based inventory reservation.</p>
+  <ol>
+    <li>Cart service: add/remove/update items in Redis hash</li>
+    <li>Reservation tracking with sorted set (expiry timestamps)</li>
+    <li>Cart expiry worker: restore inventory on abandoned carts</li>
+    <li>Cart TTL reset on activity</li>
+    <li>Idempotency key support for checkout</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Order Placement &amp; Fulfillment</h4>
+  <p>Full checkout pipeline with picker and driver queues.</p>
+  <ol>
+    <li>Checkout handler: cart → Lua validate → PG insert → picker queue</li>
+    <li>Order state machine with PostgreSQL transitions</li>
+    <li>Picker queue (Redis List with BRPOP)</li>
+    <li>Picker endpoints: pick-item, out-of-stock, complete-pick</li>
+    <li>Driver pool management (Redis Set)</li>
+    <li>Driver assignment from available pool or queue</li>
+    <li>Cancellation with inventory restoration</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Real-Time Tracking</h4>
+  <p>WebSocket push for order status and driver location.</p>
+  <ol>
+    <li>WebSocket server with connection management</li>
+    <li>Redis Pub/Sub subscription per order</li>
+    <li>Order status push on every state transition</li>
+    <li>Driver location tracking (Redis GEO + Pub/Sub)</li>
+    <li>ETA calculation service</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Store Assignment &amp; Geofencing</h4>
+  <p>PostGIS for delivery zone containment and nearest-store lookup.</p>
+  <ol>
+    <li>PostGIS delivery_zone polygon per store</li>
+    <li>ST_Contains for delivery address validation</li>
+    <li>ST_DWithin for nearest-store lookup</li>
+    <li>Store hours enforcement</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Catalog &amp; Search</h4>
+  <p>Product catalog with real-time availability from Redis.</p>
+  <ol>
+    <li>Catalog service: merge PostgreSQL products with Redis availability</li>
+    <li>Category filtering and product search</li>
+    <li>Low-stock alerts via Redis Pub/Sub</li>
+    <li>Store metrics tracking (orders/hour, avg fulfillment time)</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Frontend</h4>
+  <p>React SPA with role-based views and WebSocket integration.</p>
+  <ol>
+    <li>Customer flow: store assignment → browse → cart → checkout → tracking</li>
+    <li>Picker dashboard: order queue → pick list → mark items</li>
+    <li>Driver view: go online → delivery assignment → navigation → deliver</li>
+    <li>Admin dashboard: inventory management → store metrics</li>
+    <li>WebSocket integration for real-time order tracking</li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 9. KEY ARCHITECTURE DECISIONS                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th><th>Tradeoff</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Inventory hot path</td>
+      <td>Redis HINCRBY + Lua scripts</td>
+      <td>100K+ atomic ops/sec, no locks, no deadlocks. Lua scripts provide multi-item atomicity without coordination overhead.</td>
+      <td>Redis is volatile — requires write-behind sync to PostgreSQL and AOF persistence. Max 30s data loss on crash.</td>
+    </tr>
+    <tr>
+      <td>Cart storage</td>
+      <td>Redis only (not PostgreSQL)</td>
+      <td>Carts are ephemeral, high-frequency, and mostly abandoned. Redis hash with 15-min TTL is the natural data structure. No wasted PostgreSQL writes for carts that never check out.</td>
+      <td>Cart state lost on Redis crash. Acceptable — customer can rebuild a cart in seconds.</td>
+    </tr>
+    <tr>
+      <td>Task queues</td>
+      <td>Redis Lists (not Kafka/RabbitMQ)</td>
+      <td>Simple FIFO within a single store. BRPOP gives instant assignment. Queue depth is small (&lt; 100 orders per store). No need for Kafka's multi-consumer replay — each order is processed exactly once.</td>
+      <td>No persistence across Redis restarts (but orders exist in PostgreSQL). No dead-letter queue (handled by application logic).</td>
+    </tr>
+    <tr>
+      <td>Partitioning strategy</td>
+      <td>Per-store isolation</td>
+      <td>Each dark store has its own inventory hash, picker queue, driver pool. No cross-store queries or coordination. Natural data isolation that maps to the physical world.</td>
+      <td>Can't search inventory across stores (but customers are assigned to one store, so this isn't needed).</td>
+    </tr>
+    <tr>
+      <td>Inventory sync</td>
+      <td>Write-behind (Redis → PG, 30s)</td>
+      <td>Decouples the hot path (Redis) from durable storage (PG). Write-behind means PG never blocks checkout. Background worker is simple and idempotent.</td>
+      <td>PostgreSQL is up to 30 seconds behind Redis. If Redis crashes, inventory must be reconciled from PG + recent orders.</td>
+    </tr>
+    <tr>
+      <td>Real-time push</td>
+      <td>WebSocket + Redis Pub/Sub</td>
+      <td>Redis Pub/Sub enables multiple WebSocket server instances to broadcast to their local connections. Low latency (&lt; 100ms). No external message broker needed.</td>
+      <td>Pub/Sub is fire-and-forget — if no subscriber is listening, the message is lost. Acceptable for status updates (customer reconnects and gets current state from PG).</td>
+    </tr>
+    <tr>
+      <td>Geofencing</td>
+      <td>PostGIS GEOGRAPHY</td>
+      <td>ST_Contains for delivery zone validation, ST_DWithin for nearest-store lookup. GIST indexes make both queries fast (&lt; 20ms).</td>
+      <td>PostGIS adds container image size. Worth it for correct geospatial math (great-circle distance, polygon containment).</td>
+    </tr>
+    <tr>
+      <td>Primary database</td>
+      <td>PostgreSQL (not Redis alone)</td>
+      <td>Redis is fast but volatile. PostgreSQL provides ACID transactions for orders (money), durable history, and complex queries (order analytics, inventory reports). Redis handles the speed-critical hot paths.</td>
+      <td>Two data stores to maintain and keep in sync. Complexity is justified by the performance gain on the hot path.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
