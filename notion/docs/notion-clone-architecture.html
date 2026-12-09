@@ -1,0 +1,3015 @@
+<meta charset="utf-8">
+<title>Notion Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #e11d48;
+  --accent-soft: #fff1f2;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #fb7185;
+    --accent-soft: #4c0519;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #fb7185;
+  --accent-soft: #4c0519;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.patch { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.patch { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.patch { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>Notion Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React, Go, MongoDB, Redis, WebSocket, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">MongoDB</span>
+  <span class="tag">Redis</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-pages"><span class="num">4.1</span> Pages &amp; Blocks</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-collab"><span class="num">4.2</span> Real-Time Collaboration</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-databases"><span class="num">4.3</span> Databases &amp; Views</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-sharing"><span class="num">4.4</span> Sharing &amp; Permissions</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-pages"><span class="num">5.1</span> Pages &amp; Blocks</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-collab"><span class="num">5.2</span> Real-Time Collaboration</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-databases"><span class="num">5.3</span> Databases &amp; Views</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-sharing"><span class="num">5.4</span> Sharing &amp; Permissions</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  1. REQUIREMENTS                                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view a publicly shared page so I can read content without an account.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register an account and create a workspace so I can start writing.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create pages with rich content (text, headings, lists, images, code, toggles) so I can capture my ideas.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can nest blocks inside other blocks to create structured, hierarchical documents.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create sub-pages within pages for hierarchical organization (pages within pages).</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can drag and drop blocks to reorder and restructure content within a page.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can collaborate in real time — I see other users' cursors and edits live as they type.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create a database (table of pages with custom properties) and switch between table, board, gallery, and list views.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can share pages with specific users (viewer/editor) or via a public link.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can view and restore previous versions of a page to recover from mistakes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can search across all pages in my workspace by content to find what I need quickly.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Pages &amp; Blocks</h4>
+    <ul>
+      <li>Pages are trees of blocks — each block has a type, properties, and optional children</li>
+      <li>15+ block types: text, heading (h1/h2/h3), bulleted_list, numbered_list, todo, toggle, quote, callout, divider, image, code, table, column_layout, embed, page</li>
+      <li>Blocks nest arbitrarily deep (toggle containing a list containing sub-items)</li>
+      <li>Drag-and-drop reordering and reparenting of blocks</li>
+      <li>Sub-pages: a block of type <code>page</code> references another page document</li>
+      <li>Full-text search across all block content in a workspace</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Real-Time Collaboration</h4>
+    <ul>
+      <li>Multiple users can edit the same page simultaneously</li>
+      <li>Edits appear in real time via WebSocket connections</li>
+      <li>Cursor presence: each user's cursor position and selection visible to others</li>
+      <li>Operational Transform (OT) for conflict resolution</li>
+      <li>Reconnection recovery: missed operations replayed from server log</li>
+      <li>Collaboration at page-level granularity</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Databases &amp; Views</h4>
+    <ul>
+      <li>A database is a special page containing a collection of "row" pages</li>
+      <li>Custom property schema: text, number, select, multi-select, date, person, checkbox, URL</li>
+      <li>Four view types: table, board (kanban), gallery, list</li>
+      <li>Filters and sorts per view</li>
+      <li>Board view groups rows by a select property</li>
+      <li>Schema changes (add/remove property) apply immediately — no migration needed</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Sharing &amp; Permissions</h4>
+    <ul>
+      <li>Share a page with specific users as viewer or editor</li>
+      <li>Generate a public link (optionally password-protected, with expiry)</li>
+      <li>Permissions cascade to sub-pages unless explicitly overridden</li>
+      <li>Workspace members have implicit access to workspace pages</li>
+      <li>Revoke individual shares or public links</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Page load in &lt; 50ms (p95) — single MongoDB document read</li>
+      <li>Block operation round-trip &lt; 30ms (WebSocket → MongoDB → broadcast)</li>
+      <li>Search results return in &lt; 200ms (p95)</li>
+      <li>Redis caching for hot pages (5 min TTL)</li>
+      <li>Zero-join page loads — entire page in one document</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Block operations: 300/min per user (prevent spam edits)</li>
+      <li>Page loads: 200/min per user</li>
+      <li>WebSocket connections: 10 concurrent per user</li>
+      <li>Sliding window counter algorithm (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers and HTTP 429 when exceeded</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>MongoDB sharding by <code>workspace_id</code> for data locality</li>
+      <li>Stateless API servers behind Nginx (horizontally scalable)</li>
+      <li>WebSocket servers scale horizontally via Redis Pub/Sub</li>
+      <li>Read-heavy workload (~90% reads) optimized with caching</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>MongoDB replica set (3 nodes) for durability</li>
+      <li>Write concern "majority" for page content writes</li>
+      <li>OT operation log enables replay after reconnect</li>
+      <li>Version history enables recovery from bad edits</li>
+      <li>If Redis is down, collaboration degrades to polling</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Users</td><td>~500K</td><td>JWT is stateless — no session store needed</td></tr>
+        <tr><td>Pages</td><td>~50M</td><td>MongoDB handles easily; each page ~20KB avg</td></tr>
+        <tr><td>Blocks</td><td>~1B</td><td>Embedded in page documents — not a separate collection</td></tr>
+        <tr><td>Avg page size</td><td>~20KB (50 blocks)</td><td>Well under MongoDB's 16MB document limit</td></tr>
+        <tr><td>Read:Write ratio</td><td>~90:10</td><td>Collaboration bursts are write-heavy; overall reads dominate</td></tr>
+        <tr><td>Peak page loads</td><td>~10K/min</td><td>Redis cache absorbs most; MongoDB serves ~1K uncached/min</td></tr>
+        <tr><td>Peak block ops</td><td>~50K/min</td><td>WebSocket batching reduces actual MongoDB writes</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  2. CORE ENTITIES                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">String UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span> <span class="field-type">String (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">Can own workspaces, create pages, collaborate</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Workspace</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name fk">owner_id → User</span> <span class="field-type">ObjectId FK</span></div>
+      <div class="field"><span class="field-name">members</span> <span class="field-type">[{user_id, role}]</span></div>
+      <div class="field"><span class="field-name">icon</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">Members array embedded — roles: owner, admin, member</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Page (Collection)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name fk">workspace_id → Workspace</span> <span class="field-type">ObjectId FK</span></div>
+      <div class="field"><span class="field-name fk">parent_page_id</span> <span class="field-type">ObjectId (nullable)</span></div>
+      <div class="field"><span class="field-name">title</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">icon</span> <span class="field-type">String (emoji)</span></div>
+      <div class="field"><span class="field-name">cover_image_url</span> <span class="field-type">String</span></div>
+      <div class="field"><span class="field-name">blocks</span> <span class="field-type">[Block] (embedded)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">shares</span> <span class="field-type">[Share] (embedded)</span></div>
+      <div class="field"><span class="field-name">is_database</span> <span class="field-type">Boolean</span></div>
+      <div class="field"><span class="field-name">database_schema</span> <span class="field-type">Object (nullable)</span></div>
+      <div class="field"><span class="field-name">views</span> <span class="field-type">[View] (nullable)</span></div>
+      <div class="field"><span class="field-name">version</span> <span class="field-type">Int (monotonic)</span></div>
+      <div class="field"><span class="field-name fk">created_by → User</span> <span class="field-type">ObjectId FK</span></div>
+      <div class="field"><span class="field-name fk">updated_by → User</span> <span class="field-type">ObjectId FK</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">Date</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">Central entity — blocks embedded, not a separate collection</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Block (Embedded)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">String (UUID)</span></div>
+      <div class="field"><span class="field-name">type</span> <span class="field-type">String (enum)</span></div>
+      <div class="field"><span class="field-name">properties</span> <span class="field-type">Object (varies)</span></div>
+      <div class="field"><span class="field-name">children</span> <span class="field-type">[Block] (recursive)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">NOT a separate collection — subdocument of Page</div>
+  </div>
+
+  <div class="entity-card">
+    <header>PageVersion (Collection)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name fk">page_id → Page</span> <span class="field-type">ObjectId FK</span></div>
+      <div class="field"><span class="field-name">version_number</span> <span class="field-type">Int</span></div>
+      <div class="field"><span class="field-name">blocks_snapshot</span> <span class="field-type">[Block] (full copy)</span></div>
+      <div class="field"><span class="field-name fk">created_by → User</span> <span class="field-type">ObjectId FK</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date</span></div>
+    </div>
+    <div class="constraint">Separate collection for version history snapshots</div>
+  </div>
+
+  <div class="entity-card">
+    <header>PageOperation (Collection)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">_id</span> <span class="field-type">ObjectId PK</span></div>
+      <div class="field"><span class="field-name fk">page_id → Page</span> <span class="field-type">ObjectId FK</span></div>
+      <div class="field"><span class="field-name">version</span> <span class="field-type">Int</span></div>
+      <div class="field"><span class="field-name">op_type</span> <span class="field-type">String (enum)</span></div>
+      <div class="field"><span class="field-name">payload</span> <span class="field-type">Object (varies)</span></div>
+      <div class="field"><span class="field-name fk">user_id → User</span> <span class="field-type">ObjectId FK</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">Date (TTL 24h)</span></div>
+    </div>
+    <div class="constraint">OT operation log — TTL index auto-expires after 24h</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  User ──┬── 1:N ──── Workspace  (owner)
+         ├── N:M ──── Workspace  (member, via embedded members[])
+         └── 1:N ──── Page       (created_by)
+
+  Workspace ──── 1:N ──── Page
+
+  Page ──┬── 1:N ──── Page          (parent_page_id — sub-pages)
+         ├── embeds ── Block[]       (recursive tree of content blocks)
+         ├── embeds ── Share[]       (user shares + public links)
+         ├── 1:N ──── PageVersion   (separate collection — snapshots)
+         └── 1:N ──── PageOperation (separate collection — OT log)
+
+  Storage model:
+  ┌──────────────────────────────────────────────┐
+  │ Collections (separate):                       │
+  │   users, workspaces, pages,                   │
+  │   page_versions, page_operations              │
+  │                                               │
+  │ Embedded subdocuments (inside pages):          │
+  │   blocks[], shares[], views[],                │
+  │   database_schema, property_values            │
+  └──────────────────────────────────────────────┘</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Blocks embedded in Page, not a separate collection:</strong> Loading a page is a single <code>db.pages.findOne({_id: pageId})</code> — one document read returns the entire page with all blocks. No N+1 queries, no joins, no recursive queries. The tradeoff: updating a single block updates the whole document, but MongoDB's <code>$set</code> with dot notation can target nested fields efficiently. At ~20KB per page (50 blocks), this is well within MongoDB's performance sweet spot.</p>
+<p><strong>Flexible properties per block type:</strong> A text block has <code>{content, bold_ranges}</code>, an image block has <code>{url, caption, width}</code>, a todo block has <code>{content, checked}</code>. All stored in the same <code>properties</code> field. This is <em>why</em> MongoDB — a relational DB would need a separate table per block type or an EAV pattern or JSON columns that lose type safety.</p>
+<p><strong>Page-level granularity for collaboration:</strong> OT operations target a specific page. Locking and versioning happen at the page level. This keeps the collaboration model simple while providing the right granularity — users collaborate on a page, not on a workspace.</p>
+<p><strong>MongoDB text index for search:</strong> MongoDB's built-in text index on <code>blocks.properties.content</code> provides full-text search within a workspace. At the design target scale (~50M pages), this is sufficient without adding Elasticsearch.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  3. API DESIGN                                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /auth/register</code> and <code>POST /auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>exp</code> (24h expiry), <code>iat</code>.</p>
+
+<h3>WebSocket: Real-Time Collaboration</h3>
+<p>Persistent WebSocket connection at <code>WS /ws</code>. After connecting, the client sends a <code>join_page</code> message to subscribe to a page's edits. The server broadcasts operations to all other clients on the same page. JWT token sent as a query parameter on initial connection: <code>ws://host/ws?token=&lt;jwt&gt;</code>.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register new user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>WebSocket</h4>
+  <div class="endpoint"><span class="method ws">WS</span> <span class="endpoint-path">/ws?token=&lt;jwt&gt;</span> <span class="endpoint-desc">— Persistent connection for collaboration</span></div>
+
+  <h4>Workspaces</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/workspaces</span> <span class="endpoint-desc">— Create workspace</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/workspaces/:id</span> <span class="endpoint-desc">— Get workspace details</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/workspaces/:id/pages</span> <span class="endpoint-desc">— Page tree (titles only, for sidebar)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/workspaces/:id/members</span> <span class="endpoint-desc">— Add member (auth, owner)</span></div>
+
+  <h4>Pages</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/pages</span> <span class="endpoint-desc">— Create page</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/pages/:id</span> <span class="endpoint-desc">— Full page with all blocks</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/pages/:id</span> <span class="endpoint-desc">— Update page metadata (title, icon, cover)</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/pages/:id</span> <span class="endpoint-desc">— Delete page and sub-pages</span></div>
+
+  <h4>Blocks</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/pages/:id/blocks</span> <span class="endpoint-desc">— Add block at position</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/pages/:id/blocks/:blockId</span> <span class="endpoint-desc">— Update single block</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/pages/:id/blocks/:blockId</span> <span class="endpoint-desc">— Delete block</span></div>
+  <div class="endpoint"><span class="method patch">PATCH</span> <span class="endpoint-path">/api/pages/:id/blocks</span> <span class="endpoint-desc">— Batch block operations (insert, update, delete, move)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/pages/:id/blocks/reorder</span> <span class="endpoint-desc">— Reorder blocks</span></div>
+
+  <h4>Versions</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/pages/:id/versions</span> <span class="endpoint-desc">— Version history list</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/pages/:id/versions/:versionId</span> <span class="endpoint-desc">— Get specific version snapshot</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/pages/:id/versions/:versionId/restore</span> <span class="endpoint-desc">— Restore page to version</span></div>
+
+  <h4>Sharing</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/pages/:id/share</span> <span class="endpoint-desc">— Share page with user</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/pages/:id/share/:shareId</span> <span class="endpoint-desc">— Revoke share</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/pages/:id/share/link</span> <span class="endpoint-desc">— Get or create public link</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/pages/:id/share/link</span> <span class="endpoint-desc">— Revoke public link</span></div>
+
+  <h4>Databases</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/databases</span> <span class="endpoint-desc">— Create database (special page)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/databases/:id/rows?view=&amp;filter=&amp;sort=</span> <span class="endpoint-desc">— Query rows with view filters</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/databases/:id/rows</span> <span class="endpoint-desc">— Add row (creates child page)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/databases/:id/schema</span> <span class="endpoint-desc">— Update database schema</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/databases/:id/views</span> <span class="endpoint-desc">— Add view</span></div>
+
+  <h4>Search</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/search?q=&amp;workspace_id=</span> <span class="endpoint-desc">— Full-text search across pages</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  4. HIGH-LEVEL DESIGN                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 580" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="130" class="section-label">Edge / Proxy</text>
+  <line x1="120" y1="126" x2="860" y2="126" class="section-line"/>
+
+  <text x="20" y="240" class="section-label">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line"/>
+
+  <text x="20" y="420" class="section-label">Data Stores</text>
+  <line x1="115" y1="416" x2="860" y2="416" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="280" y="44" width="320" height="52" class="box client-box"/>
+  <text x="440" y="66" class="label-bold">React SPA</text>
+  <text x="440" y="82" class="label-sm">Block editor + real-time cursors</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">Reverse proxy · Static files · WS upgrade</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrow: Client → Nginx -->
+  <line x1="440" y1="96" x2="440" y2="138" class="arrow"/>
+
+  <!-- Application Tier: Go API Server -->
+  <rect x="160" y="252" width="260" height="52" class="box api-box"/>
+  <text x="290" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="290" y="290" class="label-sm">:8080</text>
+
+  <!-- Application Tier: Go WebSocket Server -->
+  <rect x="460" y="252" width="260" height="52" class="box api-box"/>
+  <text x="590" y="274" class="label-bold">Go WebSocket Server</text>
+  <text x="590" y="290" class="label-sm">:8081</text>
+
+  <!-- Arrow: Nginx → API -->
+  <line x1="400" y1="200" x2="320" y2="250" class="arrow"/>
+  <text x="340" y="228" class="label-xs">/api/*</text>
+
+  <!-- Arrow: Nginx → WebSocket -->
+  <line x1="480" y1="200" x2="560" y2="250" class="arrow"/>
+  <text x="540" y="228" class="label-xs">/ws</text>
+
+  <!-- Service boxes row -->
+  <rect x="60" y="330" width="110" height="32" class="box svc-box"/>
+  <text x="115" y="350" class="label-sm">Page Svc</text>
+
+  <rect x="185" y="330" width="110" height="32" class="box svc-box"/>
+  <text x="240" y="350" class="label-sm">Block Svc</text>
+
+  <rect x="310" y="330" width="110" height="32" class="box svc-box"/>
+  <text x="365" y="350" class="label-sm">Database Svc</text>
+
+  <rect x="435" y="330" width="120" height="32" class="box svc-box"/>
+  <text x="495" y="350" class="label-sm">Collab Svc (OT)</text>
+
+  <rect x="570" y="330" width="100" height="32" class="box svc-box"/>
+  <text x="620" y="350" class="label-sm">Search Svc</text>
+
+  <rect x="685" y="330" width="100" height="32" class="box svc-box"/>
+  <text x="735" y="350" class="label-sm">Auth Svc</text>
+
+  <!-- Data Stores -->
+  <rect x="100" y="440" width="300" height="70" class="box store-box"/>
+  <text x="250" y="466" class="label-bold">MongoDB</text>
+  <text x="250" y="482" class="label-xs">Pages · Blocks · Users · Workspaces</text>
+  <text x="250" y="498" class="label-sm">:27017</text>
+
+  <rect x="480" y="440" width="300" height="70" class="box store-box"/>
+  <text x="630" y="466" class="label-bold">Redis</text>
+  <text x="630" y="482" class="label-xs">Cache · Pub/Sub · Presence · Rate limit</text>
+  <text x="630" y="498" class="label-sm">:6379</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="115" y1="362" x2="180" y2="438" class="arrow"/>
+  <line x1="240" y1="362" x2="230" y2="438" class="arrow"/>
+  <line x1="365" y1="362" x2="300" y2="438" class="arrow"/>
+  <line x1="620" y1="362" x2="300" y2="438" class="arrow"/>
+  <line x1="735" y1="362" x2="350" y2="438" class="arrow"/>
+
+  <!-- Collab Svc → Redis Pub/Sub -->
+  <line x1="495" y1="362" x2="560" y2="438" class="arrow-data"/>
+  <text x="510" y="400" class="label-xs">Pub/Sub</text>
+
+  <!-- Collab Svc → MongoDB -->
+  <line x1="470" y1="362" x2="350" y2="438" class="arrow"/>
+
+  <!-- WebSocket Server ↔ Redis -->
+  <line x1="650" y1="304" x2="650" y2="438" class="arrow-data"/>
+  <text x="680" y="380" class="label-xs">Subscribe</text>
+
+  <!-- Page/Block Svc → Redis cache -->
+  <path d="M170,362 Q300,400 500,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (load page): Browser → Nginx → Go API → rate limiter checks Redis counter → handler calls Page Svc → service checks Redis cache (<code>page:{id}</code>, 5-min TTL) → cache HIT returns immediately, cache MISS queries MongoDB (<code>db.pages.findOne({_id})</code>) → single document read returns entire page with all blocks → response cached in Redis, returned through Nginx.</p>
+<p><strong>Write path</strong> (edit block via WebSocket): Browser sends operation via WebSocket → Nginx upgrades connection → Go WebSocket Server → Collab Svc acquires page-level lock (Redis SETNX) → transforms operation against concurrent edits (OT) → applies to MongoDB document (<code>$set</code> on nested block) → increments page version → appends to operation log → releases lock → broadcasts transformed operation to all connected clients via Redis Pub/Sub → other WebSocket servers push to their local connections.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, WebSocket upgrade, static files</td><td>Handles HTTP/WS routing, serves React build, terminates TLS in production</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>REST endpoints, auth, rate limiting, page CRUD</td><td>Stateless — horizontally scalable behind a load balancer</td></tr>
+    <tr><td><strong>Go WebSocket Server</strong></td><td>Real-time collaboration, OT processing, presence</td><td>Persistent connections for live editing; scales via Redis Pub/Sub</td></tr>
+    <tr><td><strong>MongoDB</strong></td><td>Primary data store — pages, blocks, users, workspaces</td><td>Flexible document model matches block-tree structure naturally; single-document reads for pages</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Cache, Pub/Sub, presence, rate limit counters</td><td>Sub-millisecond reads; Pub/Sub enables multi-instance WebSocket broadcasting</td></tr>
+    <tr><td><strong>React SPA</strong></td><td>Block editor UI, real-time cursors, database views</td><td>Rich interactive editor with WebSocket integration for live collaboration</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>How Components Connect</h3>
+<p><strong>Client → Nginx:</strong> All requests hit Nginx first. Static assets are served directly. REST API requests proxy to the Go API server. WebSocket connections are upgraded and proxied to the WebSocket server.</p>
+<p><strong>Nginx → Go API:</strong> Nginx proxies <code>/api/*</code> to the Go API server. The middleware chain: rate limiter (Redis) → auth (JWT) → handler → service → MongoDB/Redis.</p>
+<p><strong>Nginx → Go WebSocket:</strong> Nginx proxies <code>/ws</code> with <code>Upgrade: websocket</code>. The WebSocket server validates the JWT token from the query parameter, then maintains a persistent connection for real-time collaboration.</p>
+<p><strong>WebSocket Server ↔ Redis Pub/Sub:</strong> When a client sends an operation, the WebSocket server processes OT, writes to MongoDB, then publishes the transformed operation to a Redis Pub/Sub channel (<code>page:{id}:ops</code>). All WebSocket server instances subscribe to this channel and push operations to their local connections. This enables horizontal scaling of WebSocket servers.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-pages">4.1 Pages &amp; Blocks &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-p); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-pd); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-p" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-pd" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React SPA</text>
+  <text x="80" y="52" class="h-sub">block editor</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="100" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Nginx</text>
+  <text x="220" y="52" class="h-sub">proxy</text>
+
+  <line x1="270" y1="42" x2="298" y2="42" class="h-arr"/>
+
+  <rect x="300" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="38" class="h-label">Go API</text>
+  <text x="365" y="52" class="h-sub">service/page.go</text>
+
+  <line x1="430" y1="42" x2="458" y2="42" class="h-arr"/>
+
+  <rect x="460" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="515" y="38" class="h-label">Redis</text>
+  <text x="515" y="52" class="h-sub">page:{id} 5m</text>
+
+  <line x1="570" y1="42" x2="598" y2="42" class="h-arr"/>
+
+  <rect x="600" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="670" y="38" class="h-label">MongoDB</text>
+  <text x="670" y="52" class="h-sub">findOne({_id})</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> A page load is a simple pipeline: React requests <code>GET /api/pages/:id</code>. Nginx proxies to the Go API, which checks the Redis cache (<code>page:{id}</code>, 5-min TTL). On cache miss, it queries MongoDB with <code>db.pages.findOne({_id: pageId})</code> — a single document read that returns the entire page including all blocks, shares, and metadata. The document is cached in Redis and returned. No joins, no multiple queries. This is the MongoDB document model in action.</p>
+
+<h3 id="hld-collab">4.2 Real-Time Collaboration &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-c" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-cd" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- User A edits -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">User A</text>
+  <text x="80" y="52" class="h-sub">edit block via WS</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="240" y="38" class="h-label">WS Server</text>
+  <text x="240" y="52" class="h-sub">OT transform</text>
+
+  <line x1="310" y1="42" x2="338" y2="42" class="h-arr"/>
+
+  <rect x="340" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="405" y="38" class="h-label">MongoDB</text>
+  <text x="405" y="52" class="h-sub">$set block</text>
+
+  <!-- Redis Pub/Sub broadcast -->
+  <line x1="240" y1="64" x2="240" y2="98" class="h-arr"/>
+
+  <rect x="170" y="100" width="140" height="44" class="h-box h-active"/>
+  <text x="240" y="118" class="h-label">Redis Pub/Sub</text>
+  <text x="240" y="132" class="h-sub">page:{id}:ops</text>
+
+  <!-- Broadcast to other WS instances -->
+  <line x1="310" y1="122" x2="398" y2="122" class="h-arr"/>
+
+  <rect x="400" y="100" width="140" height="44" class="h-box h-active"/>
+  <text x="470" y="118" class="h-label">WS Server N</text>
+  <text x="470" y="132" class="h-sub">subscribe</text>
+
+  <line x1="540" y1="122" x2="568" y2="122" class="h-arr"/>
+
+  <rect x="570" y="100" width="120" height="44" class="h-box h-active"/>
+  <text x="630" y="118" class="h-label">User B</text>
+  <text x="630" y="132" class="h-sub">receives op</text>
+
+  <!-- Op log write -->
+  <line x1="405" y1="64" x2="405" y2="158" class="h-arr-dim"/>
+  <rect x="340" y="160" width="130" height="44" class="h-box h-active"/>
+  <text x="405" y="178" class="h-label">Op Log</text>
+  <text x="405" y="192" class="h-sub">page_operations</text>
+
+  <!-- Cache invalidate -->
+  <rect x="570" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="630" y="38" class="h-label">Redis</text>
+  <text x="630" y="52" class="h-sub">cache DELETE</text>
+
+  <line x1="470" y1="42" x2="568" y2="42" class="h-arr"/>
+</svg>
+</div>
+
+<p><b>Active components:</b> This is the real-time write path. User A edits a block; the React client sends the operation over WebSocket. The Go WebSocket server acquires a page-level lock (Redis SETNX), applies Operational Transform (OT) against concurrent operations, writes the transformed operation to MongoDB (<code>$set</code> on the nested block), appends to the operation log (<code>page_operations</code> collection), invalidates the Redis cache, and publishes the operation to Redis Pub/Sub channel <code>page:{id}:ops</code>. All WebSocket server instances subscribed to that channel push the operation to their local connections. User B sees the edit in real time.</p>
+
+<h3 id="hld-databases">4.3 Databases &amp; Views &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-db" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">table/board view</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">database_svc.go</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="180" height="44" class="h-box h-active"/>
+  <text x="420" y="38" class="h-label">MongoDB</text>
+  <text x="420" y="52" class="h-sub">find({parent_page_id}) + filter</text>
+
+  <line x1="510" y1="42" x2="538" y2="42" class="h-arr"/>
+
+  <rect x="540" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="610" y="38" class="h-label">View Engine</text>
+  <text x="610" y="52" class="h-sub">sort, group, render</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> A database view request flows from React to the Go API's Database Svc. The service reads the database page to get the schema and selected view definition, then queries MongoDB for child pages (rows) with <code>find({parent_page_id: dbId})</code> plus filter and sort conditions derived from the view definition. For a board view, results are grouped by the <code>group_by</code> property. The View Engine on the React side renders rows into the appropriate view type (table, board, gallery, list).</p>
+
+<h3 id="hld-sharing">4.4 Sharing &amp; Permissions &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-sh" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">Share dialog</text>
+  <text x="80" y="52" class="h-sub">invite or public link</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">share middleware</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="180" height="44" class="h-box h-active"/>
+  <text x="420" y="38" class="h-label">MongoDB</text>
+  <text x="420" y="52" class="h-sub">$push / $pull shares[]</text>
+
+  <line x1="510" y1="42" x2="538" y2="42" class="h-arr"/>
+
+  <rect x="540" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="610" y="38" class="h-label">Redis</text>
+  <text x="610" y="52" class="h-sub">cache invalidate</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Sharing a page pushes to the embedded <code>shares[]</code> array on the page document using <code>$push</code>. The share middleware on every page access checks if the user is a workspace member or in the page's <code>shares</code> array. For public links, a random token is stored in the shares array; anyone with the token can access the page at the specified permission level. Revoking a share is a <code>$pull</code> from the array. Cache is invalidated after any share change to ensure the next read gets fresh permissions.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  5. DEEP DIVES                                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the React UI through Nginx, the Go API, caching, and down to MongoDB. This shows how every service in the high-level design works together to fulfill each requirement, and how non-functional requirements (performance, rate limiting, scalability, data integrity) are met along the way.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-pages" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Pages &amp; Blocks</span><br><span class="dd-desc">Block-tree document model — the MongoDB showcase</span></span>
+  </a>
+  <a href="#dd-collab" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Real-Time Collaboration</span><br><span class="dd-desc">OT, WebSocket, presence — React → WS → MongoDB → Redis Pub/Sub</span></span>
+  </a>
+  <a href="#dd-databases" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Databases &amp; Views</span><br><span class="dd-desc">Schema-flexible databases — table, board, gallery views</span></span>
+  </a>
+  <a href="#dd-sharing" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Sharing &amp; Permissions</span><br><span class="dd-desc">User shares, public links, permission inheritance</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Project layout, MongoDB repository layer, collection design</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 PAGES & BLOCKS (THE MONGODB SHOWCASE)                       -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-pages">5.1 Pages &amp; Blocks</h3>
+
+<p>Pages and blocks are the core data model and the primary reason MongoDB is the right database for this project. Every Notion page is a tree of blocks — headings, paragraphs, toggles, lists, images, code, tables — nested arbitrarily deep. This tree maps naturally to MongoDB's embedded document model: one document per page, with blocks as an embedded array of recursive subdocuments.</p>
+
+<h4>MongoDB Document Structure</h4>
+
+<p>A complete page document in MongoDB looks like this:</p>
+
+<pre>
+{
+  "_id": ObjectId("507f1f77bcf86cd799439011"),
+  "workspace_id": ObjectId("507f1f77bcf86cd799439001"),
+  "parent_page_id": null,
+  "title": "Project Plan",
+  "icon": "📋",
+  "cover_image_url": "/uploads/covers/gradient-blue.jpg",
+  "blocks": [
+    {
+      "id": "b1",
+      "type": "heading_1",
+      "properties": { "content": "Overview" },
+      "children": [],
+      "created_at": ISODate("2026-12-01T10:00:00Z"),
+      "updated_at": ISODate("2026-12-01T10:00:00Z")
+    },
+    {
+      "id": "b2",
+      "type": "text",
+      "properties": {
+        "content": "This project aims to build a collaborative workspace.",
+        "bold_ranges": [[0, 12]],
+        "italic_ranges": []
+      },
+      "children": [],
+      "created_at": ISODate("2026-12-01T10:01:00Z"),
+      "updated_at": ISODate("2026-12-01T10:01:00Z")
+    },
+    {
+      "id": "b3",
+      "type": "toggle",
+      "properties": { "content": "Requirements" },
+      "children": [
+        {
+          "id": "b4",
+          "type": "todo",
+          "properties": { "content": "Design database schema", "checked": true },
+          "children": [],
+          "created_at": ISODate("2026-12-01T10:02:00Z"),
+          "updated_at": ISODate("2026-12-05T14:30:00Z")
+        },
+        {
+          "id": "b5",
+          "type": "todo",
+          "properties": { "content": "Implement API endpoints", "checked": false },
+          "children": [],
+          "created_at": ISODate("2026-12-01T10:02:00Z"),
+          "updated_at": ISODate("2026-12-01T10:02:00Z")
+        },
+        {
+          "id": "b6",
+          "type": "bulleted_list",
+          "properties": { "content": "Must support real-time collaboration" },
+          "children": [
+            {
+              "id": "b7",
+              "type": "bulleted_list",
+              "properties": { "content": "WebSocket for live edits" },
+              "children": [],
+              "created_at": ISODate("2026-12-01T10:03:00Z"),
+              "updated_at": ISODate("2026-12-01T10:03:00Z")
+            },
+            {
+              "id": "b8",
+              "type": "bulleted_list",
+              "properties": { "content": "OT for conflict resolution" },
+              "children": [],
+              "created_at": ISODate("2026-12-01T10:03:00Z"),
+              "updated_at": ISODate("2026-12-01T10:03:00Z")
+            }
+          ],
+          "created_at": ISODate("2026-12-01T10:03:00Z"),
+          "updated_at": ISODate("2026-12-01T10:03:00Z")
+        }
+      ],
+      "created_at": ISODate("2026-12-01T10:02:00Z"),
+      "updated_at": ISODate("2026-12-05T14:30:00Z")
+    },
+    {
+      "id": "b9",
+      "type": "image",
+      "properties": {
+        "url": "/uploads/arch-diagram.png",
+        "caption": "High-level architecture",
+        "width": 800
+      },
+      "children": [],
+      "created_at": ISODate("2026-12-02T09:00:00Z"),
+      "updated_at": ISODate("2026-12-02T09:00:00Z")
+    },
+    {
+      "id": "b10",
+      "type": "code",
+      "properties": {
+        "content": "func main() {\n    fmt.Println(\"Hello, Notion!\")\n}",
+        "language": "go"
+      },
+      "children": [],
+      "created_at": ISODate("2026-12-02T09:15:00Z"),
+      "updated_at": ISODate("2026-12-02T09:15:00Z")
+    },
+    {
+      "id": "b11",
+      "type": "callout",
+      "properties": {
+        "content": "This page is shared with the engineering team.",
+        "icon": "💡",
+        "color": "blue"
+      },
+      "children": [],
+      "created_at": ISODate("2026-12-03T11:00:00Z"),
+      "updated_at": ISODate("2026-12-03T11:00:00Z")
+    }
+  ],
+  "shares": [],
+  "is_database": false,
+  "database_schema": null,
+  "views": null,
+  "version": 47,
+  "created_by": ObjectId("507f1f77bcf86cd799439099"),
+  "updated_by": ObjectId("507f1f77bcf86cd799439099"),
+  "updated_at": ISODate("2026-12-05T14:30:00Z"),
+  "created_at": ISODate("2026-12-01T10:00:00Z")
+}</pre>
+
+<h4>Block Type Catalog</h4>
+
+<p>Each block type has a fixed <code>type</code> string and a type-specific <code>properties</code> object. This is the MongoDB showcase — no ALTER TABLE needed for new block types:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Block Type</th><th>Properties Schema</th><th>Can Have Children?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>text</code></td><td><code>{content, bold_ranges, italic_ranges, link_ranges}</code></td><td>No</td></tr>
+    <tr><td><code>heading_1</code></td><td><code>{content}</code></td><td>No</td></tr>
+    <tr><td><code>heading_2</code></td><td><code>{content}</code></td><td>No</td></tr>
+    <tr><td><code>heading_3</code></td><td><code>{content}</code></td><td>No</td></tr>
+    <tr><td><code>bulleted_list</code></td><td><code>{content}</code></td><td>Yes (sub-items)</td></tr>
+    <tr><td><code>numbered_list</code></td><td><code>{content}</code></td><td>Yes (sub-items)</td></tr>
+    <tr><td><code>todo</code></td><td><code>{content, checked}</code></td><td>Yes (sub-tasks)</td></tr>
+    <tr><td><code>toggle</code></td><td><code>{content}</code></td><td>Yes (collapsed content)</td></tr>
+    <tr><td><code>quote</code></td><td><code>{content}</code></td><td>No</td></tr>
+    <tr><td><code>callout</code></td><td><code>{content, icon, color}</code></td><td>Yes (rich content inside)</td></tr>
+    <tr><td><code>divider</code></td><td><code>{}</code> (empty)</td><td>No</td></tr>
+    <tr><td><code>image</code></td><td><code>{url, caption, width}</code></td><td>No</td></tr>
+    <tr><td><code>code</code></td><td><code>{content, language}</code></td><td>No</td></tr>
+    <tr><td><code>table</code></td><td><code>{columns: [{name, type}], rows: [[cell_values]]}</code></td><td>No</td></tr>
+    <tr><td><code>column_layout</code></td><td><code>{column_count}</code></td><td>Yes (each child is a column)</td></tr>
+    <tr><td><code>embed</code></td><td><code>{url, type}</code></td><td>No</td></tr>
+    <tr><td><code>page</code></td><td><code>{page_id}</code> (reference to another Page)</td><td>No</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>MongoDB Operations for Block Manipulation</h4>
+
+<p>All block operations are MongoDB update operations on the page document. This section shows the actual MongoDB queries the Go service executes:</p>
+
+<pre>
+<strong>// Read page — single document read, entire page with all blocks</strong>
+db.pages.findOne({ _id: ObjectId("507f1f77bcf86cd799439011") })
+
+<strong>// Update block content (top-level block)</strong>
+db.pages.updateOne(
+  { _id: pageId, "blocks.id": "b2" },
+  { $set: { "blocks.$.properties.content": "Updated text here",
+             "blocks.$.updated_at": new Date(),
+             "version": 48, "updated_at": new Date() } }
+)
+
+<strong>// Add block at position</strong>
+db.pages.updateOne(
+  { _id: pageId },
+  { $push: { blocks: { $each: [newBlock], $position: 2 } },
+    $set: { "version": 48, "updated_at": new Date() } }
+)
+
+<strong>// Delete block</strong>
+db.pages.updateOne(
+  { _id: pageId },
+  { $pull: { blocks: { id: "b9" } },
+    $set: { "version": 48, "updated_at": new Date() } }
+)
+
+<strong>// Update nested block (child of a toggle) using arrayFilters</strong>
+db.pages.updateOne(
+  { _id: pageId },
+  { $set: {
+      "blocks.$[parent].children.$[child].properties.checked": true,
+      "blocks.$[parent].children.$[child].updated_at": new Date(),
+      "version": 48, "updated_at": new Date()
+  } },
+  { arrayFilters: [
+      { "parent.id": "b3" },
+      { "child.id": "b4" }
+  ] }
+)
+
+<strong>// Reorder blocks (remove + insert at new position, via bulk write)</strong>
+db.pages.bulkWrite([
+  { updateOne: {
+      filter: { _id: pageId },
+      update: { $pull: { blocks: { id: "b9" } } }
+  }},
+  { updateOne: {
+      filter: { _id: pageId },
+      update: { $push: { blocks: { $each: [movedBlock], $position: 1 } },
+                $set: { "version": 48, "updated_at": new Date() } }
+  }}
+])</pre>
+
+<h4>Why MongoDB (Not PostgreSQL) for This</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Requirement</th><th>MongoDB</th><th>PostgreSQL Alternative</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Variable block schemas</td><td>Natural — each block's <code>properties</code> can have any shape</td><td>JSONB column (lose type safety) or EAV pattern (complex queries)</td></tr>
+    <tr><td>Nested block tree</td><td>Embedded <code>children[]</code> arrays — natural recursion</td><td>Recursive CTEs or adjacency list with self-join</td></tr>
+    <tr><td>Load entire page</td><td>Single <code>findOne()</code> — one document, one read</td><td>JOIN across blocks, pages, properties tables — multiple queries</td></tr>
+    <tr><td>Add new block type</td><td>Just add blocks with the new type — no schema change</td><td>ALTER TABLE or add migration for new block type table</td></tr>
+    <tr><td>Atomic multi-block update</td><td>Single document write — naturally atomic</td><td>Transaction wrapping multiple UPDATE statements</td></tr>
+    <tr><td>16MB document limit</td><td>50 blocks × ~400 bytes = ~20KB — ~40K blocks before limit</td><td>No limit concern</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>MongoDB Indexes</h4>
+
+<pre>
+<strong>// Recently modified pages in workspace sidebar</strong>
+db.pages.createIndex({ workspace_id: 1, updated_at: -1 })
+
+<strong>// Full-text search across block content in a workspace</strong>
+db.pages.createIndex(
+  { "blocks.properties.content": "text", "title": "text" },
+  { weights: { "title": 10, "blocks.properties.content": 1 },
+    default_language: "english" }
+)
+
+<strong>// Sub-page tree lookup</strong>
+db.pages.createIndex({ parent_page_id: 1 })
+
+<strong>// Pages shared with a specific user</strong>
+db.pages.createIndex({ "shares.user_id": 1 })
+
+<strong>// Public link token lookup</strong>
+db.pages.createIndex({ "shares.link_token": 1 }, { sparse: true })
+
+<strong>// Database rows — child pages with property-based filtering</strong>
+db.pages.createIndex({ parent_page_id: 1, "property_values.p1": 1 })
+
+<strong>// Operation log — TTL auto-delete after 24h</strong>
+db.page_operations.createIndex({ created_at: 1 }, { expireAfterSeconds: 86400 })
+
+<strong>// Operation log — lookup by page + version</strong>
+db.page_operations.createIndex({ page_id: 1, version: 1 })
+
+<strong>// Version history</strong>
+db.page_versions.createIndex({ page_id: 1, version_number: -1 })</pre>
+
+<h4>Frontend — React Block Editor</h4>
+
+<p>The React block editor renders each block as a component based on its <code>type</code>. The editor supports keyboard shortcuts (Enter = new block, Tab = indent, Shift+Tab = outdent, Backspace on empty = delete), drag-and-drop reordering via a drag handle, and slash commands (<code>/heading</code>, <code>/todo</code>, <code>/image</code>) to insert new block types. Each block edit sends an operation over WebSocket (not a REST call) for real-time collaboration.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Page load in &lt;&nbsp;50ms (p95) via single MongoDB document read + Redis cache. Zero joins — the entire page is one document.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — MongoDB shards by <code>workspace_id</code>, keeping all pages for a workspace on the same shard. At 50M pages with ~20KB average, the working set fits in RAM with standard sharding.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — MongoDB's atomic document-level writes ensure multi-block operations are all-or-nothing. Version numbers enable OT conflict detection.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 REAL-TIME COLLABORATION (OT DEEP DIVE)                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-collab">5.2 Real-Time Collaboration</h3>
+
+<p>Real-time collaboration is what makes this a Notion clone and not just a document editor. Multiple users can edit the same page simultaneously, see each other's cursors, and have their edits merged without conflicts. This is built on Operational Transform (OT) — a well-established algorithm for concurrent editing — with WebSocket as the transport and Redis Pub/Sub for multi-instance broadcasting.</p>
+
+<h4>Operational Transform Model</h4>
+
+<p>Every edit is an <b>operation</b> — a structured message describing what changed. Operations are the unit of collaboration:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation Type</th><th>Payload</th><th>MongoDB Effect</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>insert_block</code></td><td><code>{parent_id, index, block}</code></td><td><code>$push</code> with <code>$position</code></td></tr>
+    <tr><td><code>update_block</code></td><td><code>{block_id, properties}</code></td><td><code>$set</code> on nested field</td></tr>
+    <tr><td><code>delete_block</code></td><td><code>{block_id}</code></td><td><code>$pull</code></td></tr>
+    <tr><td><code>move_block</code></td><td><code>{block_id, new_parent_id, new_index}</code></td><td><code>$pull</code> + <code>$push</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Each operation carries a <code>base_version</code> — the page version the client was looking at when it computed the operation. The server uses this to detect and resolve conflicts:</p>
+
+<pre>
+{
+  "type": "update_block",
+  "page_id": "507f1f77bcf86cd799439011",
+  "base_version": 46,
+  "payload": {
+    "block_id": "b2",
+    "properties": { "content": "Updated text from User A" }
+  },
+  "user_id": "507f1f77bcf86cd799439099",
+  "timestamp": "2026-12-05T14:30:00Z"
+}</pre>
+
+<h4>Transform Rules</h4>
+
+<p>When two operations arrive concurrently (same <code>base_version</code>), the server must transform one against the other so both can be applied cleanly:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Op A</th><th>Op B</th><th>Transform Rule</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Insert at index 3</td><td>Insert at index 5</td><td>No conflict — indices don't overlap. Apply both.</td></tr>
+    <tr><td>Insert at index 3</td><td>Insert at index 3</td><td>Tie-break by user ID — lower ID goes first. Adjust the other's index to 4.</td></tr>
+    <tr><td>Insert at index 3</td><td>Delete at index 5</td><td>Delete target shifts: if original index was after insert, subtract 0 (insert is before). Apply both.</td></tr>
+    <tr><td>Insert into parent P</td><td>Delete parent P</td><td>Discard the insert — parent no longer exists.</td></tr>
+    <tr><td>Update block B content</td><td>Update block B content</td><td>Last writer wins per property field. Merge non-conflicting fields.</td></tr>
+    <tr><td>Update block B</td><td>Delete block B</td><td>Discard the update — block no longer exists.</td></tr>
+    <tr><td>Move block B</td><td>Delete block B</td><td>Discard the move — block no longer exists.</td></tr>
+    <tr><td>Move block B to index 3</td><td>Move block B to index 5</td><td>Last writer wins — later timestamp takes precedence.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Server-Side OT Flow</h4>
+
+<p>When a client sends an operation over WebSocket, the server processes it through this pipeline:</p>
+
+<pre>
+<strong>// Collaboration service — OT processing pipeline</strong>
+
+func (s *CollabService) ProcessOperation(ctx context.Context, op Operation) (*Operation, error) {
+    pageID := op.PageID
+
+    // 1. Acquire page-level lock (Redis SETNX with 5s TTL)
+    lockKey := fmt.Sprintf("lock:page:%s", pageID)
+    acquired, err := s.redis.SetNX(ctx, lockKey, "1", 5*time.Second).Result()
+    if !acquired {
+        return nil, ErrPageLocked  // retry with backoff
+    }
+    defer s.redis.Del(ctx, lockKey)
+
+    // 2. Get current page version from MongoDB
+    page, err := s.pageRepo.GetByID(ctx, pageID)
+    currentVersion := page.Version
+
+    // 3. If base_version == current_version, no transform needed
+    if op.BaseVersion == currentVersion {
+        // Apply directly
+    } else if op.BaseVersion < currentVersion {
+        // 4. Fetch operations since base_version from op log
+        ops, _ := s.opRepo.GetSince(ctx, pageID, op.BaseVersion)
+        // 5. Transform new operation against each intervening operation
+        for _, existingOp := range ops {
+            op = Transform(op, existingOp)
+            if op.IsNoop() {
+                return nil, nil  // operation was invalidated
+            }
+        }
+    }
+
+    // 6. Apply transformed operation to MongoDB
+    err = s.applyToMongo(ctx, pageID, op)
+
+    // 7. Increment version, append to operation log
+    newVersion := currentVersion + 1
+    s.pageRepo.SetVersion(ctx, pageID, newVersion)
+    op.Version = newVersion
+    s.opRepo.Insert(ctx, op)
+
+    // 8. Invalidate Redis cache
+    s.cache.Delete(ctx, fmt.Sprintf("page:%s", pageID))
+
+    // 9. Broadcast via Redis Pub/Sub
+    s.redis.Publish(ctx, fmt.Sprintf("page:%s:ops", pageID), op)
+
+    return &op, nil
+}</pre>
+
+<h4>Conflict Resolution — Walkthrough</h4>
+
+<p>Two users (Alice and Bob) are editing the same page simultaneously (page version 46):</p>
+
+<ol>
+  <li><b>Alice</b> types in block b2: <code>update_block(b2, {content: "Alice's text"}, base_version: 46)</code></li>
+  <li><b>Bob</b> inserts a new block after b1: <code>insert_block(parent: root, index: 1, block: newBlock, base_version: 46)</code></li>
+  <li>Alice's operation arrives first at the server. <code>base_version (46) == current_version (46)</code>, so no transform needed. Applied directly. Page version → 47.</li>
+  <li>Bob's operation arrives next. <code>base_version (46) < current_version (47)</code>. Server fetches Alice's operation from the log and transforms Bob's insert against it. Alice's update doesn't affect Bob's insert position, so no index adjustment needed. Bob's insert is applied. Page version → 48.</li>
+  <li>Both operations are broadcast. Alice's client receives Bob's (transformed) insert and renders the new block. Bob's client receives Alice's update and updates block b2's content. Both clients now show the same state.</li>
+</ol>
+
+<h4>WebSocket Message Protocol</h4>
+
+<pre>
+<strong>// Client → Server messages</strong>
+{ "type": "join_page",    "page_id": "..." }
+{ "type": "leave_page",   "page_id": "..." }
+{ "type": "operation",    "page_id": "...", "base_version": 46,
+                           "op_type": "update_block", "payload": {...} }
+{ "type": "cursor",       "page_id": "...", "block_id": "b2", "offset": 15 }
+
+<strong>// Server → Client messages</strong>
+{ "type": "operation",    "page_id": "...", "version": 47,
+                           "op_type": "update_block", "payload": {...},
+                           "user_id": "..." }
+{ "type": "cursor",       "page_id": "...", "user_id": "...",
+                           "block_id": "b2", "offset": 15,
+                           "name": "Alice", "color": "#e11d48" }
+{ "type": "presence",     "page_id": "...",
+                           "users": [{"user_id": "...", "name": "Alice",
+                                      "color": "#e11d48"}] }
+{ "type": "ack",          "version": 47 }</pre>
+
+<h4>Cursor Presence</h4>
+
+<p>Cursor presence is ephemeral — it's stored in Redis, not MongoDB. When a user moves their cursor, the client sends a <code>cursor</code> message. The WebSocket server updates a Redis hash and broadcasts to other users on the page:</p>
+
+<pre>
+<strong>// Store presence in Redis (auto-expires on disconnect)</strong>
+HSET presence:page:507f1f77bcf86cd799439011
+     user:507f1f77bcf86cd799439099
+     '{"block_id":"b2","offset":15,"name":"Alice","color":"#e11d48"}'
+EXPIRE presence:page:507f1f77bcf86cd799439011 300
+
+<strong>// On WebSocket disconnect, remove user's presence</strong>
+HDEL presence:page:507f1f77bcf86cd799439011
+     user:507f1f77bcf86cd799439099</pre>
+
+<h4>Multi-Instance WebSocket Scaling</h4>
+
+<p>WebSocket connections are stateful — a client connects to one specific WebSocket server instance. To support horizontal scaling, all instances subscribe to Redis Pub/Sub channels for the pages their clients are editing:</p>
+
+<pre>
+<strong>// When a client joins page P on WS Server 1:</strong>
+SUBSCRIBE page:507f1f77bcf86cd799439011:ops
+
+<strong>// When WS Server 2 processes an operation on page P:</strong>
+PUBLISH page:507f1f77bcf86cd799439011:ops '{"type":"operation",...}'
+
+<strong>// WS Server 1 receives the published message and pushes it to its local
+// connections that are subscribed to that page.</strong></pre>
+
+<p>This means adding more WebSocket servers is as simple as starting more instances — they automatically discover each other through Redis Pub/Sub. No service mesh or message broker required.</p>
+
+<h4>Operation Log and Reconnection</h4>
+
+<p>The operation log (<code>page_operations</code> collection) serves two purposes: OT transformation (looking up operations since a client's <code>base_version</code>) and reconnection recovery. If a client disconnects and reconnects, it sends its last-known version, and the server replays all operations since then:</p>
+
+<pre>
+<strong>// Client reconnects with last known version 44</strong>
+{ "type": "join_page", "page_id": "...", "last_version": 44 }
+
+<strong>// Server looks up operations 45, 46, 47 from the log and sends them</strong>
+db.page_operations.find(
+  { page_id: ObjectId("..."), version: { $gt: 44 } }
+).sort({ version: 1 })</pre>
+
+<p>The TTL index auto-deletes operations after 24 hours. If a client has been offline for more than 24 hours, it must reload the full page instead of replaying operations.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Block operation round-trip &lt;&nbsp;30ms. WebSocket avoids HTTP overhead. Redis SETNX lock is sub-millisecond. MongoDB <code>$set</code> on nested field is fast for documents under 100KB.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — WebSocket servers scale horizontally via Redis Pub/Sub. Each server handles ~10K connections. At 10 servers, that's 100K concurrent editors.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — If a WebSocket server crashes, clients reconnect to another instance and replay missed operations from the log. If Redis Pub/Sub is down, collaboration degrades to polling the MongoDB operation log directly (slower but correct).</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — Block operations rate-limited to 300/min per user. The WebSocket server checks the rate limit on every incoming operation before processing.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 DATABASES & VIEWS                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-databases">5.3 Databases &amp; Views</h3>
+
+<p>Notion databases are one of the product's most powerful features — they let users create structured collections of pages with custom property schemas and multiple view types. In our architecture, a database is a special Page document with an embedded schema definition. Each "row" is a child page with a <code>property_values</code> map. This maps perfectly to MongoDB's flexible schema — adding or removing properties requires no migration.</p>
+
+<h4>Database Schema Document</h4>
+
+<pre>
+{
+  "_id": ObjectId("507f1f77bcf86cd799439020"),
+  "workspace_id": ObjectId("507f1f77bcf86cd799439001"),
+  "title": "Task Tracker",
+  "icon": "📊",
+  "is_database": true,
+  "database_schema": {
+    "properties": [
+      { "id": "p1", "name": "Status",   "type": "select",
+        "options": ["Todo", "In Progress", "In Review", "Done"] },
+      { "id": "p2", "name": "Priority", "type": "select",
+        "options": ["Critical", "High", "Medium", "Low"] },
+      { "id": "p3", "name": "Assignee", "type": "person" },
+      { "id": "p4", "name": "Due Date", "type": "date" },
+      { "id": "p5", "name": "Estimate", "type": "number" },
+      { "id": "p6", "name": "Tags",     "type": "multi_select",
+        "options": ["Bug", "Feature", "Docs", "Infra"] }
+    ]
+  },
+  "views": [
+    { "id": "v1", "name": "All Tasks", "type": "table",
+      "sort": [{ "property": "p4", "direction": "asc" }],
+      "filter": null, "visible_properties": ["p1","p2","p3","p4","p5"] },
+    { "id": "v2", "name": "Sprint Board", "type": "board",
+      "group_by": "p1",
+      "sort": [{ "property": "p2", "direction": "asc" }],
+      "filter": null },
+    { "id": "v3", "name": "My Tasks", "type": "table",
+      "filter": { "property": "p3", "operator": "equals",
+                  "value": "{{current_user}}" },
+      "sort": [{ "property": "p4", "direction": "asc" }],
+      "visible_properties": ["p1","p2","p4"] },
+    { "id": "v4", "name": "Gallery", "type": "gallery",
+      "sort": [{ "property": "p4", "direction": "desc" }],
+      "filter": null, "cover_property": null }
+  ],
+  "blocks": [],
+  "shares": [],
+  "version": 12,
+  "created_by": ObjectId("507f1f77bcf86cd799439099"),
+  "updated_at": ISODate("2026-12-05T16:00:00Z"),
+  "created_at": ISODate("2026-11-20T09:00:00Z")
+}</pre>
+
+<h4>Database Rows (Child Pages)</h4>
+
+<pre>
+{
+  "_id": ObjectId("507f1f77bcf86cd799439030"),
+  "workspace_id": ObjectId("507f1f77bcf86cd799439001"),
+  "parent_page_id": ObjectId("507f1f77bcf86cd799439020"),
+  "title": "Implement login page",
+  "icon": "🔐",
+  "property_values": {
+    "p1": "In Progress",
+    "p2": "High",
+    "p3": ObjectId("507f1f77bcf86cd799439099"),
+    "p4": ISODate("2026-12-15T00:00:00Z"),
+    "p5": 5,
+    "p6": ["Feature"]
+  },
+  "blocks": [
+    { "id": "rb1", "type": "text",
+      "properties": { "content": "Implement the login page with email/password auth." },
+      "children": [] },
+    { "id": "rb2", "type": "todo",
+      "properties": { "content": "Design login form UI", "checked": true },
+      "children": [] },
+    { "id": "rb3", "type": "todo",
+      "properties": { "content": "Integrate JWT auth flow", "checked": false },
+      "children": [] }
+  ],
+  "is_database": false,
+  "version": 8,
+  "created_by": ObjectId("507f1f77bcf86cd799439099"),
+  "updated_at": ISODate("2026-12-05T14:00:00Z"),
+  "created_at": ISODate("2026-11-25T10:00:00Z")
+}</pre>
+
+<h4>Querying Database Rows</h4>
+
+<p>The Go Database Svc dynamically builds MongoDB queries from the view definition:</p>
+
+<pre>
+<strong>// Table view: "All Tasks" sorted by due date ascending</strong>
+db.pages.find(
+  { parent_page_id: ObjectId("507f1f77bcf86cd799439020") }
+).sort({ "property_values.p4": 1 })
+
+<strong>// Filtered view: "My Tasks" (current user's assignments)</strong>
+db.pages.find({
+  parent_page_id: ObjectId("507f1f77bcf86cd799439020"),
+  "property_values.p3": ObjectId("507f1f77bcf86cd799439099")
+}).sort({ "property_values.p4": 1 })
+
+<strong>// Board view: group by Status, sort by Priority within each group</strong>
+db.pages.aggregate([
+  { $match: { parent_page_id: ObjectId("507f1f77bcf86cd799439020") } },
+  { $group: {
+      _id: "$property_values.p1",
+      rows: { $push: "$$ROOT" }
+  }},
+  { $sort: { _id: 1 } }
+])
+
+<strong>// Complex filter: High priority bugs due this week</strong>
+db.pages.find({
+  parent_page_id: ObjectId("507f1f77bcf86cd799439020"),
+  "property_values.p2": "High",
+  "property_values.p6": "Bug",
+  "property_values.p4": {
+    $gte: ISODate("2026-12-08"),
+    $lte: ISODate("2026-12-14")
+  }
+}).sort({ "property_values.p4": 1 })</pre>
+
+<h4>Schema Changes</h4>
+
+<p>Adding or removing a property is a document-level update on the database page — no migration, no downtime:</p>
+
+<pre>
+<strong>// Add a new property "Sprint" to the database schema</strong>
+db.pages.updateOne(
+  { _id: ObjectId("507f1f77bcf86cd799439020") },
+  { $push: { "database_schema.properties": {
+      id: "p7", name: "Sprint", type: "select",
+      options: ["Sprint 1", "Sprint 2", "Sprint 3"]
+  }}}
+)
+<strong>// Existing rows don't need updating — they simply don't have "p7" yet.
+// New rows can include it. Old rows display blank for the new property.</strong>
+
+<strong>// Remove a property</strong>
+db.pages.updateOne(
+  { _id: ObjectId("507f1f77bcf86cd799439020") },
+  { $pull: { "database_schema.properties": { id: "p5" } } }
+)
+<strong>// Existing rows still have "p5" in property_values, but the UI ignores it
+// since it's no longer in the schema. No bulk update needed.</strong></pre>
+
+<p>This is a key MongoDB advantage: schema changes are additive and backward-compatible by default. A relational database would require ALTER TABLE plus a backfill migration.</p>
+
+<h4>Indexing for Database Queries</h4>
+
+<pre>
+<strong>// Compound index for the most common query pattern: rows of a database</strong>
+db.pages.createIndex({ parent_page_id: 1, "property_values.p1": 1 })
+db.pages.createIndex({ parent_page_id: 1, "property_values.p4": 1 })
+
+<strong>// Wildcard index for ad-hoc property queries</strong>
+db.pages.createIndex({ parent_page_id: 1, "property_values.$**": 1 })</pre>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Databases &amp; Views</b> — Four view types (table, board, gallery, list) are purely a frontend rendering concern. The API returns the same query results; the React component renders them differently per view type.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Database row queries use compound indexes on <code>parent_page_id</code> + property fields. Board view grouping uses MongoDB's aggregation pipeline with <code>$group</code>.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Property schema changes are O(1) — no bulk migration. Each row is a standard page document that follows the same caching and sharding strategy.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 SHARING & PERMISSIONS                                       -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-sharing">5.4 Sharing &amp; Permissions</h3>
+
+<p>Sharing controls who can see and edit each page. Permissions are stored as an embedded array on the page document — no separate ACL table, no joins. The permission check happens in middleware on every page access.</p>
+
+<h4>Share Data Model</h4>
+
+<pre>
+<strong>// Embedded in every page document</strong>
+"shares": [
+  {
+    "id": "s1",
+    "user_id": ObjectId("507f1f77bcf86cd799439050"),
+    "permission": "editor",
+    "shared_at": ISODate("2026-12-01T10:00:00Z")
+  },
+  {
+    "id": "s2",
+    "user_id": ObjectId("507f1f77bcf86cd799439051"),
+    "permission": "viewer",
+    "shared_at": ISODate("2026-12-02T14:00:00Z")
+  },
+  {
+    "id": "s3",
+    "link_token": "abc123def456",
+    "permission": "viewer",
+    "password_hash": null,
+    "expires_at": null
+  }
+]</pre>
+
+<h4>Permission Check Middleware</h4>
+
+<pre>
+func (m *PermissionMiddleware) CheckAccess(requiredLevel string) func(http.Handler) http.Handler {
+    return func(next http.Handler) http.Handler {
+        return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            pageID := chi.URLParam(r, "id")
+            userID := middleware.UserIDFromContext(r.Context())
+
+            page, _ := m.pageRepo.GetByID(r.Context(), pageID)
+
+            // 1. Workspace members have implicit access
+            workspace, _ := m.workspaceRepo.GetByID(r.Context(), page.WorkspaceID)
+            for _, member := range workspace.Members {
+                if member.UserID == userID {
+                    next.ServeHTTP(w, r)
+                    return
+                }
+            }
+
+            // 2. Check explicit shares on this page
+            for _, share := range page.Shares {
+                if share.UserID == userID {
+                    if hasPermission(share.Permission, requiredLevel) {
+                        next.ServeHTTP(w, r)
+                        return
+                    }
+                }
+            }
+
+            // 3. Check parent page shares (inheritance)
+            if page.ParentPageID != nil {
+                if m.checkInheritedAccess(r.Context(), *page.ParentPageID,
+                                          userID, requiredLevel) {
+                    next.ServeHTTP(w, r)
+                    return
+                }
+            }
+
+            // 4. Check public link token (from query param)
+            linkToken := r.URL.Query().Get("token")
+            if linkToken != "" {
+                for _, share := range page.Shares {
+                    if share.LinkToken == linkToken {
+                        if hasPermission(share.Permission, requiredLevel) {
+                            next.ServeHTTP(w, r)
+                            return
+                        }
+                    }
+                }
+            }
+
+            http.Error(w, "forbidden", http.StatusForbidden)
+        })
+    }
+}</pre>
+
+<h4>Permission Inheritance</h4>
+
+<p>Sub-pages inherit their parent's shares unless they have their own explicit shares that override. The middleware walks up the page tree (using <code>parent_page_id</code>) until it finds a matching share or reaches the workspace root. This is a maximum of ~5 levels deep for typical page hierarchies — not a performance concern.</p>
+
+<h4>MongoDB Operations for Sharing</h4>
+
+<pre>
+<strong>// Share page with a user</strong>
+db.pages.updateOne(
+  { _id: pageId },
+  { $push: { shares: {
+      id: "s4", user_id: ObjectId("..."),
+      permission: "editor", shared_at: new Date()
+  }}}
+)
+
+<strong>// Generate public link</strong>
+db.pages.updateOne(
+  { _id: pageId },
+  { $push: { shares: {
+      id: "s5", link_token: generateToken(),
+      permission: "viewer", password_hash: null, expires_at: null
+  }}}
+)
+
+<strong>// Revoke a specific share</strong>
+db.pages.updateOne(
+  { _id: pageId },
+  { $pull: { shares: { id: "s2" } } }
+)
+
+<strong>// Find all pages shared with a user (via index)</strong>
+db.pages.find({ "shares.user_id": ObjectId("507f1f77bcf86cd799439050") })</pre>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Sharing</b> — User shares, public links, and permission inheritance all work from the embedded <code>shares[]</code> array. No separate permission table or join needed.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Permission check is a local array scan on the already-loaded page document. For inherited permissions, the parent lookup is a single indexed <code>findOne</code> per level.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Shares are part of the page document, so they're atomically consistent with the page content. No risk of orphaned ACL entries.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>The project follows a hexagonal architecture pattern: domain logic in the center, infrastructure (MongoDB, Redis, WebSocket) at the edges, connected through interfaces. This keeps the domain testable and swappable.</p>
+
+<h4>Project Layout</h4>
+
+<div class="file-tree"><span class="dir">notion/</span>
+├── <span class="dir">cmd/</span>
+│   └── <span class="dir">server/</span>
+│       └── main.go                    <span class="comment"># Entry point: chi router, DI wiring</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go                  <span class="comment"># Env var parsing</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── page.go                    <span class="comment"># Page, Block, Share structs</span>
+│   │   ├── user.go                    <span class="comment"># User struct</span>
+│   │   ├── workspace.go               <span class="comment"># Workspace struct</span>
+│   │   └── operation.go               <span class="comment"># OT operation types</span>
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">mongo/</span>
+│   │       ├── page.go                <span class="comment"># MongoDB page repository</span>
+│   │       ├── user.go                <span class="comment"># MongoDB user repository</span>
+│   │       ├── workspace.go           <span class="comment"># MongoDB workspace repository</span>
+│   │       ├── operation.go           <span class="comment"># MongoDB operation log repository</span>
+│   │       └── version.go             <span class="comment"># MongoDB version repository</span>
+│   ├── <span class="dir">service/</span>
+│   │   ├── page.go                    <span class="comment"># Page CRUD + cache</span>
+│   │   ├── block.go                   <span class="comment"># Block manipulation</span>
+│   │   ├── collab.go                  <span class="comment"># OT processing</span>
+│   │   ├── database.go                <span class="comment"># Database views + queries</span>
+│   │   ├── search.go                  <span class="comment"># Full-text search</span>
+│   │   ├── share.go                   <span class="comment"># Sharing + permissions</span>
+│   │   ├── auth.go                    <span class="comment"># Register, login, JWT</span>
+│   │   └── version.go                 <span class="comment"># Version history</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── page.go                    <span class="comment"># REST handlers for pages</span>
+│   │   ├── block.go                   <span class="comment"># REST handlers for blocks</span>
+│   │   ├── database.go                <span class="comment"># REST handlers for databases</span>
+│   │   ├── search.go                  <span class="comment"># REST handler for search</span>
+│   │   ├── share.go                   <span class="comment"># REST handlers for sharing</span>
+│   │   ├── version.go                 <span class="comment"># REST handlers for versions</span>
+│   │   ├── auth.go                    <span class="comment"># Auth handlers</span>
+│   │   └── ws.go                      <span class="comment"># WebSocket handler</span>
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go                    <span class="comment"># JWT validation</span>
+│   │   ├── ratelimit.go               <span class="comment"># Redis sliding window</span>
+│   │   └── permission.go              <span class="comment"># Page access check</span>
+│   ├── <span class="dir">cache/</span>
+│   │   └── redis.go                   <span class="comment"># Generic Get/Set/Delete + pub/sub</span>
+│   └── <span class="dir">ws/</span>
+│       ├── hub.go                     <span class="comment"># WebSocket connection manager</span>
+│       ├── client.go                  <span class="comment"># Per-connection read/write loops</span>
+│       └── presence.go                <span class="comment"># Redis-backed cursor tracking</span>
+├── <span class="dir">web/</span>
+│   ├── <span class="dir">src/</span>
+│   │   ├── <span class="dir">components/</span>
+│   │   │   ├── BlockEditor.jsx        <span class="comment"># Main editor — renders block tree</span>
+│   │   │   ├── Block.jsx              <span class="comment"># Individual block renderer (by type)</span>
+│   │   │   ├── Sidebar.jsx            <span class="comment"># Workspace page tree</span>
+│   │   │   ├── DatabaseView.jsx       <span class="comment"># Table/Board/Gallery/List renderer</span>
+│   │   │   ├── ShareDialog.jsx        <span class="comment"># Share modal</span>
+│   │   │   └── CursorOverlay.jsx      <span class="comment"># Real-time cursor positions</span>
+│   │   ├── <span class="dir">hooks/</span>
+│   │   │   ├── useWebSocket.js        <span class="comment"># WS connection + reconnect</span>
+│   │   │   ├── useCollaboration.js    <span class="comment"># OT client-side logic</span>
+│   │   │   └── useAuth.js             <span class="comment"># JWT token management</span>
+│   │   └── <span class="dir">pages/</span>
+│   │       ├── PageView.jsx           <span class="comment"># Full page with editor</span>
+│   │       ├── DatabasePage.jsx       <span class="comment"># Database with views</span>
+│   │       └── Login.jsx              <span class="comment"># Auth pages</span>
+│   └── package.json
+├── <span class="dir">nginx/</span>
+│   └── <span class="dir">conf.d/</span>
+│       └── default.conf               <span class="comment"># Reverse proxy + WS upgrade</span>
+├── <span class="dir">scripts/</span>
+│   ├── mongo-init.js                  <span class="comment"># Create collections + indexes</span>
+│   └── seed.js                        <span class="comment"># Test data</span>
+├── docker-compose.yml
+├── Dockerfile
+├── Makefile
+└── go.mod</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go.mongodb.org/mongo-driver</code></td><td>MongoDB driver — the core data layer</td></tr>
+    <tr><td><code>github.com/go-chi/chi/v5</code></td><td>HTTP router — lightweight, stdlib-compatible</td></tr>
+    <tr><td><code>github.com/redis/go-redis/v9</code></td><td>Redis client — caching, pub/sub, rate limiting</td></tr>
+    <tr><td><code>github.com/gorilla/websocket</code></td><td>WebSocket — real-time collaboration</td></tr>
+    <tr><td><code>github.com/golang-jwt/jwt/v5</code></td><td>JWT authentication</td></tr>
+    <tr><td><code>github.com/google/uuid</code></td><td>UUID generation for block IDs</td></tr>
+    <tr><td><code>golang.org/x/crypto/bcrypt</code></td><td>Password hashing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>MongoDB Collection Design</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Collection</th><th>Purpose</th><th>Key Indexes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>users</code></td><td>User accounts</td><td><code>{email: 1}</code> (unique)</td></tr>
+    <tr><td><code>workspaces</code></td><td>Workspace metadata + members</td><td><code>{owner_id: 1}</code>, <code>{"members.user_id": 1}</code></td></tr>
+    <tr><td><code>pages</code></td><td>Pages with embedded blocks, shares, database schema</td><td><code>{workspace_id: 1, updated_at: -1}</code>, text index, <code>{parent_page_id: 1}</code></td></tr>
+    <tr><td><code>page_operations</code></td><td>OT operation log (TTL 24h)</td><td><code>{page_id: 1, version: 1}</code>, <code>{created_at: 1}</code> (TTL)</td></tr>
+    <tr><td><code>page_versions</code></td><td>Version history snapshots</td><td><code>{page_id: 1, version_number: -1}</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><b>Five collections total</b> — compared to the 6+ tables a relational schema would need (users, workspaces, workspace_members, pages, blocks, shares, page_versions, block_types...). MongoDB's embedded document model consolidates blocks, shares, and schema into the page document, eliminating joins and simplifying the data layer.</p>
+
+<h4>Data Integrity — Write Path</h4>
+
+<p>All writes go to MongoDB. No other data store accepts writes directly from the application. Redis is populated by read-through cache from MongoDB queries. This means:</p>
+
+<ul>
+  <li>If Redis is down, the system still works (slower, but correct — reads fall through to MongoDB, collaboration loses real-time pub/sub but operations still write to MongoDB)</li>
+  <li>If MongoDB is down, the system is down — this is the only true single point of failure, mitigated by MongoDB's replica set</li>
+</ul>
+
+<h4>Consistency Model</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data Path</th><th>Consistency</th><th>Latency</th><th>Acceptable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Write → MongoDB</td><td><b>Strong</b> (write concern "majority")</td><td>Immediate</td><td>Required — source of truth</td></tr>
+    <tr><td>Write → Cache invalidation</td><td><b>Strong</b> (synchronous DELETE)</td><td>~1ms</td><td>Required — the editing user must see fresh data</td></tr>
+    <tr><td>Write → Redis Pub/Sub broadcast</td><td><b>Eventual</b></td><td>~5ms</td><td>Acceptable — other users see the edit within milliseconds</td></tr>
+    <tr><td>Write → Redis cache expiry (other users)</td><td><b>Eventual</b></td><td>Up to 5 min TTL</td><td>Acceptable — non-collaborating users may see stale page for up to 5 minutes</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis down</td><td>No real-time collaboration (Pub/Sub lost), reads fall through to MongoDB, rate limiting disabled</td><td>Restart Redis. Cache rebuilds via read-through. Clients reconnect WebSocket and replay from op log.</td></tr>
+    <tr><td>WebSocket server crash</td><td>Connected clients lose real-time. REST API unaffected.</td><td>Clients reconnect to another instance. Op log replay brings them up to date.</td></tr>
+    <tr><td>Go API crash</td><td>REST requests to that instance fail. Nginx routes to remaining instances.</td><td>Restart. Stateless — no recovery needed.</td></tr>
+    <tr><td>MongoDB primary failover</td><td>Writes stall for ~10s during election. Reads may be stale if reading from secondary.</td><td>Automatic — replica set elects new primary. Application retries in-flight writes.</td></tr>
+    <tr><td>MongoDB down (all nodes)</td><td>All reads and writes fail.</td><td>Restore from backup. This is the critical path — standard MongoDB HA applies.</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  6. NFR DEEP DIVES                                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<p>Performance targets: page load &lt; 50ms (p95), block operation &lt; 30ms (round-trip), search &lt; 200ms.</p>
+
+<h4>Page Load — Single Document Read</h4>
+
+<p>The most important performance optimization is the MongoDB document model itself. A page load is <code>db.pages.findOne({_id})</code> — one document, one disk seek (or RAM hit), zero joins. Compare to a relational model where loading a page with 50 blocks requires a page query + a blocks query (or a recursive CTE for nested blocks) + a shares query + category joins.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Cache Layer</th><th>Key Pattern</th><th>TTL</th><th>Invalidation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis</td><td><code>page:{id}</code></td><td>5 min</td><td>On block edit (write-invalidate)</td></tr>
+    <tr><td>Redis</td><td><code>page_tree:{workspace_id}</code></td><td>2 min</td><td>On page create/delete/move</td></tr>
+    <tr><td>Redis</td><td><code>search:{hash}</code></td><td>2 min</td><td>TTL expiry</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Block Operations — WebSocket + Targeted Updates</h4>
+
+<p>Block edits don't go through HTTP — they use WebSocket, eliminating connection setup overhead. MongoDB's <code>$set</code> with dot notation updates only the changed field within the document, not the entire document. For a 20KB document, updating a single block's content is a ~100-byte write.</p>
+
+<h4>MongoDB Read Concern</h4>
+
+<p>Read concern <code>"local"</code> for all reads — the fastest option. This reads from the primary's local data without waiting for replication acknowledgment. For page loads, this means the read returns as soon as the primary has the data, even if secondaries haven't caught up. The tradeoff (reading data that might be rolled back on failover) is acceptable for a cache-backed read path.</p>
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting protects against spam edits, automated scraping, and abuse:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Limit</th><th>Key</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Block operations (WebSocket)</td><td>300/min</td><td>User ID</td></tr>
+    <tr><td>Page loads (REST)</td><td>200/min</td><td>User ID (or IP for unauthenticated)</td></tr>
+    <tr><td>Auth (login/register)</td><td>10/min</td><td>IP address</td></tr>
+    <tr><td>Search</td><td>60/min</td><td>User ID</td></tr>
+    <tr><td>WebSocket connections</td><td>10 concurrent</td><td>User ID</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Implementation uses the sliding window counter algorithm in Redis. The middleware checks the counter on every request, increments it, and sets the TTL to the window size. Rate limit headers (<code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, <code>X-RateLimit-Reset</code>) are included in every response. HTTP 429 is returned with a <code>Retry-After</code> header when exceeded.</p>
+
+<pre>
+<strong>// Sliding window rate limiter (Redis)</strong>
+func (rl *RateLimiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error) {
+    now := time.Now().UnixMilli()
+    windowStart := now - window.Milliseconds()
+
+    pipe := rl.redis.Pipeline()
+    pipe.ZRemRangeByScore(ctx, key, "0", fmt.Sprintf("%d", windowStart))
+    pipe.ZAdd(ctx, key, redis.Z{Score: float64(now), Member: fmt.Sprintf("%d", now)})
+    pipe.ZCard(ctx, key)
+    pipe.Expire(ctx, key, window)
+    results, _ := pipe.Exec(ctx)
+
+    count := results[2].(*redis.IntCmd).Val()
+    return count <= int64(limit), nil
+}</pre>
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<h4>MongoDB Sharding — workspace_id</h4>
+
+<p>The shard key is <code>workspace_id</code>. This ensures all pages for a workspace live on the same shard, which is critical for:</p>
+
+<ul>
+  <li><b>Page tree queries</b> — loading the sidebar tree requires finding all pages in a workspace. With workspace-based sharding, this is a targeted query to a single shard, not a scatter-gather across all shards.</li>
+  <li><b>Search</b> — full-text search is scoped to a workspace. The text index + workspace filter hits a single shard.</li>
+  <li><b>Database queries</b> — database rows are child pages in the same workspace, so filter+sort queries stay on one shard.</li>
+</ul>
+
+<h4>WebSocket Horizontal Scaling</h4>
+
+<p>WebSocket servers are stateless in terms of persistent storage — all durable state is in MongoDB and Redis. Adding more WebSocket instances means:</p>
+
+<ol>
+  <li>Start a new instance behind Nginx</li>
+  <li>It subscribes to Redis Pub/Sub channels for the pages its clients join</li>
+  <li>It receives and broadcasts operations from other instances automatically</li>
+</ol>
+
+<h4>At 10× Scale</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current (1×)</th><th>At 10×</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>MongoDB</td><td>3-node replica set</td><td>Sharded cluster (3+ shards, each a 3-node replica set)</td></tr>
+    <tr><td>Redis</td><td>Single instance</td><td>Redis Cluster (6+ nodes)</td></tr>
+    <tr><td>Go API servers</td><td>2 instances</td><td>10+ instances behind Nginx</td></tr>
+    <tr><td>WebSocket servers</td><td>2 instances</td><td>10+ instances behind Nginx</td></tr>
+    <tr><td>Nginx</td><td>1 instance</td><td>2+ instances behind a load balancer</td></tr>
+  </tbody>
+</table>
+</div>
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-reliability">6.4 Reliability &amp; Data Integrity</h3>
+
+<h4>MongoDB Replica Set</h4>
+
+<p>The MongoDB replica set provides durability and automatic failover:</p>
+
+<ul>
+  <li><b>Write concern "majority"</b> for page content writes — the write isn't acknowledged until a majority of nodes have it. This prevents data loss on primary failure.</li>
+  <li><b>Write concern "1"</b> for the OT operation log — faster writes for ephemeral data that has a 24h TTL anyway.</li>
+  <li><b>Automatic failover</b> — if the primary goes down, the replica set elects a new primary within ~10 seconds. The Go driver retries writes automatically during the election.</li>
+</ul>
+
+<h4>Graceful Degradation</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component Down</th><th>What Still Works</th><th>What Degrades</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis</td><td>All reads (fall through to MongoDB), all writes, auth</td><td>No real-time collab (Pub/Sub), no caching (slower reads), no rate limiting</td></tr>
+    <tr><td>WebSocket servers</td><td>REST API (page loads, edits via REST, search, auth)</td><td>No real-time collab — edits via REST still work but aren't live</td></tr>
+    <tr><td>One MongoDB secondary</td><td>Everything</td><td>Reduced read capacity if reading from secondaries</td></tr>
+    <tr><td>MongoDB primary</td><td>Reads from secondaries (stale)</td><td>All writes fail until new primary elected (~10s)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Version History for Recovery</h4>
+
+<p>Every significant edit creates a version snapshot in the <code>page_versions</code> collection. Users can browse version history and restore any previous version. This is the last line of defense against accidental or malicious edits — even if OT processing has a bug, the version history preserves the page's state.</p>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  7. DOCKER COMPOSE                                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 5 services. The Go API server handles both REST and WebSocket connections. MongoDB runs as a single-node replica set (required for transaction support). All services have health checks so dependents wait for readiness.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  mongodb:
+    image: mongo:7.0
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodata:/data/db
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "rs.status().ok || rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]}).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Application Services ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    volumes:
+      - .:/app
+    environment:
+      PORT: "8080"
+      WS_PORT: "8081"
+      MONGODB_URI: "mongodb://mongodb:27017/notion?replicaSet=rs0"
+      REDIS_URL: "redis://redis:6379"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    environment:
+      VITE_API_URL: "http://localhost/api"
+      VITE_WS_URL: "ws://localhost/ws"
+
+  # ── Reverse Proxy ───────────────────────────────
+
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+      - web
+
+volumes:
+  mongodata:
+  redisdata:</pre>
+
+<h3>Dockerfile (multi-stage for Go)</h3>
+<pre>
+# ── Dev stage: live reload with Air ────────────────
+FROM golang:1.22-alpine AS dev
+RUN go install github.com/air-verse/air@latest
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+CMD ["air", "-c", ".air.toml"]
+
+# ── Production build ───────────────────────────────
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /bin/server ./cmd/server
+
+FROM alpine:3.19 AS production
+RUN apk add --no-cache ca-certificates
+COPY --from=build /bin/server /bin/server
+ENTRYPOINT ["/bin/server"]</pre>
+
+<h3>web/Dockerfile (React dev)</h3>
+<pre>
+FROM node:20-alpine AS dev
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM nginx:1.25-alpine AS production
+COPY --from=build /app/dist /usr/share/nginx/html</pre>
+
+<h3>Nginx Config (WebSocket upgrade)</h3>
+<pre>
+upstream api {
+    server api:8080;
+}
+
+upstream websocket {
+    server api:8081;
+}
+
+server {
+    listen 80;
+
+    # React dev server
+    location / {
+        proxy_pass http://web:5173;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+
+    # REST API
+    location /api/ {
+        proxy_pass http://api/api/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+    }
+
+    # WebSocket
+    location /ws {
+        proxy_pass http://websocket/ws;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_read_timeout 86400;
+    }
+}</pre>
+
+<h3>MongoDB Init Script (scripts/mongo-init.js)</h3>
+<pre>
+// Create collections with validation
+db.createCollection("users");
+db.createCollection("workspaces");
+db.createCollection("pages");
+db.createCollection("page_operations");
+db.createCollection("page_versions");
+
+// Indexes
+db.users.createIndex({ email: 1 }, { unique: true });
+db.workspaces.createIndex({ owner_id: 1 });
+db.workspaces.createIndex({ "members.user_id": 1 });
+db.pages.createIndex({ workspace_id: 1, updated_at: -1 });
+db.pages.createIndex({ parent_page_id: 1 });
+db.pages.createIndex({ "shares.user_id": 1 });
+db.pages.createIndex({ "shares.link_token": 1 }, { sparse: true });
+db.pages.createIndex(
+  { "blocks.properties.content": "text", "title": "text" },
+  { weights: { "title": 10, "blocks.properties.content": 1 } }
+);
+db.page_operations.createIndex({ page_id: 1, version: 1 });
+db.page_operations.createIndex({ created_at: 1 }, { expireAfterSeconds: 86400 });
+db.page_versions.createIndex({ page_id: 1, version_number: -1 });</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser goes here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct REST API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>Go WebSocket</td><td><code>:8081</code></td><td>Direct WebSocket access</td></tr>
+    <tr><td>Vite dev</td><td><code>:5173</code></td><td>React HMR (proxied through Nginx)</td></tr>
+    <tr><td>MongoDB</td><td><code>:27017</code></td><td>Direct DB access (mongosh, Compass)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed test lint
+
+up:                              ## Start all services
+	docker compose up -d
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+logs-api:                        ## Tail API server logs
+	docker compose logs -f api
+
+seed:                            ## Seed test data
+	docker compose exec mongodb mongosh notion /app/scripts/seed.js
+
+mongosh:                         ## Open MongoDB shell
+	docker compose exec mongodb mongosh notion
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+test:                            ## Run Go tests
+	docker compose exec api go test ./...
+
+lint:                            ## Run golangci-lint
+	docker compose exec api golangci-lint run</pre>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Clone and start everything
+git clone &lt;repo&gt; && cd system-design-go/notion
+cp .env.example .env
+make up-build                     # builds + starts all 5 services
+
+# 2. Wait for health checks (first run downloads images ~2 min)
+docker compose ps                 # all should show "healthy"
+
+# 3. MongoDB init script runs automatically on first start
+#    (creates collections + indexes via mongo-init.js)
+
+# 4. Seed test data
+make seed
+
+# 5. Open in browser
+open http://localhost              # → Nginx → React app
+# API available at http://localhost/api and http://localhost:8080/api
+# WebSocket at ws://localhost/ws
+
+# 6. Develop with live reload
+#    - Edit Go files → Air rebuilds API in ~1s
+#    - Edit React files → Vite HMR in &lt;100ms
+#    - Edit nginx config → docker compose restart nginx</pre>
+
+<h3>Testing Each Layer</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>What to Test</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>REST API</td><td><code>curl http://localhost:8080/api/pages</code></td></tr>
+    <tr><td>Create page</td><td><code>curl -X POST http://localhost:8080/api/pages -H "Authorization: Bearer &lt;jwt&gt;" -d '{"title":"Test"}'</code></td></tr>
+    <tr><td>WebSocket</td><td><code>wscat -c "ws://localhost:8081/ws?token=&lt;jwt&gt;"</code></td></tr>
+    <tr><td>Search</td><td><code>curl "http://localhost:8080/api/search?q=project&workspace_id=..."</code></td></tr>
+    <tr><td>MongoDB</td><td><code>make mongosh</code> → <code>db.pages.find().pretty()</code></td></tr>
+    <tr><td>Redis cache</td><td><code>make redis-cli</code> → <code>KEYS page:*</code></td></tr>
+    <tr><td>Rate limiting</td><td><code>for i in $(seq 1 210); do curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/pages; done</code></td></tr>
+    <tr><td>Auth flow</td><td>Register → login → use JWT to create page → edit via WebSocket</td></tr>
+    <tr><td>Go tests</td><td><code>make test</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Environment Variables (.env.example)</h3>
+<pre>
+# MongoDB
+MONGODB_URI=mongodb://mongodb:27017/notion?replicaSet=rs0
+
+# Redis
+REDIS_URL=redis://redis:6379
+
+# API
+PORT=8080
+WS_PORT=8081
+JWT_SECRET=dev-secret-change-in-production
+ALLOWED_ORIGINS=http://localhost,http://localhost:5173
+
+# React
+VITE_API_URL=http://localhost/api
+VITE_WS_URL=ws://localhost/ws</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  8. IMPLEMENTATION PHASES                                       -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with MongoDB. Working API with live reload. All infrastructure up from day one.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 5 services (MongoDB, Redis, API, Web, Nginx)</li>
+    <li>Create <code>Dockerfile</code> (multi-stage: dev with Air, production)</li>
+    <li>Create <code>web/Dockerfile</code> (dev with Vite, production)</li>
+    <li>Create <code>nginx/conf.d/default.conf</code> with reverse proxy + WebSocket upgrade</li>
+    <li>Create <code>.air.toml</code> for live reload</li>
+    <li>Create <code>Makefile</code> with convenience targets</li>
+    <li>Create <code>.env.example</code> and <code>internal/config/config.go</code></li>
+    <li>Write <code>scripts/mongo-init.js</code> (collections, indexes, text index)</li>
+    <li>Implement domain entities: Page, Block, User, Workspace</li>
+    <li>Implement MongoDB repositories for all entities</li>
+    <li>Implement services: auth, page CRUD, workspace CRUD</li>
+    <li>Implement HTTP handlers and JWT auth middleware</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Run <code>make up-build</code> and test with curl</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Block Editor</h4>
+  <p>All block types, nested blocks, reorder. The core editing experience.</p>
+  <ol>
+    <li>Implement block CRUD in <code>internal/service/block.go</code></li>
+    <li>Implement MongoDB operations: add, update, delete, reorder blocks</li>
+    <li>Support nested blocks with <code>arrayFilters</code> for deep updates</li>
+    <li>Implement batch block operations endpoint (<code>PATCH /api/pages/:id/blocks</code>)</li>
+    <li>Add all 15+ block types with type-specific validation</li>
+    <li>Test block operations via curl and mongosh</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Real-Time Collaboration</h4>
+  <p>WebSocket server, OT engine, cursor presence. The core multiplayer experience.</p>
+  <ol>
+    <li>Implement WebSocket handler in <code>internal/handler/ws.go</code></li>
+    <li>Implement WebSocket hub (connection manager) in <code>internal/ws/hub.go</code></li>
+    <li>Implement OT engine in <code>internal/service/collab.go</code></li>
+    <li>Implement transform rules for all operation type pairs</li>
+    <li>Implement operation log (MongoDB collection with TTL index)</li>
+    <li>Implement Redis Pub/Sub for multi-instance broadcasting</li>
+    <li>Implement cursor presence (Redis HSET with TTL)</li>
+    <li>Implement reconnection recovery (replay from op log)</li>
+    <li>Test with <code>wscat</code> from two terminals simultaneously</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Databases &amp; Views</h4>
+  <p>Schema-flexible databases with table, board, gallery, and list views.</p>
+  <ol>
+    <li>Implement database creation (special page with <code>is_database: true</code>)</li>
+    <li>Implement database schema management (add/remove properties)</li>
+    <li>Implement row creation (child page with <code>property_values</code>)</li>
+    <li>Implement view-based querying with dynamic filter + sort</li>
+    <li>Implement board view grouping via aggregation pipeline</li>
+    <li>Add compound indexes for common property query patterns</li>
+    <li>Test all four view types via API</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Sharing &amp; Permissions</h4>
+  <p>User shares, public links, permission inheritance.</p>
+  <ol>
+    <li>Implement share endpoints (add/remove user share, create/revoke public link)</li>
+    <li>Implement permission middleware with inheritance</li>
+    <li>Implement workspace member access check</li>
+    <li>Test permission cascade across sub-pages</li>
+    <li>Test public link access with and without authentication</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Version History &amp; Search</h4>
+  <p>Page snapshots and full-text search across workspace content.</p>
+  <ol>
+    <li>Implement version snapshot creation on significant edits</li>
+    <li>Implement version list and detail endpoints</li>
+    <li>Implement version restore (overwrite page blocks from snapshot)</li>
+    <li>Implement full-text search using MongoDB text index</li>
+    <li>Implement search endpoint with workspace scoping</li>
+    <li>Test search with various query terms across nested block content</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Caching &amp; Rate Limiting</h4>
+  <p>Redis cache layer and rate limiting middleware.</p>
+  <ol>
+    <li>Implement <code>internal/cache/redis.go</code> with generic Get/Set/Delete</li>
+    <li>Add read-through cache to Page service</li>
+    <li>Add write-invalidation on block edits</li>
+    <li>Implement sliding window rate limiter middleware</li>
+    <li>Add rate limiting to REST endpoints and WebSocket operations</li>
+    <li>Add <code>X-RateLimit-*</code> response headers</li>
+    <li>Test cache hits/misses via <code>redis-cli</code></li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Frontend (React)</h4>
+  <p>Full SPA with block editor, real-time cursors, database views, and sharing UI.</p>
+  <ol>
+    <li>Bootstrap with Vite + React in <code>web/</code></li>
+    <li>Build auth flow (register, login, context provider)</li>
+    <li>Build workspace sidebar with page tree</li>
+    <li>Build block editor component (renders block tree, handles keyboard shortcuts)</li>
+    <li>Build individual block type components (text, heading, todo, toggle, image, code, etc.)</li>
+    <li>Implement drag-and-drop block reordering</li>
+    <li>Implement WebSocket connection and real-time collaboration hooks</li>
+    <li>Build cursor overlay (show other users' cursor positions and names)</li>
+    <li>Build database views (table, board, gallery, list)</li>
+    <li>Build share dialog (invite users, generate public link)</li>
+    <li>Build version history viewer and restore UI</li>
+    <li>Build search bar with results page</li>
+    <li>Responsive styling</li>
+    <li>Test full flow at <code>http://localhost</code> (through Nginx)</li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  9. KEY ARCHITECTURE DECISIONS                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Primary database</td><td>MongoDB</td><td>Block trees with variable schemas are MongoDB's sweet spot. PostgreSQL would need recursive CTEs for tree queries, JSON columns for variable properties, and multiple joins for a single page load. MongoDB stores the entire page as one document with natural nesting, variable block properties, and atomic document-level writes.</td></tr>
+    <tr><td>Blocks storage</td><td>Embedded in Page</td><td>Single-document reads for page loads. Tradeoff: updating one block touches the whole document, but MongoDB's targeted <code>$set</code> with dot notation keeps writes efficient for documents under 100KB.</td></tr>
+    <tr><td>Collaboration</td><td>OT (Operational Transform)</td><td>Well-understood algorithm with proven correctness. CRDTs are an alternative but add complexity for block-level operations. OT is simpler for a block-tree model where operations are coarser-grained (insert/update/delete block) rather than character-level.</td></tr>
+    <tr><td>Real-time transport</td><td>WebSocket + Redis Pub/Sub</td><td>WebSocket provides low-latency bidirectional communication. Redis Pub/Sub enables horizontal scaling without a dedicated message broker. Simple and sufficient for the design target.</td></tr>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>MongoDB driver</td><td>mongo-driver (official)</td><td>Full feature support, maintained by MongoDB Inc.</td></tr>
+    <tr><td>Rate limiting</td><td>Sliding window (Redis)</td><td>Good accuracy without per-request timestamps. Natural fit for Redis sorted sets.</td></tr>
+    <tr><td>Caching</td><td>Read-through + invalidate</td><td>Simple, predictable. Write-invalidate ensures the editing user always sees fresh data.</td></tr>
+    <tr><td>Auth</td><td>Stateless JWT</td><td>Simple, no session store needed. Works for both REST and WebSocket (token in query param).</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from MongoDB. Repository interfaces enable testing with mocks.</td></tr>
+    <tr><td>No Elasticsearch</td><td>MongoDB text index</td><td>At the design target (~50M pages), MongoDB's built-in text index with workspace scoping is sufficient. Adding Elasticsearch would increase operational complexity without proportional benefit at this scale.</td></tr>
+    <tr><td>No PostgreSQL</td><td>MongoDB only</td><td>This project intentionally demonstrates MongoDB as the sole primary database. The block-tree document model and schema-flexible databases are a natural fit. A hybrid approach (PG for users + Mongo for pages) would work but defeats the learning purpose.</td></tr>
+  </tbody>
+</table>
+</div>
