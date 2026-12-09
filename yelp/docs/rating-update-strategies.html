@@ -1,0 +1,726 @@
+<meta charset="utf-8">
+<title>Rating Update Strategies</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap">
+<style>
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #b45309;
+  --accent-soft: #fef3c7;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  --green: #16a34a;
+  --green-soft: #dcfce7;
+  --red: #dc2626;
+  --red-soft: #fef2f2;
+  --blue: #2563eb;
+  --blue-soft: #dbeafe;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #f59e0b;
+    --accent-soft: #451a03;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    --green: #4ade80;
+    --green-soft: #052e16;
+    --red: #f87171;
+    --red-soft: #450a0a;
+    --blue: #60a5fa;
+    --blue-soft: #172554;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #f59e0b;
+  --accent-soft: #451a03;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  --green: #4ade80;
+  --green-soft: #052e16;
+  --red: #f87171;
+  --red-soft: #450a0a;
+  --blue: #60a5fa;
+  --blue-soft: #172554;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 { font-family: 'Fraunces', Georgia, serif; line-height: 1.25; text-wrap: balance; }
+h1 { font-size: 2.2rem; font-weight: 700; margin: 2rem 0 0.5rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.5rem; font-weight: 600; margin: 2.8rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--accent); }
+h3 { font-size: 1.15rem; font-weight: 600; margin: 2rem 0 0.75rem; color: var(--accent); }
+h4 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+p { margin: 0.75rem 0; }
+
+.subtitle { color: var(--fg-muted); font-size: 1.05rem; margin-bottom: 2rem; }
+
+pre {
+  background: var(--bg-code); color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; line-height: 1.6;
+  padding: 20px; border-radius: 8px; overflow-x: auto; margin: 1rem 0; border: 1px solid var(--border);
+}
+
+code { font-family: 'JetBrains Mono', monospace; font-size: 0.88em; }
+:not(pre) > code { background: var(--tag-bg); padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
+
+.tag { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 500; background: var(--tag-bg); color: var(--tag-fg); border: 1px solid var(--border-light); }
+.tag.current { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+.section-nav {
+  position: sticky; top: 0; background: var(--bg); border-bottom: 1px solid var(--border-light);
+  padding: 12px 0; margin: 0 -24px; padding-inline: 24px; z-index: 10;
+  overflow-x: auto; white-space: nowrap;
+}
+.section-nav a {
+  display: inline-block; color: var(--fg-muted); text-decoration: none; font-size: 0.82rem;
+  font-weight: 500; padding: 4px 10px; border-radius: 6px; transition: color 0.15s, background 0.15s;
+}
+.section-nav a:hover { color: var(--accent); background: var(--accent-soft); }
+
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border-light); }
+th { font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-muted); background: var(--tag-bg); }
+tr:last-child td { border-bottom: none; }
+.table-wrap { overflow-x: auto; border: 1px solid var(--border-light); border-radius: 8px; margin: 1rem 0; }
+.table-wrap table { margin: 0; }
+
+.strategy-card {
+  background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px;
+  padding: 24px; margin: 1.5rem 0;
+}
+.strategy-card h3 { margin-top: 0; }
+
+.strategy-card .label-row {
+  display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+}
+
+.consistency-label {
+  display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 3px 10px;
+  border-radius: 20px; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.consistency-label.strong { background: var(--green-soft); color: var(--green); }
+.consistency-label.eventual { background: var(--blue-soft); color: var(--blue); }
+.consistency-label.stale { background: var(--red-soft); color: var(--red); }
+
+.complexity-label {
+  display: inline-block; font-size: 0.75rem; font-weight: 600; padding: 3px 10px;
+  border-radius: 20px; text-transform: uppercase; letter-spacing: 0.04em;
+  background: var(--tag-bg); color: var(--tag-fg);
+}
+
+.pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 1rem 0; }
+@media (max-width: 600px) { .pros-cons { grid-template-columns: 1fr; } }
+
+.pros h4, .cons h4 { font-family: 'Inter', system-ui, sans-serif; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 0.5rem; }
+.pros h4 { color: var(--green); }
+.cons h4 { color: var(--red); }
+.pros ul, .cons ul { margin: 0; padding-left: 1.2rem; font-size: 0.88rem; line-height: 1.7; }
+.pros li, .cons li { margin: 0.2rem 0; }
+
+.verdict {
+  background: var(--accent-soft); border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0; padding: 0.75rem 1rem; margin: 1.2rem 0;
+  font-size: 0.88rem; line-height: 1.55;
+}
+.verdict strong { color: var(--accent); }
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .strategy-card { padding: 16px; }
+}
+</style>
+
+<nav class="section-nav">
+  <a href="#context">Context</a>
+  <a href="#strategies">Strategies</a>
+  <a href="#comparison">Comparison</a>
+  <a href="#recommendation">Recommendation</a>
+</nav>
+
+<h1>Rating Update Strategies</h1>
+<p class="subtitle">Six approaches to keeping <code>avg_rating</code> consistent when reviews change — tradeoffs between consistency, complexity, and performance</p>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0 2rem;">
+  <span class="tag current">Current: DB Trigger</span>
+  <span class="tag">PostgreSQL</span>
+  <span class="tag">Denormalized Aggregates</span>
+  <span class="tag">Consistency Patterns</span>
+</div>
+
+<nav>
+<ul class="toc">
+  <li><a href="#context"><span class="num">1</span> Context &amp; Current Implementation</a></li>
+  <li><a href="#strategies"><span class="num">2</span> Strategies</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#s-trigger"><span class="num">2.1</span> Database Trigger (current)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#s-sync"><span class="num">2.2</span> Application-Level Synchronous</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#s-async"><span class="num">2.3</span> Application-Level Async (Channel/Queue)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#s-matview"><span class="num">2.4</span> Materialized View</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#s-event"><span class="num">2.5</span> Event-Driven (Message Broker)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#s-batch"><span class="num">2.6</span> Periodic Batch Recalculation</a></li>
+  <li><a href="#comparison"><span class="num">3</span> Comparison Matrix</a></li>
+  <li><a href="#recommendation"><span class="num">4</span> Recommendation</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="context">1. Context &amp; Current Implementation</h2>
+
+<p>The yelp clone stores <code>avg_rating</code> and <code>review_count</code> as denormalized columns on the <code>businesses</code> table. This avoids a costly <code>AVG()</code> aggregation across the reviews table on every business read. The question is: who is responsible for keeping these values in sync when reviews are created, updated, or deleted?</p>
+
+<h3>Current approach: PostgreSQL trigger</h3>
+
+<p>The current implementation uses a PL/pgSQL trigger function that fires <code>AFTER INSERT, UPDATE, DELETE</code> on the <code>reviews</code> table:</p>
+
+<pre>
+<strong>-- migrations/001_schema.sql:66-88</strong>
+CREATE OR REPLACE FUNCTION update_business_rating()
+RETURNS TRIGGER AS $$
+DECLARE
+    bus_id UUID;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        bus_id := OLD.business_id;
+    ELSE
+        bus_id := NEW.business_id;
+    END IF;
+
+    UPDATE businesses
+    SET avg_rating = COALESCE(
+            (SELECT AVG(rating)::NUMERIC(3,2) FROM reviews
+             WHERE business_id = bus_id), 0),
+        review_count = (SELECT COUNT(*) FROM reviews
+                        WHERE business_id = bus_id),
+        updated_at = NOW()
+    WHERE id = bus_id;
+
+    RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_update_business_rating
+    AFTER INSERT OR UPDATE OR DELETE ON reviews
+    FOR EACH ROW EXECUTE FUNCTION update_business_rating();</pre>
+
+<p>No Go code writes to <code>avg_rating</code>. The application only reads it back.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="strategies">2. Strategies</h2>
+
+<!-- ─── 2.1 ────────────────────────────────────────────────────── -->
+<div class="strategy-card" id="s-trigger">
+<h3>2.1 Database Trigger (Current)</h3>
+<div class="label-row">
+  <span class="consistency-label strong">Strong Consistency</span>
+  <span class="complexity-label">Low Complexity</span>
+</div>
+
+<p>A PL/pgSQL trigger fires after every review INSERT, UPDATE, or DELETE. It recalculates <code>AVG(rating)</code> and <code>COUNT(*)</code> from the reviews table and writes them to the business row. The trigger runs in the same transaction as the review write, so the rating is always consistent.</p>
+
+<pre>
+-- Trigger executes in the SAME transaction as the review INSERT/UPDATE/DELETE
+-- Review write + rating update = single atomic unit
+-- If either fails, the whole transaction rolls back</pre>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>Pros</h4>
+    <ul>
+      <li>Always consistent — impossible for rating to drift</li>
+      <li>Zero application code — works regardless of which service writes reviews</li>
+      <li>Atomic — rolls back with the review if the transaction fails</li>
+      <li>Invisible to developers — no one can forget to update the rating</li>
+      <li>Works for direct SQL edits, migrations, seed scripts</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>Cons</h4>
+    <ul>
+      <li>Hidden side effect — not visible in application code, harder to debug</li>
+      <li>Recalculates full AVG on every write (O(N) per review count)</li>
+      <li>Locks the business row during the update — contention under high write load</li>
+      <li>Not portable across databases (PL/pgSQL is PostgreSQL-specific)</li>
+      <li>Hard to test in isolation — requires a real database</li>
+    </ul>
+  </div>
+</div>
+
+<div class="verdict">
+  <strong>When to use:</strong> Small-to-medium write volume where strong consistency matters and you want the guarantee that the rating can never be wrong. This is the right default for most applications.
+</div>
+</div>
+
+<!-- ─── 2.2 ────────────────────────────────────────────────────── -->
+<div class="strategy-card" id="s-sync">
+<h3>2.2 Application-Level Synchronous Update</h3>
+<div class="label-row">
+  <span class="consistency-label strong">Strong Consistency</span>
+  <span class="complexity-label">Medium Complexity</span>
+</div>
+
+<p>The Go service layer wraps the review write and the rating recalculation in a single database transaction. After inserting or deleting the review, the same transaction runs the AVG/COUNT query and updates the business row.</p>
+
+<pre>
+func (s *ReviewService) Create(ctx context.Context, review *domain.Review) error {
+    tx, _ := s.pool.Begin(ctx)
+    defer tx.Rollback(ctx)
+
+    // 1. Insert the review
+    _, err := tx.Exec(ctx, insertReviewSQL, review.BusinessID, review.UserID, review.Rating, review.Body)
+
+    // 2. Recalculate in the same transaction
+    _, err = tx.Exec(ctx, `
+        UPDATE businesses
+        SET avg_rating = (SELECT AVG(rating)::NUMERIC(3,2) FROM reviews WHERE business_id = $1),
+            review_count = (SELECT COUNT(*) FROM reviews WHERE business_id = $1)
+        WHERE id = $1`, review.BusinessID)
+
+    return tx.Commit(ctx)
+}</pre>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>Pros</h4>
+    <ul>
+      <li>Consistent — same transaction guarantees atomicity</li>
+      <li>Visible in code — developers can see the update happening</li>
+      <li>Testable — can mock the repository in unit tests</li>
+      <li>Portable — no database-specific triggers needed</li>
+      <li>Can add business logic (e.g., skip suspended reviews)</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>Cons</h4>
+    <ul>
+      <li>Every code path that writes reviews must remember to update the rating</li>
+      <li>Direct SQL edits bypass the update (seed scripts, migrations, admin tools)</li>
+      <li>Same O(N) recalculation as the trigger, but now duplicated per call site</li>
+      <li>Longer transaction hold time = more lock contention</li>
+      <li>Bug risk: forgetting the update in one code path causes silent drift</li>
+    </ul>
+  </div>
+</div>
+
+<div class="verdict">
+  <strong>When to use:</strong> When you need the update logic to be visible in the application layer, or when you need conditional recalculation (e.g., only count approved reviews). Requires discipline to cover all write paths.
+</div>
+</div>
+
+<!-- ─── 2.3 ────────────────────────────────────────────────────── -->
+<div class="strategy-card" id="s-async">
+<h3>2.3 Application-Level Async (Channel / Queue)</h3>
+<div class="label-row">
+  <span class="consistency-label eventual">Eventual Consistency</span>
+  <span class="complexity-label">Medium Complexity</span>
+</div>
+
+<p>The review write returns immediately. A message is sent to a buffered Go channel (or an in-process queue). A background goroutine drains the channel and recalculates the rating asynchronously. This is the pattern bitly uses for click counts.</p>
+
+<pre>
+func (s *ReviewService) Create(ctx context.Context, review *domain.Review) error {
+    err := s.repo.Create(ctx, review)
+    if err != nil {
+        return err
+    }
+
+    // Non-blocking send — rating update happens in background
+    select {
+    case s.ratingUpdates &lt;- review.BusinessID:
+    default:
+        // Channel full — rating update will be delayed
+    }
+    return nil
+}
+
+func (s *ReviewService) startRatingWorker() {
+    go func() {
+        for businessID := range s.ratingUpdates {
+            s.recalculateRating(context.Background(), businessID)
+        }
+    }()
+}</pre>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>Pros</h4>
+    <ul>
+      <li>Review write is fast — not blocked by the recalculation</li>
+      <li>No row lock contention on the business row during the review write</li>
+      <li>Natural deduplication — burst of reviews for one business can be coalesced</li>
+      <li>Backpressure via channel capacity</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>Cons</h4>
+    <ul>
+      <li>Rating is stale for a window (milliseconds to seconds)</li>
+      <li>If the process crashes, pending updates in the channel are lost</li>
+      <li>More complex — now two code paths to reason about</li>
+      <li>Users might see a stale rating immediately after submitting a review</li>
+      <li>No transactional guarantee between the review and the rating</li>
+    </ul>
+  </div>
+</div>
+
+<div class="verdict">
+  <strong>When to use:</strong> High write throughput where review submission latency matters more than instant rating accuracy. Good fit when users don't expect the rating to update in the same page load (e.g., the confirmation page shows "Review submitted!" not the new average).
+</div>
+</div>
+
+<!-- ─── 2.4 ────────────────────────────────────────────────────── -->
+<div class="strategy-card" id="s-matview">
+<h3>2.4 Materialized View</h3>
+<div class="label-row">
+  <span class="consistency-label stale">Stale (Refresh Interval)</span>
+  <span class="complexity-label">Low Complexity</span>
+</div>
+
+<p>Instead of denormalizing into the businesses table, create a PostgreSQL materialized view that precomputes <code>AVG(rating)</code> and <code>COUNT(*)</code> per business. The view is refreshed on a schedule (e.g., every 5 minutes) or on demand.</p>
+
+<pre>
+CREATE MATERIALIZED VIEW business_ratings AS
+SELECT
+    business_id,
+    AVG(rating)::NUMERIC(3,2) AS avg_rating,
+    COUNT(*) AS review_count
+FROM reviews
+GROUP BY business_id;
+
+CREATE UNIQUE INDEX ON business_ratings (business_id);
+
+-- Refresh concurrently (non-blocking reads during refresh)
+REFRESH MATERIALIZED VIEW CONCURRENTLY business_ratings;</pre>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>Pros</h4>
+    <ul>
+      <li>No trigger, no application code — purely declarative</li>
+      <li>Guaranteed correct at refresh time (full recalculation)</li>
+      <li>CONCURRENTLY refresh allows reads during rebuild</li>
+      <li>Can include complex aggregations (percentiles, histograms)</li>
+      <li>No per-write overhead — writes to reviews are uninstrumented</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>Cons</h4>
+    <ul>
+      <li>Stale between refreshes — a new review won't appear for up to N minutes</li>
+      <li>Full table scan on refresh (O(total reviews), not O(reviews per business))</li>
+      <li>REFRESH CONCURRENTLY requires a unique index</li>
+      <li>Can't JOIN directly with businesses without a view or application-level merge</li>
+      <li>Refresh at scale is expensive — locks and I/O</li>
+    </ul>
+  </div>
+</div>
+
+<div class="verdict">
+  <strong>When to use:</strong> When ratings don't need to be real-time and the refresh interval is acceptable. Good for analytics dashboards or search indexes that rebuild periodically anyway. Not ideal when users expect to see their review reflected immediately.
+</div>
+</div>
+
+<!-- ─── 2.5 ────────────────────────────────────────────────────── -->
+<div class="strategy-card" id="s-event">
+<h3>2.5 Event-Driven (Message Broker)</h3>
+<div class="label-row">
+  <span class="consistency-label eventual">Eventual Consistency</span>
+  <span class="complexity-label">High Complexity</span>
+</div>
+
+<p>The review service publishes a <code>ReviewCreated</code> / <code>ReviewUpdated</code> / <code>ReviewDeleted</code> event to a message broker (Kafka, NATS, RabbitMQ). A separate rating consumer subscribes, recalculates the average, and writes it to the business row. This fully decouples the write path from the aggregation.</p>
+
+<pre>
+// Producer (review service)
+event := ReviewEvent{Type: "created", BusinessID: review.BusinessID, Rating: review.Rating}
+broker.Publish("reviews", event)
+
+// Consumer (rating service) — separate process
+func (c *RatingConsumer) Handle(event ReviewEvent) {
+    // Option A: Full recalculation
+    c.recalculateFromDB(event.BusinessID)
+
+    // Option B: Incremental update (keep running sum + count)
+    c.incrementalUpdate(event.BusinessID, event.Rating, event.Type)
+}</pre>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>Pros</h4>
+    <ul>
+      <li>Fully decoupled — review service has no knowledge of ratings</li>
+      <li>Durable — events persist in the broker even if the consumer is down</li>
+      <li>Multiple consumers — search indexer, analytics, notifications can all subscribe</li>
+      <li>Scalable — consumers scale independently from the review write path</li>
+      <li>Replay — reprocess events to rebuild ratings from scratch</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>Cons</h4>
+    <ul>
+      <li>Significant infrastructure overhead (Kafka/NATS cluster)</li>
+      <li>Eventual consistency — unpredictable lag under consumer backpressure</li>
+      <li>Out-of-order events can cause incorrect intermediate states</li>
+      <li>Need idempotent consumers — at-least-once delivery means duplicates</li>
+      <li>Debugging is harder — the write and the effect are in different processes</li>
+    </ul>
+  </div>
+</div>
+
+<div class="verdict">
+  <strong>When to use:</strong> Microservices architecture where the review service and the business service are separate deployments. The broker is already in the stack for other event-driven workflows. Overkill for a monolith.
+</div>
+</div>
+
+<!-- ─── 2.6 ────────────────────────────────────────────────────── -->
+<div class="strategy-card" id="s-batch">
+<h3>2.6 Periodic Batch Recalculation</h3>
+<div class="label-row">
+  <span class="consistency-label stale">Stale (Batch Interval)</span>
+  <span class="complexity-label">Low Complexity</span>
+</div>
+
+<p>A cron job or scheduled task runs at a fixed interval (every 1–5 minutes) and recalculates all ratings in a single bulk UPDATE. No triggers, no events, no application-level hooks.</p>
+
+<pre>
+-- Cron job runs every 5 minutes
+UPDATE businesses b
+SET avg_rating = sub.avg_rating,
+    review_count = sub.review_count,
+    updated_at = NOW()
+FROM (
+    SELECT business_id,
+           AVG(rating)::NUMERIC(3,2) AS avg_rating,
+           COUNT(*) AS review_count
+    FROM reviews
+    GROUP BY business_id
+) sub
+WHERE b.id = sub.business_id
+  AND (b.avg_rating != sub.avg_rating OR b.review_count != sub.review_count);</pre>
+
+<div class="pros-cons">
+  <div class="pros">
+    <h4>Pros</h4>
+    <ul>
+      <li>Simplest to implement — one SQL query on a schedule</li>
+      <li>Self-healing — any drift is corrected on the next run</li>
+      <li>No per-write overhead — reviews are fast</li>
+      <li>The WHERE clause skips unchanged businesses (minimal writes)</li>
+      <li>Easy to monitor — log how many rows changed per run</li>
+    </ul>
+  </div>
+  <div class="cons">
+    <h4>Cons</h4>
+    <ul>
+      <li>Rating is stale for the entire batch interval</li>
+      <li>Full table scan every run — expensive at scale (millions of businesses)</li>
+      <li>Batch updates lock many rows at once — can conflict with other writes</li>
+      <li>Interval tuning is a tradeoff: frequent = expensive, infrequent = stale</li>
+      <li>Not responsive — a new review might wait up to 5 minutes to be reflected</li>
+    </ul>
+  </div>
+</div>
+
+<div class="verdict">
+  <strong>When to use:</strong> As a safety net alongside another strategy (e.g., run a nightly batch to correct any drift from the trigger or async path). Also good for a V1 prototype where you want zero complexity and can tolerate stale ratings.
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="comparison">3. Comparison Matrix</h2>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr>
+      <th>Strategy</th>
+      <th>Consistency</th>
+      <th>Write Latency</th>
+      <th>Complexity</th>
+      <th>Infra Needed</th>
+      <th>Self-Healing</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>DB Trigger</strong></td>
+      <td>Strong</td>
+      <td>+2–5ms per write</td>
+      <td>Low</td>
+      <td>PostgreSQL</td>
+      <td>Yes (every write)</td>
+    </tr>
+    <tr>
+      <td><strong>App Synchronous</strong></td>
+      <td>Strong</td>
+      <td>+2–5ms per write</td>
+      <td>Medium</td>
+      <td>None</td>
+      <td>No (bug = drift)</td>
+    </tr>
+    <tr>
+      <td><strong>App Async</strong></td>
+      <td>Eventual (~ms–s)</td>
+      <td>Near zero</td>
+      <td>Medium</td>
+      <td>None</td>
+      <td>No (crash = lost)</td>
+    </tr>
+    <tr>
+      <td><strong>Materialized View</strong></td>
+      <td>Stale (refresh interval)</td>
+      <td>Zero</td>
+      <td>Low</td>
+      <td>PostgreSQL</td>
+      <td>Yes (every refresh)</td>
+    </tr>
+    <tr>
+      <td><strong>Event-Driven</strong></td>
+      <td>Eventual (~ms–min)</td>
+      <td>Near zero</td>
+      <td>High</td>
+      <td>Message broker</td>
+      <td>Yes (replay)</td>
+    </tr>
+    <tr>
+      <td><strong>Periodic Batch</strong></td>
+      <td>Stale (batch interval)</td>
+      <td>Zero</td>
+      <td>Low</td>
+      <td>Cron scheduler</td>
+      <td>Yes (every run)</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Incremental vs. Full Recalculation</h3>
+
+<p>All strategies above use <strong>full recalculation</strong> — they query all reviews for a business and compute AVG/COUNT. An alternative is <strong>incremental update</strong>: maintain a running sum and count, and adjust them on each write:</p>
+
+<pre>
+-- Incremental on INSERT (avoid full recalculation)
+UPDATE businesses
+SET review_count = review_count + 1,
+    avg_rating = (avg_rating * review_count + NEW.rating) / (review_count + 1)
+WHERE id = NEW.business_id;</pre>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Approach</th><th>Cost per Write</th><th>Drift Risk</th><th>Handles UPDATE/DELETE</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Full recalc</strong></td>
+      <td>O(N) where N = reviews for that business</td>
+      <td>None — always correct</td>
+      <td>Yes — just re-query</td>
+    </tr>
+    <tr>
+      <td><strong>Incremental</strong></td>
+      <td>O(1) — no subquery</td>
+      <td>High — floating-point rounding accumulates</td>
+      <td>Complex — must track old value for UPDATE, decrement for DELETE</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>Incremental updates are faster but fragile. A single bug, a manual SQL edit, or a floating-point rounding error compounds over time and the aggregate silently drifts. If you use incremental updates, pair them with a periodic batch recalculation as a safety net.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="recommendation">4. Recommendation</h2>
+
+<h3>For the Yelp Clone: Keep the Trigger</h3>
+
+<p>The current PostgreSQL trigger is the right choice for this codebase. Here's why:</p>
+
+<ul>
+  <li><strong>Strong consistency is the right default for ratings.</strong> Users expect to see their review reflected immediately. A stale rating after submitting a review feels like a bug.</li>
+  <li><strong>Write volume is moderate.</strong> Yelp-scale review writes are ~100/s, not 50K/s. The O(N) recalculation per business (where N averages ~50 reviews) adds ~2ms. At this scale, the trigger's lock contention is negligible.</li>
+  <li><strong>It's impossible to get wrong.</strong> No developer can forget to update the rating. Direct SQL edits, seed scripts, and admin tools all go through the same trigger. This is the most valuable property for a codebase maintained by a team.</li>
+</ul>
+
+<h3>When to Graduate</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Signal</th><th>Upgrade To</th><th>Why</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Review writes > 1K/s and business row lock contention appears</td>
+      <td>App Async (channel)</td>
+      <td>Decouple the write from the recalculation to reduce lock hold time</td>
+    </tr>
+    <tr>
+      <td>Microservices split — reviews and businesses are separate services</td>
+      <td>Event-Driven (Kafka/NATS)</td>
+      <td>Can't share a database transaction across service boundaries</td>
+    </tr>
+    <tr>
+      <td>Complex aggregations needed (percentile, histogram, time-weighted)</td>
+      <td>Materialized View + Batch</td>
+      <td>A trigger can't efficiently maintain complex aggregations</td>
+    </tr>
+    <tr>
+      <td>Need to serve ratings from a different store (Redis, Elasticsearch)</td>
+      <td>Event-Driven + Read Model</td>
+      <td>Project the computed rating into the read-optimized store via events</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Defense in Depth: Combine Strategies</h3>
+
+<p>In production systems, the most robust approach is to layer two strategies:</p>
+
+<ol>
+  <li><strong>Primary</strong> — DB trigger or app-level sync for real-time consistency</li>
+  <li><strong>Safety net</strong> — Nightly batch recalculation to correct any drift</li>
+</ol>
+
+<p>The batch job acts as a self-healing mechanism. If the trigger is accidentally dropped, if a migration introduces a bug, or if a direct SQL edit bypasses the trigger, the batch corrects it within hours. Log the number of rows that changed — if it's ever > 0, something upstream is broken and needs investigation.</p>

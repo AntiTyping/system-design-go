@@ -1,0 +1,2580 @@
+<meta charset="utf-8">
+<title>Twitter Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #0284c7;
+  --accent-soft: #e0f2fe;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #38bdf8;
+    --accent-soft: #0c4a6e;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #38bdf8;
+  --accent-soft: #0c4a6e;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+
+.db-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 3px;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.db-badge.pg { background: #dbeafe; color: #1e40af; }
+.db-badge.cass { background: #fef9c3; color: #854d0e; }
+.db-badge.redis { background: #fee2e2; color: #991b1b; }
+.db-badge.es { background: #dcfce7; color: #166534; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .db-badge.pg { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .db-badge.cass { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .db-badge.redis { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .db-badge.es { background: #052e16; color: #86efac; }
+}
+:root[data-theme="dark"] .db-badge.pg { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .db-badge.cass { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .db-badge.redis { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .db-badge.es { background: #052e16; color: #86efac; }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>Twitter Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React, Go, PostgreSQL, Cassandra, Redis, Elasticsearch, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag primary">Cassandra</span>
+  <span class="tag">Elasticsearch</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-timeline"><span class="num">4.1</span> Home Timeline</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-post"><span class="num">4.2</span> Post Tweet</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-social"><span class="num">4.3</span> Social Graph</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-search"><span class="num">4.4</span> Search &amp; Trends</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-timeline"><span class="num">5.1</span> Home Timeline</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-post"><span class="num">5.2</span> Post Tweet &amp; Fan-out</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-social"><span class="num">5.3</span> Social Graph</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-search"><span class="num">5.4</span> Search &amp; Trends</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- SECTION 1 — REQUIREMENTS                                       -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view a user's profile and their public tweets so I can discover their content.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register an account and log in so I can participate in the platform.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can post a tweet (up to 280 characters, optional media URL) to share my thoughts.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can view my home timeline — a feed of tweets from people I follow, sorted chronologically.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can follow and unfollow other users to curate my feed.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can like and unlike tweets to show appreciation.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can retweet to share others' tweets with my followers.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can reply to tweets, forming conversation threads.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can search for tweets by keyword or hashtag so I can find relevant content.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view trending hashtags to see what topics are popular right now.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Timeline &amp; Feed</h4>
+    <ul>
+      <li>Home timeline: chronological feed of tweets from followed users</li>
+      <li>Fan-out on write for normal users (≤10K followers) — tweet appears instantly</li>
+      <li>Hybrid fan-out for celebrities (&gt;10K followers) — merge at read time</li>
+      <li>Cursor-based pagination using <code>created_at</code> timestamp</li>
+      <li>User timeline: a user's own tweets, viewable by anyone</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Tweets &amp; Threads</h4>
+    <ul>
+      <li>Post tweet: up to 280 characters with optional media URL</li>
+      <li>Reply: tweet with <code>reply_to_id</code> pointing to parent, forming threads</li>
+      <li>Retweet: share another user's tweet with your followers</li>
+      <li>Like/unlike toggle on any tweet</li>
+      <li>Delete own tweet (soft delete, async timeline cleanup)</li>
+      <li>Real-time like, retweet, and reply counts</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Social Graph</h4>
+    <ul>
+      <li>Follow/unfollow toggle</li>
+      <li>Follower and following lists with cursor pagination</li>
+      <li>Follower/following counts on user profiles</li>
+      <li>On follow: backfill recent tweets into home timeline</li>
+      <li>Celebrity detection: auto-flag users crossing 10K followers</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Search &amp; Trends</h4>
+    <ul>
+      <li>Full-text search across tweet content</li>
+      <li>Filter by hashtag, author, date range</li>
+      <li>Trending hashtags computed from sliding time windows</li>
+      <li>Autocomplete suggestions for usernames and hashtags</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Home timeline loads in &lt; 50ms (p95) — single Cassandra partition scan</li>
+      <li>Tweet post acknowledged in &lt; 100ms (before fan-out)</li>
+      <li>Search results return in &lt; 200ms (p95)</li>
+      <li>Trending endpoint responds in &lt; 20ms (Redis sorted set)</li>
+      <li>Redis caching for hot tweets and user profiles (5 min TTL)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Tweet creation: 30 per hour per user</li>
+      <li>Timeline reads: 300 per minute per user</li>
+      <li>Follow actions: 100 per day per user</li>
+      <li>Like actions: 500 per hour per user</li>
+      <li>Sliding window counter (Redis-backed)</li>
+      <li><code>X-RateLimit-*</code> headers on every response</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Cassandra scales linearly — add nodes for more timeline capacity</li>
+      <li>Stateless Go API servers (horizontally scalable behind Nginx)</li>
+      <li>Fan-out workers scale via Redis Streams consumer groups</li>
+      <li>Read:write ratio ~90:10 overall, but bursty writes during peak</li>
+      <li>Fan-out write amplification: 1 tweet → ~200 timeline writes (avg)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL as single source of truth for all entities</li>
+      <li>Cassandra timelines are materialized views — rebuildable from PG</li>
+      <li>Redis Streams provides at-least-once delivery for fan-out</li>
+      <li>Idempotent Cassandra writes prevent duplicate timeline entries</li>
+      <li>Unique constraints on follows and likes at DB level</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Users</td><td>~10M</td><td>PostgreSQL handles easily; profile cache in Redis</td></tr>
+        <tr><td>Tweets</td><td>~500M</td><td>PG source of truth (~50 GB); Cassandra denormalized copy</td></tr>
+        <tr><td>Timeline entries</td><td>~50B</td><td>Cassandra's core workload — partitioned by user_id</td></tr>
+        <tr><td>Avg followers</td><td>~200/user</td><td>Fan-out amplification factor for normal users</td></tr>
+        <tr><td>Peak tweets</td><td>~10K/min</td><td>→ 2M timeline writes/min via fan-out</td></tr>
+        <tr><td>Peak timeline reads</td><td>~100K/min</td><td>Cassandra partition scans + Redis tweet cache</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- SECTION 2 — CORE ENTITIES                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<p>This system uses a <b>dual-database architecture</b>. PostgreSQL stores relational data (users, tweets, follows, likes) as the source of truth. Cassandra stores denormalized timelines optimized for the fan-out read/write pattern. The badges below indicate which database owns each entity.</p>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User <span class="db-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">handle</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">display_name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">bio</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">TEXT</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">follower_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">following_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">tweet_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">is_celebrity</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">is_celebrity = TRUE when follower_count &gt; 10,000</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Tweet <span class="db-badge pg">PostgreSQL</span> <span class="db-badge cass">Cassandra</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">BIGINT PK (Snowflake)</span></div>
+      <div class="field"><span class="field-name fk">author_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">content</span> <span class="field-type">VARCHAR(280)</span></div>
+      <div class="field"><span class="field-name">media_url</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name fk">reply_to_id → Tweet</span> <span class="field-type">BIGINT FK (nullable)</span></div>
+      <div class="field"><span class="field-name fk">retweet_of_id → Tweet</span> <span class="field-type">BIGINT FK (nullable)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">like_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">retweet_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">reply_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">is_deleted</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Snowflake ID: timestamp-sortable, globally unique. Stored in PG (source of truth) + Cassandra (fast lookup)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Follow <span class="db-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">follower_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">following_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PRIMARY KEY (follower_id, following_id) — drives fan-out queries</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Like <span class="db-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">tweet_id → Tweet</span> <span class="field-type">BIGINT FK</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PRIMARY KEY (user_id, tweet_id) — one like per user per tweet</div>
+  </div>
+
+  <div class="entity-card">
+    <header>HomeTimeline <span class="db-badge cass">Cassandra</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">user_id</span> <span class="field-type">UUID (partition key)</span></div>
+      <div class="field"><span class="field-name pk">created_at</span> <span class="field-type">TIMEUUID (clustering DESC)</span></div>
+      <div class="field"><span class="field-name">tweet_id</span> <span class="field-type">BIGINT</span></div>
+    </div>
+    <div class="constraint">TTL 30 days — older entries auto-expire. One partition scan = one feed load.</div>
+  </div>
+
+  <div class="entity-card">
+    <header>UserTimeline <span class="db-badge cass">Cassandra</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">user_id</span> <span class="field-type">UUID (partition key)</span></div>
+      <div class="field"><span class="field-name pk">created_at</span> <span class="field-type">TIMEUUID (clustering DESC)</span></div>
+      <div class="field"><span class="field-name">tweet_id</span> <span class="field-type">BIGINT</span></div>
+    </div>
+    <div class="constraint">A user's own tweets. Same structure as HomeTimeline — one partition = one profile page.</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  ┌─────────────────── PostgreSQL (source of truth) ───────────────────┐
+  │                                                                     │
+  │  User ──┬── 1:N ──── Tweet       (author)                         │
+  │         ├── M:N ──── User        (via Follow: follower/following)  │
+  │         └── M:N ──── Tweet       (via Like)                       │
+  │                                                                     │
+  │  Tweet ──┬── 1:N ──── Tweet      (replies via reply_to_id)        │
+  │          └── 1:1 ──── Tweet      (retweet via retweet_of_id)      │
+  │                                                                     │
+  └─────────────────────────────────────────────────────────────────────┘
+
+  ┌─────────────────── Cassandra (materialized views) ─────────────────┐
+  │                                                                     │
+  │  HomeTimeline(user_id) ──── contains tweet_ids from followed users │
+  │  UserTimeline(user_id) ──── contains tweet_ids by that user        │
+  │  Tweets(tweet_id)      ──── denormalized copy for fast ID lookup   │
+  │                                                                     │
+  └─────────────────────────────────────────────────────────────────────┘
+
+  Data flow:
+  • Tweet INSERT → PG (truth) + Cassandra tweets + user_timeline
+  • Fan-out → Cassandra home_timeline for each follower
+  • Follow INSERT → PG (truth) → backfill recent tweets to home_timeline</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Dual-database architecture:</strong> PostgreSQL and Cassandra serve fundamentally different access patterns. PostgreSQL excels at relational queries (who follows whom, did I like this tweet, join tweet with author). Cassandra excels at high-throughput writes and partition-key reads (write to 200 timelines per tweet, read one user's timeline). Using both lets each database do what it was designed for.</p>
+<p><strong>Snowflake-style tweet IDs:</strong> 64-bit IDs composed of 41 bits timestamp (69 years), 10 bits worker ID (1024 workers), and 13 bits sequence (8192 per ms per worker). These are time-sortable without an index on <code>created_at</code>, globally unique without coordination, and reveal no information about total tweet count.</p>
+<p><strong>Denormalized counters:</strong> <code>like_count</code>, <code>retweet_count</code>, and <code>reply_count</code> on Tweet, plus <code>follower_count</code>, <code>following_count</code>, and <code>tweet_count</code> on User. These are updated via Redis INCR for real-time accuracy, with an async flush to PostgreSQL for durability. Avoids expensive COUNT queries on every page load.</p>
+<p><strong>Celebrity threshold at 10K followers:</strong> Users with &gt;10K followers are flagged <code>is_celebrity = TRUE</code>. Their tweets skip fan-out on write (which would be millions of Cassandra writes per tweet). Instead, celebrity tweets are merged into the timeline at read time from the <code>user_timeline</code> table. This hybrid approach caps fan-out cost while keeping timeline reads fast for the 99% of users who follow few celebrities.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- SECTION 3 — API DESIGN                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /auth/register</code> and <code>POST /auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>exp</code> (24h expiry), <code>iat</code>.</p>
+
+<h3>Pagination: Cursor-Based</h3>
+<p>All list endpoints use cursor-based pagination via <code>?cursor=&lt;timestamp&gt;</code>. This aligns with Cassandra's clustering-key range scans and avoids the offset-skip performance penalty of page-based pagination. The response includes a <code>next_cursor</code> field for the next page.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register new user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>Tweets</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/tweets</span> <span class="endpoint-desc">— Create tweet (auth)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/tweets/:id</span> <span class="endpoint-desc">— Get single tweet with thread context</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/tweets/:id/replies?cursor=</span> <span class="endpoint-desc">— Paginated replies</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/tweets/:id</span> <span class="endpoint-desc">— Soft delete own tweet (auth)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/tweets/:id/like</span> <span class="endpoint-desc">— Toggle like (auth)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/tweets/:id/retweet</span> <span class="endpoint-desc">— Retweet (auth)</span></div>
+
+  <h4>Timeline</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/timeline/home?cursor=</span> <span class="endpoint-desc">— Home feed (auth)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/timeline/user/:handle?cursor=</span> <span class="endpoint-desc">— User's tweets</span></div>
+
+  <h4>Social</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/users/:id/follow</span> <span class="endpoint-desc">— Toggle follow (auth)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/users/:handle</span> <span class="endpoint-desc">— User profile</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/users/:handle/followers?cursor=</span> <span class="endpoint-desc">— Follower list</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/users/:handle/following?cursor=</span> <span class="endpoint-desc">— Following list</span></div>
+
+  <h4>Search &amp; Trends</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/search?q=&amp;cursor=</span> <span class="endpoint-desc">— Search tweets</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/trending</span> <span class="endpoint-desc">— Top 10 trending hashtags</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- SECTION 4 — HIGH-LEVEL DESIGN                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 700" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label2 { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label2">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="130" class="section-label2">Edge / Proxy</text>
+  <line x1="120" y1="126" x2="860" y2="126" class="section-line"/>
+
+  <text x="20" y="240" class="section-label2">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line"/>
+
+  <text x="20" y="420" class="section-label2">Data Stores</text>
+  <line x1="115" y1="416" x2="860" y2="416" class="section-line"/>
+
+  <text x="20" y="590" class="section-label2">Background</text>
+  <line x1="115" y1="586" x2="860" y2="586" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="320" y="44" width="240" height="52" class="box client-box"/>
+  <text x="440" y="66" class="label-bold">React SPA</text>
+  <text x="440" y="82" class="label-sm">Vite + TanStack Query</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">Reverse proxy · Cache · Static files</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrow: Client → Nginx -->
+  <line x1="440" y1="96" x2="440" y2="138" class="arrow"/>
+
+  <!-- Application Tier: Go API Server -->
+  <rect x="260" y="252" width="360" height="52" class="box api-box"/>
+  <text x="440" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="440" y="290" class="label-sm">:8080</text>
+
+  <!-- Arrow: Nginx → API -->
+  <line x1="440" y1="200" x2="440" y2="250" class="arrow"/>
+  <text x="470" y="228" class="label-xs">/api/*</text>
+
+  <!-- Middleware chain -->
+  <rect x="260" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="315" y="340" class="label-sm">Rate Limiter</text>
+
+  <rect x="385" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="440" y="340" class="label-sm">Auth (JWT)</text>
+
+  <rect x="510" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="565" y="340" class="label-sm">Handlers</text>
+
+  <line x1="370" y1="336" x2="383" y2="336" class="arrow"/>
+  <line x1="495" y1="336" x2="508" y2="336" class="arrow"/>
+  <line x1="440" y1="304" x2="440" y2="316" class="arrow"/>
+
+  <!-- Service boxes row -->
+  <rect x="40" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="95" y="390" class="label-sm">Tweet Svc</text>
+
+  <rect x="170" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="225" y="390" class="label-sm">Timeline Svc</text>
+
+  <rect x="300" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="355" y="390" class="label-sm">Social Svc</text>
+
+  <rect x="430" y="370" width="110" height="32" class="box svc-box"/>
+  <text x="485" y="390" class="label-sm">Search Svc</text>
+
+  <rect x="560" y="370" width="100" height="32" class="box svc-box"/>
+  <text x="610" y="390" class="label-sm">Auth Svc</text>
+
+  <!-- Data Stores -->
+  <rect x="40" y="440" width="180" height="70" class="box store-box"/>
+  <text x="130" y="466" class="label-bold">PostgreSQL</text>
+  <text x="130" y="482" class="label-xs">Users · Tweets · Follows · Likes</text>
+  <text x="130" y="498" class="label-sm">:5432</text>
+
+  <rect x="250" y="440" width="180" height="70" class="box store-box"/>
+  <text x="340" y="466" class="label-bold">Cassandra</text>
+  <text x="340" y="482" class="label-xs">Timelines · Tweet cache</text>
+  <text x="340" y="498" class="label-sm">:9042</text>
+
+  <rect x="460" y="440" width="180" height="70" class="box store-box"/>
+  <text x="550" y="466" class="label-bold">Redis</text>
+  <text x="550" y="482" class="label-xs">Cache · Counters · Streams · Trending</text>
+  <text x="550" y="498" class="label-sm">:6379</text>
+
+  <rect x="670" y="440" width="180" height="70" class="box store-box"/>
+  <text x="760" y="466" class="label-bold">Elasticsearch</text>
+  <text x="760" y="482" class="label-xs">Tweet search · Hashtags</text>
+  <text x="760" y="498" class="label-sm">:9200</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="95" y1="402" x2="95" y2="438" class="arrow"/>
+  <line x1="225" y1="402" x2="300" y2="438" class="arrow"/>
+  <line x1="485" y1="402" x2="760" y2="438" class="arrow"/>
+  <line x1="610" y1="402" x2="130" y2="438" class="arrow"/>
+
+  <!-- Rate limiter → Redis -->
+  <path d="M315,354 L315,370 Q315,400 400,420 L550,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Tweet Svc → Cassandra + Redis -->
+  <path d="M130,402 Q200,420 340,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+  <path d="M150,386 Q300,386 550,438" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Background Workers -->
+  <rect x="40" y="602" width="240" height="48" class="box worker-box"/>
+  <text x="160" y="622" class="label-bold">Fan-out Worker</text>
+  <text x="160" y="638" class="label-xs">Redis Streams → Cassandra home_timeline</text>
+
+  <rect x="320" y="602" width="240" height="48" class="box worker-box"/>
+  <text x="440" y="622" class="label-bold">Counter Flusher</text>
+  <text x="440" y="638" class="label-xs">Redis counters → PostgreSQL (async)</text>
+
+  <rect x="600" y="602" width="240" height="48" class="box worker-box"/>
+  <text x="720" y="622" class="label-bold">CDC Syncer</text>
+  <text x="720" y="638" class="label-xs">PostgreSQL WAL → Elasticsearch</text>
+
+  <!-- Fan-out worker arrows -->
+  <path d="M160,560 L160,580 Q160,590 160,600" class="arrow-data"/>
+  <text x="100" y="574" class="label-xs">Redis Streams</text>
+
+  <!-- Counter flusher arrows -->
+  <path d="M440,560 Q440,575 440,600" class="arrow-data"/>
+
+  <!-- CDC syncer arrows -->
+  <path d="M130,510 L130,560 Q130,575 180,575 L600,620" class="arrow-data"/>
+  <text x="130" y="554" class="label-xs">WAL</text>
+  <path d="M840,622 L860,580 Q860,540 760,510" class="arrow-data"/>
+  <text x="850" y="564" class="label-xs">Index</text>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Read path</strong> (home timeline): Browser → Nginx (no cache for personalized feeds) → Go API → rate limiter → auth middleware → Timeline Service reads Cassandra <code>home_timeline</code> partition (single partition scan, ~5ms) → fetches celebrity user IDs from Redis → reads celebrity tweets from Cassandra <code>user_timeline</code> → merges by timestamp → batch-fetches full tweet data from Redis cache (or Cassandra <code>tweets</code> table on miss) → returns sorted page.</p>
+<p><strong>Write path</strong> (post tweet): Browser → Nginx → Go API → rate limiter → auth middleware → Tweet Service writes to PostgreSQL (source of truth) + Cassandra <code>tweets</code> table + Cassandra <code>user_timeline</code> → extracts hashtags → Redis ZINCRBY for trending → if normal user: synchronous fan-out to followers' <code>home_timeline</code> in Cassandra → if celebrity: XADD to Redis Stream → response returned. Fan-out Worker asynchronously processes celebrity tweets from Redis Streams → batch writes to Cassandra <code>home_timeline</code>.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>PostgreSQL</strong></td><td>Source of truth for users, tweets, follows, likes</td><td>Relational data needs joins, transactions, unique constraints, foreign keys</td></tr>
+    <tr><td><strong>Cassandra</strong></td><td>Timeline storage (home + user) and tweet cache</td><td>Massive write throughput for fan-out (2M writes/min), fast partition-key reads for timeline, TTL for auto-expiry</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Cache, real-time counters, trending, fan-out queue</td><td>Sub-ms reads for hot tweets; INCR for counters; sorted sets for trending; Streams for reliable fan-out queue</td></tr>
+    <tr><td><strong>Elasticsearch</strong></td><td>Tweet search, hashtag search, autocomplete</td><td>Purpose-built for full-text search; decoupled from write path via CDC</td></tr>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static assets, GET caching</td><td>Absorbs repeated reads for public endpoints (profiles, trending)</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, HTTP handlers</td><td>Stateless — horizontally scalable behind Nginx</td></tr>
+    <tr><td><strong>Fan-out Worker</strong></td><td>Processes celebrity tweet fan-out async</td><td>Decouples heavy fan-out from the tweet creation latency budget</td></tr>
+    <tr><td><strong>Counter Flusher</strong></td><td>Syncs Redis counters to PostgreSQL periodically</td><td>Redis INCR for real-time accuracy; PG for durability</td></tr>
+    <tr><td><strong>CDC Syncer</strong></td><td>Replicates tweets from PG WAL to Elasticsearch</td><td>Eventual consistency for search without dual-write risk</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-timeline">4.1 Home Timeline — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" style="width: 100%; max-width: 800px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-t); }
+  </style>
+  <defs>
+    <marker id="ah-t" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="75" y="38" class="h-label">React</text>
+  <text x="75" y="52" class="h-sub">GET /timeline/home</text>
+
+  <line x1="130" y1="42" x2="158" y2="42" class="h-arr"/>
+
+  <rect x="160" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Go API</text>
+  <text x="220" y="52" class="h-sub">Timeline Svc</text>
+
+  <line x1="280" y1="42" x2="308" y2="42" class="h-arr"/>
+
+  <rect x="310" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="38" class="h-label">Cassandra</text>
+  <text x="375" y="52" class="h-sub">home_timeline scan</text>
+
+  <line x1="440" y1="42" x2="468" y2="42" class="h-arr"/>
+
+  <rect x="470" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="535" y="38" class="h-label">Redis</text>
+  <text x="535" y="52" class="h-sub">celebrity IDs cache</text>
+
+  <line x1="600" y1="42" x2="628" y2="42" class="h-arr"/>
+
+  <rect x="630" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="700" y="38" class="h-label">Cassandra</text>
+  <text x="700" y="52" class="h-sub">user_timeline merge</text>
+
+  <!-- Tweet data fetch -->
+  <rect x="310" y="110" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="128" class="h-label">Redis / Cass</text>
+  <text x="375" y="142" class="h-sub">batch tweet lookup</text>
+
+  <path d="M700,64 Q700,88 560,88 L440,110" class="h-arr"/>
+  <text x="580" y="82" class="h-sub">tweet IDs</text>
+
+  <path d="M375,154 Q375,172 220,172 L75,64" class="h-arr"/>
+  <text x="220" y="186" class="h-sub">full tweet objects → React</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> The home timeline loads in a single Cassandra partition scan on <code>home_timeline</code> (user_id partition key). This returns tweet IDs sorted by time. The Timeline Service then checks Redis for cached celebrity IDs the user follows, fetches recent celebrity tweets from their <code>user_timeline</code> partitions in Cassandra, merges all tweet IDs by timestamp, and batch-fetches full tweet data from Redis (cache) or Cassandra (miss). Elasticsearch and PostgreSQL are <em>not</em> involved in the timeline read path.</p>
+
+<h3 id="hld-post">4.2 Post Tweet — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 220" style="width: 100%; max-width: 800px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-p" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-p2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Write path -->
+  <rect x="20" y="20" width="100" height="44" class="h-box h-active"/>
+  <text x="70" y="38" class="h-label">React</text>
+  <text x="70" y="52" class="h-sub">POST /tweets</text>
+
+  <line x1="120" y1="42" x2="148" y2="42" class="h-arr"/>
+
+  <rect x="150" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="210" y="38" class="h-label">Go API</text>
+  <text x="210" y="52" class="h-sub">Tweet Svc</text>
+
+  <line x1="270" y1="42" x2="298" y2="42" class="h-arr"/>
+
+  <rect x="300" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="360" y="38" class="h-label">PostgreSQL</text>
+  <text x="360" y="52" class="h-sub">INSERT tweet</text>
+
+  <line x1="420" y1="42" x2="448" y2="42" class="h-arr"/>
+
+  <rect x="450" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="510" y="38" class="h-label">Cassandra</text>
+  <text x="510" y="52" class="h-sub">tweets + user_tl</text>
+
+  <line x1="570" y1="42" x2="598" y2="42" class="h-arr"/>
+
+  <rect x="600" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="660" y="38" class="h-label">Redis</text>
+  <text x="660" y="52" class="h-sub">trending ZINCRBY</text>
+
+  <!-- Fan-out paths -->
+  <text x="400" y="90" class="h-sub">≤10K followers: synchronous fan-out</text>
+  <rect x="300" y="100" width="180" height="44" class="h-box h-active"/>
+  <text x="390" y="118" class="h-label">Cassandra</text>
+  <text x="390" y="132" class="h-sub">batch INSERT home_timeline</text>
+
+  <line x1="510" y1="64" x2="480" y2="98" class="h-arr"/>
+
+  <text x="400" y="168" class="h-sub">&gt;10K followers: async via Redis Streams</text>
+  <rect x="300" y="175" width="130" height="36" class="h-box h-active"/>
+  <text x="365" y="197" class="h-label">Redis Streams</text>
+
+  <line x1="510" y1="64" x2="430" y2="173" class="h-arr" style="stroke-dasharray: 5 3;"/>
+
+  <rect x="460" y="175" width="140" height="36" class="h-box h-active"/>
+  <text x="530" y="197" class="h-label">Fan-out Worker</text>
+
+  <line x1="430" y1="193" x2="458" y2="193" class="h-arr"/>
+</svg>
+</div>
+
+<p><b>Active components:</b> Tweet creation writes to PostgreSQL first (source of truth with Snowflake ID), then Cassandra (tweets table + author's user_timeline), then Redis (trending counter). For normal users (≤10K followers), fan-out is synchronous: the Go API reads follower IDs from PostgreSQL and batch-inserts into each follower's Cassandra home_timeline. For celebrities (&gt;10K followers), the tweet is published to a Redis Stream and the response returns immediately. The Fan-out Worker consumes from the stream and processes the writes asynchronously.</p>
+
+<h3 id="hld-social">4.3 Social Graph — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-s2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="75" y="38" class="h-label">React</text>
+  <text x="75" y="52" class="h-sub">POST follow</text>
+
+  <line x1="130" y1="42" x2="158" y2="42" class="h-arr"/>
+
+  <rect x="160" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Go API</text>
+  <text x="220" y="52" class="h-sub">Social Svc</text>
+
+  <line x1="280" y1="42" x2="308" y2="42" class="h-arr"/>
+
+  <rect x="310" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="38" class="h-label">PostgreSQL</text>
+  <text x="375" y="52" class="h-sub">INSERT follow</text>
+
+  <line x1="440" y1="42" x2="468" y2="42" class="h-arr"/>
+
+  <rect x="470" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="530" y="38" class="h-label">Redis</text>
+  <text x="530" y="52" class="h-sub">INCR counters</text>
+
+  <line x1="590" y1="42" x2="618" y2="42" class="h-arr"/>
+
+  <rect x="620" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="680" y="38" class="h-label">Cassandra</text>
+  <text x="680" y="52" class="h-sub">backfill timeline</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Follow is a PostgreSQL INSERT with a unique constraint. Redis INCR updates the follower/following counts in real time. Then the Social Service backfills the new follower's home_timeline in Cassandra by copying the followed user's recent tweets from their user_timeline. Unfollow is a PostgreSQL DELETE with a Redis DECR; timeline cleanup is lazy (old tweets expire via TTL).</p>
+
+<h3 id="hld-search">4.4 Search &amp; Trends — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 160" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-sr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-sr2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Search path -->
+  <rect x="20" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="75" y="38" class="h-label">React</text>
+  <text x="75" y="52" class="h-sub">search / trending</text>
+
+  <line x1="130" y1="42" x2="158" y2="42" class="h-arr"/>
+
+  <rect x="160" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Go API</text>
+  <text x="220" y="52" class="h-sub">Search Svc</text>
+
+  <line x1="280" y1="42" x2="308" y2="42" class="h-arr"/>
+
+  <rect x="310" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="380" y="38" class="h-label">Elasticsearch</text>
+  <text x="380" y="52" class="h-sub">full-text search</text>
+
+  <!-- Trending path -->
+  <rect x="310" y="90" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="108" class="h-label">Redis</text>
+  <text x="375" y="122" class="h-sub">ZREVRANGE trending</text>
+
+  <path d="M220,64 Q220,88 220,110 L308,110" class="h-arr"/>
+  <text x="250" y="90" class="h-sub">/trending</text>
+
+  <!-- CDC -->
+  <rect x="540" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="605" y="38" class="h-label">PostgreSQL</text>
+  <text x="605" y="52" class="h-sub">source of truth</text>
+
+  <rect x="540" y="90" width="130" height="44" class="h-box h-active"/>
+  <text x="605" y="108" class="h-label">CDC Syncer</text>
+  <text x="605" y="122" class="h-sub">WAL → ES index</text>
+
+  <line x1="605" y1="64" x2="605" y2="88" class="h-arr" style="stroke: var(--border); stroke-dasharray: 5 3;"/>
+  <path d="M540,112 Q490,112 450,64" class="h-arr" style="stroke: var(--border); stroke-dasharray: 5 3;"/>
+</svg>
+</div>
+
+<p><b>Active components:</b> Search queries hit Elasticsearch via the Go API's Search Service. Trending queries hit Redis (ZREVRANGE on a merged sorted set of recent time windows). Both are public endpoints cached at the Nginx layer (trending: 60s, search: 30s). The CDC syncer keeps Elasticsearch in sync with PostgreSQL via the WAL, so new tweets become searchable within seconds. Cassandra is not involved in the search path.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- SECTION 5 — DEEP DIVES                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the React UI through Nginx, the Go API, caching, and down to the databases. The dual-database architecture (PostgreSQL + Cassandra) is the central theme: every deep dive shows <em>why</em> each database was chosen for its role.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-timeline" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Home Timeline</span><br><span class="dd-desc">Fan-out on write, hybrid celebrity merge, Cassandra partition reads</span></span>
+  </a>
+  <a href="#dd-post" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Post Tweet &amp; Fan-out</span><br><span class="dd-desc">Dual-write PG + Cassandra, Redis Streams, Snowflake IDs</span></span>
+  </a>
+  <a href="#dd-social" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Social Graph</span><br><span class="dd-desc">Follow/unfollow, backfill, celebrity detection, counters</span></span>
+  </a>
+  <a href="#dd-search" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Search &amp; Trends</span><br><span class="dd-desc">Elasticsearch CDC, Redis sliding-window trending</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Project layout, hexagonal design, dual-DB repositories</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 HOME TIMELINE                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-timeline">5.1 Home Timeline</h3>
+
+<p>The home timeline is the most-read feature and the core system design challenge. A user's feed must load in under 50ms, showing tweets from everyone they follow in reverse chronological order. The solution is <b>fan-out on write</b>: when a tweet is created, it's pre-distributed to every follower's timeline in Cassandra, so reading the feed is a single partition scan — no joins, no aggregation, no fan-out at read time.</p>
+
+<h4>Why Cassandra for Timelines</h4>
+
+<p>The timeline problem has two extreme properties that make it a poor fit for PostgreSQL and a perfect fit for Cassandra:</p>
+
+<ul>
+  <li><b>Massive write amplification:</b> Every tweet creates ~200 timeline writes (one per follower). At 10K tweets/min, that's 2M timeline writes/min. PostgreSQL would require aggressive sharding and struggle with the B-tree overhead. Cassandra's LSM-tree storage engine is write-optimized — writes go to an in-memory memtable and flush sequentially to disk SSTables. No random I/O, no lock contention.</li>
+  <li><b>Perfectly predictable read pattern:</b> Every timeline read is "give me the latest N tweets for user X." This maps to a single Cassandra partition key (user_id) with clustering-key range scan (created_at DESC). It's O(1) in Cassandra — the same speed whether the partition has 20 entries or 20,000.</li>
+  <li><b>No joins needed:</b> The timeline is denormalized by design. Each row is just (user_id, timestamp, tweet_id). The full tweet data is fetched separately in a batch by ID.</li>
+  <li><b>Built-in TTL:</b> Old timeline entries auto-expire after 30 days. No garbage collection cron, no DELETE queries. Cassandra handles this natively via tombstones and compaction.</li>
+  <li><b>Availability over consistency:</b> A tweet appearing 1 second late in a follower's timeline is acceptable. Cassandra's AP design (CL=ONE for reads and writes) gives maximum availability and lowest latency.</li>
+</ul>
+
+<h4>Cassandra Table Design</h4>
+
+<pre>
+CREATE KEYSPACE twitter WITH replication = {
+    'class': 'SimpleStrategy',
+    'replication_factor': 1          -- 3 in production
+};
+
+USE twitter;
+
+<b>-- Home timeline: a user's feed from people they follow</b>
+CREATE TABLE home_timeline (
+    user_id    UUID,
+    created_at TIMEUUID,
+    tweet_id   BIGINT,
+    PRIMARY KEY (user_id, created_at)
+) WITH CLUSTERING ORDER BY (created_at DESC)
+  AND default_time_to_live = 2592000    -- 30 days
+  AND compaction = {'class': 'TimeWindowCompactionStrategy',
+                    'compaction_window_unit': 'DAYS',
+                    'compaction_window_size': 1};
+
+<b>-- User timeline: a user's own tweets</b>
+CREATE TABLE user_timeline (
+    user_id    UUID,
+    created_at TIMEUUID,
+    tweet_id   BIGINT,
+    PRIMARY KEY (user_id, created_at)
+) WITH CLUSTERING ORDER BY (created_at DESC)
+  AND default_time_to_live = 2592000;
+
+<b>-- Tweets: denormalized copy for fast ID lookup</b>
+CREATE TABLE tweets (
+    tweet_id      BIGINT PRIMARY KEY,
+    author_id     UUID,
+    content       TEXT,
+    media_url     TEXT,
+    reply_to_id   BIGINT,
+    retweet_of_id BIGINT,
+    like_count    INT,
+    retweet_count INT,
+    reply_count   INT,
+    created_at    TIMESTAMP
+);</pre>
+
+<p><code>TIMEUUID</code> as the clustering key provides time ordering with sub-millisecond uniqueness. <code>TimeWindowCompactionStrategy</code> is ideal for time-series data — it groups SSTables by day and compacts them efficiently, avoiding read amplification from many small SSTables.</p>
+
+<h4>Reading the Timeline</h4>
+
+<pre>
+// service/timeline.go — Read home timeline
+func (s *TimelineService) GetHome(ctx context.Context, userID uuid.UUID, cursor time.Time, limit int) ([]*domain.Tweet, error) {
+    // 1. Fetch tweet IDs from Cassandra home_timeline
+    var cql string
+    if cursor.IsZero() {
+        cql = "SELECT tweet_id FROM home_timeline WHERE user_id = ? LIMIT ?"
+    } else {
+        cql = "SELECT tweet_id FROM home_timeline WHERE user_id = ? AND created_at &lt; ? LIMIT ?"
+    }
+    tweetIDs := s.cassandra.Query(cql, userID, cursor, limit)
+
+    // 2. Merge celebrity tweets (fan-out on read for celebrities)
+    celebIDs := s.cache.GetCelebrityFollows(ctx, userID)   // Redis cached
+    for _, celebID := range celebIDs {
+        celebTweets := s.cassandra.Query(
+            "SELECT tweet_id FROM user_timeline WHERE user_id = ? AND created_at &gt; ? LIMIT ?",
+            celebID, oldestFromStep1, 10,
+        )
+        tweetIDs = merge(tweetIDs, celebTweets) // merge by timestamp
+    }
+
+    // 3. Take top `limit` after merge, fetch full tweet data
+    tweetIDs = tweetIDs[:min(limit, len(tweetIDs))]
+    tweets := s.batchFetchTweets(ctx, tweetIDs) // Redis cache → Cassandra fallback
+    return tweets, nil
+}</pre>
+
+<p>Step 1 is a single Cassandra partition scan — O(1) regardless of total timeline size. Step 2 adds celebrity tweets with a fan-out on read merge. The average user follows ~5 celebrities, so this adds ~5 small Cassandra reads. Step 3 batch-fetches full tweet objects, hitting Redis cache first (90%+ hit rate for recent tweets) and falling back to the Cassandra <code>tweets</code> table.</p>
+
+<h4>Hybrid Fan-out: Normal vs. Celebrity</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>User Type</th><th>Followers</th><th>Fan-out Strategy</th><th>Write Cost</th><th>Read Cost</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Normal user</td><td>≤10K</td><td>Fan-out on write (push)</td><td>N writes to home_timeline (N = follower count)</td><td>1 partition scan — instant</td></tr>
+    <tr><td>Celebrity</td><td>&gt;10K</td><td>Fan-out on read (pull)</td><td>0 writes to home_timeline</td><td>1 partition scan + N celebrity timeline reads (N ≈ 5 avg)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>This hybrid approach caps the worst-case write amplification. Without it, a celebrity with 10M followers would generate 10M Cassandra writes per tweet — taking minutes to fan out. With the hybrid, celebrity tweets are written once to <code>user_timeline</code> and merged into each reader's feed at read time. The read-time cost is negligible: the average user follows ~5 celebrities, adding ~5 small Cassandra reads to the timeline load.</p>
+
+<h4>Consistency Tradeoffs</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Consistency Level</th><th>Latency</th><th>Acceptable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Write to home_timeline</td><td>CL=ONE</td><td>~2ms</td><td>Yes — a tweet appearing 1s late is fine</td></tr>
+    <tr><td>Read home_timeline</td><td>CL=ONE</td><td>~5ms</td><td>Yes — slightly stale data is acceptable for a feed</td></tr>
+    <tr><td>Write tweet to PG</td><td>ACID transaction</td><td>~10ms</td><td>Required — source of truth must be consistent</td></tr>
+    <tr><td>Celebrity merge (read)</td><td>CL=ONE</td><td>~5ms per celebrity</td><td>Yes — same eventual consistency as main timeline</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Timeline loads in &lt; 50ms (p95). Single partition scan in Cassandra plus Redis cache for tweet data. No joins, no aggregation.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Cassandra scales linearly. 2M timeline writes/min is comfortable on a 3-node cluster. Adding nodes rebalances token ranges automatically.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Timelines are rebuildable from PostgreSQL (follows + tweets). If Cassandra is down, the API can fall back to a slower PG-based timeline query.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 POST TWEET & FAN-OUT                                       -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-post">5.2 Post Tweet &amp; Fan-out</h3>
+
+<p>Posting a tweet triggers the system's most complex write path. A single POST results in writes to PostgreSQL, Cassandra (multiple tables), Redis (multiple keys), and potentially millions of fan-out operations. The design ensures the user sees a response in &lt; 100ms while fan-out happens in the background for celebrities.</p>
+
+<h4>How It Works — Full Write Path</h4>
+
+<ol>
+  <li><b>React</b> — User types a tweet (≤280 chars, optional media URL) and submits. Axios sends <code>POST /api/tweets</code> with the JWT token.</li>
+  <li><b>Go middleware</b> — Rate limiter checks (30 tweets/hour). Auth middleware validates JWT, extracts user ID into context.</li>
+  <li><b>Go handler</b> — Validates content length (≤280), extracts hashtags (<code>#word</code> pattern), extracts mentions (<code>@handle</code> pattern).</li>
+  <li><b>Snowflake ID generation</b> — Generates a globally unique, time-sortable 64-bit ID. No coordination required between API instances.</li>
+  <li><b>PostgreSQL INSERT</b> — Writes the tweet to the <code>tweets</code> table (source of truth). This is the commit point — if PG write fails, nothing else happens.</li>
+  <li><b>Cassandra tweets INSERT</b> — Writes a denormalized copy to the Cassandra <code>tweets</code> table for fast ID lookup during timeline assembly.</li>
+  <li><b>Cassandra user_timeline INSERT</b> — Writes to the author's <code>user_timeline</code> partition so the tweet appears on their profile.</li>
+  <li><b>Redis trending</b> — For each extracted hashtag: <code>ZINCRBY trending:{5min_window} 1 {hashtag}</code>.</li>
+  <li><b>Redis counter</b> — <code>INCR user:{author_id}:tweet_count</code>.</li>
+  <li><b>Fan-out decision:</b>
+    <ul>
+      <li>If <code>author.is_celebrity == false</code>: synchronous fan-out. Query follower IDs from PostgreSQL, batch INSERT into each follower's <code>home_timeline</code> in Cassandra.</li>
+      <li>If <code>author.is_celebrity == true</code>: <code>XADD fanout:{author_id} * tweet_id {id}</code> to Redis Streams. Response returns immediately.</li>
+    </ul>
+  </li>
+  <li><b>Response</b> — Return the created tweet JSON. The user sees their tweet instantly.</li>
+</ol>
+
+<h4>How It Uses the Database — PostgreSQL</h4>
+
+<pre>
+<b>-- Tweets (source of truth)</b>
+CREATE TABLE tweets (
+    id            BIGINT PRIMARY KEY,                     -- Snowflake ID
+    author_id     UUID NOT NULL REFERENCES users(id),
+    content       VARCHAR(280) NOT NULL,
+    media_url     TEXT,
+    reply_to_id   BIGINT REFERENCES tweets(id),           -- self-ref for threads
+    retweet_of_id BIGINT REFERENCES tweets(id),           -- retweet pointer
+    like_count    INTEGER NOT NULL DEFAULT 0,              -- denormalized
+    retweet_count INTEGER NOT NULL DEFAULT 0,              -- denormalized
+    reply_count   INTEGER NOT NULL DEFAULT 0,              -- denormalized
+    is_deleted    BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_tweets_author ON tweets (author_id, created_at DESC);
+CREATE INDEX idx_tweets_reply ON tweets (reply_to_id, created_at ASC)
+    WHERE reply_to_id IS NOT NULL;</pre>
+
+<h4>Snowflake ID Generation</h4>
+
+<pre>
+// internal/snowflake/snowflake.go
+//
+// 64-bit ID layout:
+// ┌─── 41 bits ───┬─ 10 bits ─┬─ 13 bits ─┐
+// │  timestamp ms  │ worker ID │  sequence  │
+// └────────────────┴───────────┴────────────┘
+//
+// 41 bits timestamp = ~69 years from epoch
+// 10 bits worker ID = 1024 concurrent API instances
+// 13 bits sequence  = 8192 IDs per millisecond per worker
+
+type Generator struct {
+    mu        sync.Mutex
+    epoch     int64     // custom epoch (e.g., 2024-01-01)
+    workerID  int64
+    sequence  int64
+    lastTime  int64
+}
+
+func (g *Generator) Next() int64 {
+    g.mu.Lock()
+    defer g.mu.Unlock()
+
+    now := time.Now().UnixMilli() - g.epoch
+    if now == g.lastTime {
+        g.sequence++
+        if g.sequence >= 8192 {
+            for now <= g.lastTime { now = time.Now().UnixMilli() - g.epoch }
+            g.sequence = 0
+        }
+    } else {
+        g.sequence = 0
+    }
+    g.lastTime = now
+    return (now &lt;&lt; 23) | (g.workerID &lt;&lt; 13) | g.sequence
+}</pre>
+
+<p>Snowflake IDs are time-sortable (the most significant bits are the timestamp), so <code>ORDER BY id DESC</code> naturally returns tweets in reverse chronological order without an extra index on <code>created_at</code>. They're also globally unique without coordination — each API instance has its own worker ID.</p>
+
+<h4>Fan-out Worker — Celebrity Async Processing</h4>
+
+<pre>
+// cmd/fanout/main.go — Redis Streams consumer
+func (w *FanoutWorker) Run(ctx context.Context) {
+    for {
+        // Read from all fanout streams in the consumer group
+        entries := w.redis.XReadGroup(ctx, "fanout-group", w.workerID,
+            []string{"fanout:*"}, 100, 5*time.Second)
+
+        for _, entry := range entries {
+            tweetID := entry.Values["tweet_id"]
+            authorID := entry.Values["author_id"]
+
+            // Fetch follower IDs in batches of 1000
+            var cursor uint64
+            for {
+                followerIDs, next := w.pg.ScanFollowers(ctx, authorID, cursor, 1000)
+                if len(followerIDs) == 0 { break }
+
+                // Batch insert into Cassandra home_timeline
+                batch := w.cassandra.NewBatch(gocql.UnloggedBatch)
+                for _, fid := range followerIDs {
+                    batch.Query(
+                        "INSERT INTO home_timeline (user_id, created_at, tweet_id) VALUES (?, now(), ?)",
+                        fid, tweetID,
+                    )
+                }
+                w.cassandra.ExecuteBatch(batch)
+                cursor = next
+            }
+
+            // ACK the message
+            w.redis.XAck(ctx, entry.Stream, "fanout-group", entry.ID)
+        }
+    }
+}</pre>
+
+<p>The fan-out worker uses <b>Redis Streams consumer groups</b> for reliable, at-least-once delivery. Multiple worker instances can process in parallel (each gets a different subset of messages). If a worker crashes, unacknowledged messages are re-delivered to another worker. Cassandra writes are idempotent (inserting the same tweet_id for the same user_id is a no-op), so re-processing is safe.</p>
+
+<h4>Tweet Deletion</h4>
+
+<p>Deletion is a soft delete: <code>UPDATE tweets SET is_deleted = TRUE WHERE id = ?</code> in PostgreSQL. Timeline cleanup is best-effort and asynchronous — deleted tweets are filtered out at read time. Cassandra's TTL (30 days) ensures old timeline entries eventually expire. This avoids a costly fan-out DELETE (which would need to touch every follower's timeline).</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Tweet post acknowledged in &lt; 100ms. Celebrity fan-out is async via Redis Streams, keeping the write path fast. Normal user fan-out completes in ~50ms for 200 followers.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Fan-out workers scale horizontally via Redis Streams consumer groups. Each worker processes a portion of the stream. Adding workers increases fan-out throughput linearly.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — PostgreSQL is the source of truth (ACID). Cassandra copies are eventual — if a Cassandra write fails, the tweet still exists in PG and can be re-synced. Redis Streams guarantees at-least-once delivery for celebrity fan-out.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 SOCIAL GRAPH                                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-social">5.3 Social Graph</h3>
+
+<p>The social graph (follows) is the foundation that drives fan-out. It's stored in PostgreSQL because it requires relational integrity (unique constraints, foreign keys, bi-directional queries) and transactional guarantees that Cassandra cannot provide.</p>
+
+<h4>How It Works — Follow</h4>
+
+<ol>
+  <li><b>React</b> — User clicks "Follow" on a profile. Axios sends <code>POST /api/users/:id/follow</code>.</li>
+  <li><b>Go handler</b> — Validates target user exists. Calls Social Service.</li>
+  <li><b>PostgreSQL INSERT</b> — <code>INSERT INTO follows (follower_id, following_id) VALUES ($1, $2)</code>. The unique constraint prevents duplicate follows.</li>
+  <li><b>Redis INCR</b> — Increment both <code>user:{follower}:following_count</code> and <code>user:{target}:follower_count</code>.</li>
+  <li><b>Celebrity check</b> — If the target's new follower_count crosses 10K: <code>UPDATE users SET is_celebrity = TRUE WHERE id = $target</code>.</li>
+  <li><b>Backfill</b> — Fetch the target user's last 50 tweets from Cassandra <code>user_timeline</code>. Batch INSERT them into the follower's <code>home_timeline</code> so the feed isn't empty immediately after following.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<b>-- Follows</b>
+CREATE TABLE follows (
+    follower_id  UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    following_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (follower_id, following_id)
+);
+CREATE INDEX idx_follows_following ON follows (following_id, created_at DESC);
+
+<b>-- Likes</b>
+CREATE TABLE likes (
+    user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tweet_id   BIGINT NOT NULL REFERENCES tweets(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, tweet_id)
+);
+CREATE INDEX idx_likes_tweet ON likes (tweet_id, created_at DESC);</pre>
+
+<ul>
+  <li><code>PRIMARY KEY (follower_id, following_id)</code> — Composite key serves as the unique constraint AND the primary access pattern: "who does user X follow?" = index scan on follower_id.</li>
+  <li>Index on <code>(following_id, created_at DESC)</code> — "who follows user Y?" = index scan on following_id, sorted by recency.</li>
+  <li><code>ON DELETE CASCADE</code> — If a user is deleted, all their follows are removed. The fan-out worker handles stale timeline entries via TTL.</li>
+</ul>
+
+<h4>Unfollow — Lazy Cleanup</h4>
+
+<p>Unfollow deletes the row from PostgreSQL and decrements the Redis counters. The unfollowed user's tweets remain in the follower's Cassandra home_timeline — they're not removed. This is a deliberate tradeoff: a "perfect" unfollow would require scanning the follower's entire timeline partition and deleting matching tweet IDs, which is expensive. Instead, the tweets naturally expire via TTL (30 days). For immediate effect, the UI filters out tweets from unfollowed users client-side using the following list.</p>
+
+<h4>Counter Flushing — Redis → PostgreSQL</h4>
+
+<pre>
+// cmd/counter-flusher/main.go — periodic sync
+func (f *Flusher) Run(ctx context.Context) {
+    ticker := time.NewTicker(30 * time.Second)
+    for range ticker.C {
+        // Scan for dirty counters
+        keys := f.redis.ScanKeys(ctx, "user:*:follower_count_dirty")
+        for _, key := range keys {
+            userID := extractUserID(key)
+            count := f.redis.Get(ctx, fmt.Sprintf("user:%s:follower_count", userID))
+            f.pg.Exec(ctx,
+                "UPDATE users SET follower_count = $1 WHERE id = $2",
+                count, userID,
+            )
+            f.redis.Del(ctx, key) // clear dirty flag
+        }
+    }
+}</pre>
+
+<p>Redis counters are the real-time source for display. The flusher syncs them to PostgreSQL every 30 seconds for durability. If Redis restarts, counters are rebuilt from PostgreSQL on first read (COUNT query as fallback, then cached).</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Unique constraint prevents duplicate follows. Foreign keys prevent following nonexistent users. ON DELETE CASCADE handles cleanup.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — PostgreSQL handles the social graph comfortably at 10M users. The follows table is small (~2B rows × 32 bytes = ~64 GB). Index-only scans for follower/following lists.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Follow/unfollow is ~20ms (PG INSERT + Redis INCR + Cassandra backfill). Follower list loads in ~10ms (index scan + cursor pagination).</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 SEARCH & TRENDS                                             -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-search">5.4 Search &amp; Trends</h3>
+
+<p>Search and trending are the two public discovery features. Search uses Elasticsearch for full-text queries. Trending uses Redis sorted sets with a sliding window algorithm for real-time hashtag popularity.</p>
+
+<h4>Tweet Search — Elasticsearch</h4>
+
+<p>Tweets are synced from PostgreSQL to Elasticsearch via CDC (WAL listener). The ES index is designed for the search use cases:</p>
+
+<pre>
+{
+  "mappings": {
+    "properties": {
+      "id":           { "type": "long" },
+      "author_id":    { "type": "keyword" },
+      "author_handle":{ "type": "keyword",
+                        "fields": { "suggest": { "type": "completion" } } },
+      "content":      { "type": "text", "analyzer": "standard" },
+      "hashtags":     { "type": "keyword" },
+      "created_at":   { "type": "date" },
+      "like_count":   { "type": "integer" },
+      "retweet_count":{ "type": "integer" }
+    }
+  }
+}</pre>
+
+<h4>Search Query</h4>
+<pre>
+{
+  "query": {
+    "bool": {
+      "must": [{
+        "match": {
+          "content": { "query": "golang concurrency", "operator": "and" }
+        }
+      }],
+      "filter": [
+        { "range": { "created_at": { "gte": "now-7d" } } }
+      ]
+    }
+  },
+  "sort": [{ "_score": "desc" }, { "created_at": "desc" }],
+  "size": 20
+}</pre>
+
+<p>Hashtag search is a <code>terms</code> filter on the <code>hashtags</code> keyword field. The CDC syncer extracts hashtags during indexing and stores them as a keyword array for exact-match filtering.</p>
+
+<h4>Trending — Redis Sliding Window</h4>
+
+<p>Trending is computed from hashtag frequency over the last hour using 5-minute time windows:</p>
+
+<pre>
+// On every tweet with hashtags:
+func (s *TweetService) updateTrending(ctx context.Context, hashtags []string) {
+    window := time.Now().Truncate(5 * time.Minute).Unix()
+    key := fmt.Sprintf("trending:%d", window)
+    pipe := s.redis.Pipeline()
+    for _, tag := range hashtags {
+        pipe.ZIncrBy(ctx, key, 1, tag)
+    }
+    pipe.Expire(ctx, key, 2*time.Hour)   // auto-cleanup
+    pipe.Exec(ctx)
+}
+
+// GET /api/trending
+func (s *SearchService) GetTrending(ctx context.Context) ([]string, error) {
+    now := time.Now().Truncate(5 * time.Minute).Unix()
+    keys := make([]string, 12)
+    weights := make([]float64, 12)
+    for i := 0; i &lt; 12; i++ {
+        keys[i] = fmt.Sprintf("trending:%d", now-int64(i*300))
+        weights[i] = 1.0 - float64(i)*0.08  // decay: newer windows weigh more
+    }
+    s.redis.ZUnionStore(ctx, "trending:merged", &redis.ZStore{
+        Keys: keys, Weights: weights, Aggregate: "SUM",
+    })
+    s.redis.Expire(ctx, "trending:merged", 60*time.Second)
+    return s.redis.ZRevRange(ctx, "trending:merged", 0, 9).Result()
+}</pre>
+
+<p>Each 5-minute window is a Redis sorted set where members are hashtags and scores are occurrence counts. <code>ZUNIONSTORE</code> merges the last 12 windows (1 hour) with decaying weights — recent windows contribute more to the trending score. The result is cached for 60 seconds. This approach gives real-time trending without scanning all tweets — only a few Redis sorted-set operations.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Search returns in &lt; 200ms (ES query). Trending returns in &lt; 20ms (Redis ZREVRANGE). Both are cached at Nginx (30s search, 60s trending).</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — ES is decoupled from the write path via CDC. Trending uses O(1) Redis operations per tweet. The sliding window scales to any tweet volume.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>The Go backend uses a hexagonal (ports-and-adapters) pattern with <b>two repository implementations</b>: PostgreSQL for relational data and Cassandra for timeline data. The service layer coordinates between both databases.</p>
+
+<h4>Go Backend — Hexagonal Architecture with Dual Databases</h4>
+
+<div class="file-tree"><span class="dir">twitter/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">server/</span>
+│   │   └── main.go              <span class="comment"># HTTP server entry point</span>
+│   ├── <span class="dir">fanout/</span>
+│   │   └── main.go              <span class="comment"># Fan-out worker (Redis Streams → Cassandra)</span>
+│   ├── <span class="dir">syncer/</span>
+│   │   └── main.go              <span class="comment"># CDC syncer (PG WAL → Elasticsearch)</span>
+│   └── <span class="dir">flusher/</span>
+│       └── main.go              <span class="comment"># Counter flusher (Redis → PostgreSQL)</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go            <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── tweet.go             <span class="comment"># Tweet entity + repository interface</span>
+│   │   ├── user.go              <span class="comment"># User entity + repository interface</span>
+│   │   ├── follow.go            <span class="comment"># Follow entity + repository interface</span>
+│   │   └── timeline.go          <span class="comment"># Timeline repository interface (Cassandra)</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go
+│   │   ├── tweet.go
+│   │   ├── timeline.go
+│   │   ├── social.go
+│   │   ├── search.go
+│   │   └── helpers.go
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go              <span class="comment"># JWT validation</span>
+│   │   ├── ratelimit.go         <span class="comment"># Sliding window</span>
+│   │   └── cors.go
+│   ├── <span class="dir">repository/</span>
+│   │   ├── <span class="dir">postgres/</span>           <span class="comment"># Relational data</span>
+│   │   │   ├── tweet.go
+│   │   │   ├── user.go
+│   │   │   └── follow.go
+│   │   ├── <span class="dir">cassandra/</span>          <span class="comment"># Timeline data</span>
+│   │   │   ├── timeline.go      <span class="comment"># home_timeline + user_timeline</span>
+│   │   │   └── tweet.go         <span class="comment"># denormalized tweet cache</span>
+│   │   └── <span class="dir">elasticsearch/</span>
+│   │       └── search.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go              <span class="comment"># JWT + bcrypt</span>
+│   │   ├── tweet.go             <span class="comment"># Coordinates PG + Cassandra + Redis</span>
+│   │   ├── timeline.go          <span class="comment"># Read timeline + celebrity merge</span>
+│   │   ├── social.go            <span class="comment"># Follow + backfill</span>
+│   │   └── search.go
+│   ├── <span class="dir">cache/</span>
+│   │   └── redis.go             <span class="comment"># Get/Set/Delete + counters + streams</span>
+│   └── <span class="dir">snowflake/</span>
+│       └── snowflake.go         <span class="comment"># ID generator</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql           <span class="comment"># PostgreSQL schema</span>
+│   └── 002_seed.sql             <span class="comment"># Seed data</span>
+├── <span class="dir">cassandra/</span>
+│   └── schema.cql               <span class="comment"># Cassandra keyspace + tables</span>
+├── <span class="dir">web/</span>                          <span class="comment"># React frontend</span>
+│   └── <span class="dir">src/</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf
+├── docker-compose.yml
+├── Dockerfile.api
+├── Makefile
+├── go.mod
+└── go.sum</div>
+
+<h4>Key Dependencies</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>Router (lightweight, stdlib-compatible)</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver + pool</td></tr>
+    <tr><td><code>gocql/gocql</code></td><td>Cassandra driver (CQL)</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (cache, streams, sorted sets)</td></tr>
+    <tr><td><code>elastic/go-elasticsearch/v8</code></td><td>Elasticsearch client</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT auth</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation (for users, follows)</td></tr>
+    <tr><td><code>golang.org/x/crypto</code></td><td>bcrypt password hashing</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>React Frontend Structure</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Route</th><th>Page</th><th>Functional Requirement</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>/</code></td><td>Home — timeline feed</td><td>Timeline &amp; Feed</td></tr>
+    <tr><td><code>/:handle</code></td><td>User profile + user timeline</td><td>Social Graph</td></tr>
+    <tr><td><code>/tweet/:id</code></td><td>Single tweet + thread</td><td>Tweets &amp; Threads</td></tr>
+    <tr><td><code>/search?q=</code></td><td>Search results</td><td>Search &amp; Trends</td></tr>
+    <tr><td><code>/trending</code></td><td>Trending hashtags</td><td>Search &amp; Trends</td></tr>
+    <tr><td><code>/login</code></td><td>Login</td><td>Authentication</td></tr>
+    <tr><td><code>/register</code></td><td>Registration</td><td>Authentication</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- SECTION 6 — NFR DEEP DIVES                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section flips the perspective: each non-functional requirement is examined across <em>all</em> services, showing how the dual-database architecture meets performance, scalability, rate limiting, and reliability targets.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Cassandra partition reads, Redis caching, latency budgets</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Per-action limits, sliding window, Redis-backed counters</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">Cassandra linear scaling, fan-out worker parallelism, capacity math</span></span>
+  </a>
+  <a href="#nfr-integrity" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">Source of truth, rebuildable views, failure modes</span></span>
+  </a>
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<h4>Latency Budget per Endpoint</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Target (p95)</th><th>Primary Store</th><th>Cache</th><th>Typical Actual</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /timeline/home</code></td><td>&lt; 50ms</td><td>Cassandra partition scan</td><td>Redis tweet cache</td><td>~15ms cached, ~40ms cold</td></tr>
+    <tr><td><code>POST /tweets</code></td><td>&lt; 100ms</td><td>PG + Cassandra + Redis</td><td>—</td><td>~60ms (before fan-out)</td></tr>
+    <tr><td><code>GET /tweets/:id</code></td><td>&lt; 50ms</td><td>Cassandra (or PG fallback)</td><td>Redis 5min TTL</td><td>~2ms cached, ~10ms cold</td></tr>
+    <tr><td><code>GET /search</code></td><td>&lt; 200ms</td><td>Elasticsearch</td><td>Nginx 30s, Redis 2min</td><td>~80ms uncached</td></tr>
+    <tr><td><code>GET /trending</code></td><td>&lt; 20ms</td><td>Redis sorted sets</td><td>Nginx 60s</td><td>~5ms</td></tr>
+    <tr><td><code>GET /users/:handle</code></td><td>&lt; 50ms</td><td>PostgreSQL PK lookup</td><td>Redis 5min</td><td>~2ms cached, ~8ms cold</td></tr>
+    <tr><td><code>POST /tweets/:id/like</code></td><td>&lt; 50ms</td><td>PostgreSQL + Redis INCR</td><td>—</td><td>~15ms</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The timeline read path is the most latency-sensitive. Cassandra's partition scan is inherently fast — data for one user's timeline is physically co-located on disk. The batch tweet lookup uses Redis first (~0.5ms per key) with a Cassandra fallback for cache misses. Celebrity tweet merge adds ~5ms per celebrity followed.</p>
+
+<h4>Caching Strategy</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Cache Layer</th><th>Key Pattern</th><th>TTL</th><th>Invalidation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx proxy_cache</td><td>URL path (public endpoints only)</td><td>30s search, 60s trending</td><td>TTL expiry</td></tr>
+    <tr><td>Redis — tweet data</td><td><code>tweet:{id}</code></td><td>5 min</td><td>On update/delete</td></tr>
+    <tr><td>Redis — user profile</td><td><code>user:{handle}</code></td><td>5 min</td><td>On profile update</td></tr>
+    <tr><td>Redis — celebrity follows</td><td><code>celebs:{user_id}</code></td><td>10 min</td><td>On follow/unfollow celebrity</td></tr>
+    <tr><td>Redis — counters</td><td><code>user:{id}:*_count</code></td><td>No TTL (flushed to PG)</td><td>INCR/DECR on action</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting uses Redis sliding window counters, differentiated by action type. Some actions (tweets, follows) have stricter limits because they trigger expensive fan-out operations.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Action</th><th>Limit</th><th>Window</th><th>Redis Key</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Tweet creation</td><td>30/hour</td><td>1 hour</td><td><code>rate:tweet:{user_id}:{hour}</code></td><td>Each tweet triggers fan-out — cap the write amplification source</td></tr>
+    <tr><td>Timeline reads</td><td>300/min</td><td>1 minute</td><td><code>rate:read:{user_id}:{min}</code></td><td>Generous limit for scrolling; Cassandra handles it easily</td></tr>
+    <tr><td>Follow actions</td><td>100/day</td><td>1 day</td><td><code>rate:follow:{user_id}:{day}</code></td><td>Each follow triggers backfill — prevent follow/unfollow spam</td></tr>
+    <tr><td>Like actions</td><td>500/hour</td><td>1 hour</td><td><code>rate:like:{user_id}:{hour}</code></td><td>Like is cheap (PG INSERT + Redis INCR) — allow generosity</td></tr>
+    <tr><td>Search</td><td>60/min</td><td>1 minute</td><td><code>rate:search:{ip}:{min}</code></td><td>IP-based to protect ES from scrapers</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Every response includes <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, and <code>X-RateLimit-Reset</code>. When exceeded: HTTP 429 with <code>Retry-After</code>.</p>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<h4>How Traffic Flows at Peak Load</h4>
+
+<pre>
+100K timeline reads/min → <b>Cassandra</b> partition scans (~100K reads/min)
+                            + <b>Redis</b> tweet cache absorbs ~90% of batch lookups
+                            → Cassandra serves ~10K uncached tweet reads/min
+
+10K tweets/min → <b>PostgreSQL</b> INSERT (10K/min — easy)
+                 + <b>Cassandra</b> tweets + user_timeline (20K writes/min)
+                 + Fan-out: 10K × 200 avg = <b>2M Cassandra home_timeline writes/min</b>
+                 + Celebrity tweets: <b>Redis Streams</b> → Fan-out Worker → Cassandra
+
+Total Cassandra write throughput: ~2.03M writes/min ≈ <b>34K writes/sec</b>
+(A 3-node Cassandra cluster handles 100K+ writes/sec easily)</pre>
+
+<h4>Scaling Each Component</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current Capacity</th><th>Bottleneck</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Cassandra</td><td>~100K writes/sec (3 nodes)</td><td>Disk throughput, compaction</td><td><b>Linear scaling</b>: add nodes, Cassandra rebalances token ranges automatically. 6 nodes = 2× throughput.</td></tr>
+    <tr><td>PostgreSQL</td><td>~5K writes/sec</td><td>WAL I/O</td><td>Tweet inserts only (~170/sec at peak). Read replicas for follower list queries. PG is not the bottleneck.</td></tr>
+    <tr><td>Redis</td><td>~100K ops/sec</td><td>Memory (~2 GB for caches + counters)</td><td>Single instance handles this workload. Next: Redis Cluster for memory.</td></tr>
+    <tr><td>Elasticsearch</td><td>~500 search/sec</td><td>Heap, segment merges</td><td>Add data nodes, shard by tweet ID. Single node handles current search volume.</td></tr>
+    <tr><td>Go API</td><td>~500 req/sec per instance</td><td>Goroutine pool, DB connection pool</td><td>Add instances behind Nginx. 5 instances = 2500 req/sec.</td></tr>
+    <tr><td>Fan-out Workers</td><td>~10K tweets/min per worker</td><td>Cassandra batch write latency</td><td>Add workers via Redis Streams consumer group. Each worker processes a shard.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>What Changes at 10× Scale</h4>
+
+<p>At 100K tweets/min and 1M timeline reads/min:</p>
+
+<ul>
+  <li><b>Cassandra</b> — Scale to 9+ nodes. 20M timeline writes/min is Cassandra's sweet spot. TimeWindowCompactionStrategy keeps read latency flat.</li>
+  <li><b>PostgreSQL</b> — Add 2 read replicas for follower list queries. Write primary handles 1700 tweet inserts/sec easily.</li>
+  <li><b>Fan-out Workers</b> — Scale to 10+ workers in the consumer group. Each processes 10K tweets/min independently.</li>
+  <li><b>Redis</b> — Move to Redis Cluster (3 shards). Timeline cache keys distribute evenly by user_id hash.</li>
+  <li><b>Elasticsearch</b> — Shard the tweet index across 3 data nodes. CDC syncer processes partitioned by tweet ID.</li>
+</ul>
+
+</div>
+
+<div class="dd-section">
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<h4>Source of Truth Hierarchy</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data</th><th>Source of Truth</th><th>Copies</th><th>Rebuildable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Users, tweets, follows, likes</td><td>PostgreSQL</td><td>Cassandra (tweets), Redis (cache), ES (search)</td><td>Yes — all copies are derived from PG</td></tr>
+    <tr><td>Home timelines</td><td>Cassandra (materialized view)</td><td>None</td><td>Yes — rebuild from PG follows + tweets</td></tr>
+    <tr><td>Trending scores</td><td>Redis</td><td>None</td><td>Ephemeral by design — regenerated every 5 minutes</td></tr>
+    <tr><td>Counters (likes, followers)</td><td>Redis (real-time) + PG (durable)</td><td>None</td><td>Redis rebuilt from PG on restart</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Cassandra down</td><td>Timeline reads/writes fail. Tweet posts still succeed in PG but fan-out stalls.</td><td>Restart Cassandra. Fan-out worker replays unACKed Redis Stream messages. Timelines rebuild organically via fan-out.</td></tr>
+    <tr><td>PostgreSQL down</td><td>All writes fail. Auth fails. Cached reads (timelines, tweets, profiles) continue from Cassandra + Redis.</td><td>Restore PG from replica or backup. This is the critical path.</td></tr>
+    <tr><td>Redis down</td><td>Rate limiting disabled. Counters frozen. Celebrity merge uses PG fallback for celeb IDs. Fan-out queue stalls (Stream unavailable).</td><td>Restart Redis. Counters rebuilt from PG. Fan-out resumes from Stream persistence (Redis AOF).</td></tr>
+    <tr><td>Elasticsearch down</td><td>Search unavailable. All other features work normally.</td><td>Restart ES. CDC syncer replays from last WAL LSN.</td></tr>
+    <tr><td>Fan-out Worker crash</td><td>Celebrity tweet fan-out delays. Normal user fan-out unaffected (synchronous).</td><td>Restart worker. Unacknowledged messages in Redis Stream are redelivered to remaining workers.</td></tr>
+    <tr><td>Counter Flusher crash</td><td>Redis counters continue working (real-time accurate). PG counters become stale.</td><td>Restart flusher. Next flush syncs all dirty counters.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Consistency Model</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data Path</th><th>Consistency</th><th>Latency</th><th>Acceptable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Tweet → PostgreSQL</td><td><b>Strong</b> (ACID)</td><td>Immediate</td><td>Required — source of truth</td></tr>
+    <tr><td>Tweet → Cassandra</td><td><b>Eventual</b> (CL=ONE)</td><td>~2ms</td><td>Yes — if Cassandra write fails, tweet exists in PG and can be re-synced</td></tr>
+    <tr><td>Fan-out → home_timeline</td><td><b>Eventual</b></td><td>~50ms normal, ~seconds celebrity</td><td>Yes — a tweet appearing 1s late in a feed is fine</td></tr>
+    <tr><td>Tweet → Elasticsearch</td><td><b>Eventual</b> (CDC)</td><td>1–5 seconds</td><td>Yes — a tweet searchable a few seconds after posting is acceptable</td></tr>
+    <tr><td>Counters → PostgreSQL</td><td><b>Eventual</b> (30s flush)</td><td>Up to 30 seconds</td><td>Yes — Redis is the real-time source for display</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- SECTION 7 — DOCKER COMPOSE                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 8 services. The dual-database setup (PostgreSQL + Cassandra) is the distinctive feature of this stack. Cassandra uses a single node in dev mode (RF=1); production would use 3+ nodes with RF=3.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: twitter
+      POSTGRES_PASSWORD: twitter_dev
+      POSTGRES_DB: twitter
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U twitter"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  cassandra:
+    image: cassandra:4.1
+    environment:
+      CASSANDRA_CLUSTER_NAME: twitter_dev
+      CASSANDRA_DC: dc1
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassdata:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Application Services ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://twitter:twitter_dev@postgres:5432/twitter?sslmode=disable"
+      CASSANDRA_HOSTS: "cassandra:9042"
+      CASSANDRA_KEYSPACE: "twitter"
+      REDIS_URL: "redis://redis:6379"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  fanout-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: ["./fanout"]
+    environment:
+      DATABASE_URL: "postgres://twitter:twitter_dev@postgres:5432/twitter?sslmode=disable"
+      CASSANDRA_HOSTS: "cassandra:9042"
+      CASSANDRA_KEYSPACE: "twitter"
+      REDIS_URL: "redis://redis:6379"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      cassandra:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  syncer:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: ["./syncer"]
+    environment:
+      DATABASE_URL: "postgres://twitter:twitter_dev@postgres:5432/twitter?sslmode=disable"
+      ELASTICSEARCH_URL: "http://elasticsearch:9200"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  # ── Reverse Proxy ────────────────────────────────
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  cassdata:
+  redisdata:
+  esdata:</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>PostgreSQL</td><td><code>:5432</code></td><td>Direct DB access (psql)</td></tr>
+    <tr><td>Cassandra</td><td><code>:9042</code></td><td>Direct CQL access (cqlsh)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+    <tr><td>Elasticsearch</td><td><code>:9200</code></td><td>Direct ES access (curl)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed migrate cql psql redis-cli
+
+up:                              ## Start all services
+	docker compose up -d
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+seed:                            ## Seed test data (PG + Cassandra)
+	bash scripts/seed.sh
+
+migrate:                         ## Run PostgreSQL migrations
+	bash scripts/migrate.sh
+
+cql:                             ## Init Cassandra schema
+	docker compose exec cassandra cqlsh -f /schema.cql
+
+psql:                            ## Open psql shell
+	docker compose exec postgres psql -U twitter
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+cqlsh:                           ## Open Cassandra CQL shell
+	docker compose exec cassandra cqlsh</pre>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Clone and start everything
+git clone &lt;repo&gt; && cd system-design-go/twitter
+make up-build                     # builds + starts all 8 services
+
+# 2. Wait for health checks (Cassandra takes ~30s on first run)
+docker compose ps                 # all should show "healthy"
+
+# 3. Run PostgreSQL migrations
+make migrate
+
+# 4. Initialize Cassandra schema
+make cql
+
+# 5. Seed test data
+make seed
+
+# 6. Test
+curl http://localhost:8080/api/trending
+curl http://localhost:8080/api/search?q=golang</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- SECTION 8 — IMPLEMENTATION PHASES                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with PostgreSQL + Cassandra. Working API with user and tweet CRUD. Both databases initialized from day one.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 8 services</li>
+    <li>Create <code>Dockerfile.api</code> (multi-stage: dev with Air, production with separate binaries for server/fanout/syncer)</li>
+    <li>Write PostgreSQL migration SQL and <code>cassandra/schema.cql</code></li>
+    <li>Implement domain entities and repository interfaces</li>
+    <li>Implement PostgreSQL repositories for users, tweets, follows, likes</li>
+    <li>Implement Cassandra repositories for tweets (denormalized copy)</li>
+    <li>Implement auth service (JWT + bcrypt) and middleware</li>
+    <li>Implement tweet CRUD handlers</li>
+    <li>Implement Snowflake ID generator</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Test: register user, post tweet, get tweet</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Timeline (Cassandra)</h4>
+  <p>Home timeline and user timeline in Cassandra. Synchronous fan-out for normal users.</p>
+  <ol>
+    <li>Implement Cassandra timeline repository (<code>home_timeline</code> + <code>user_timeline</code>)</li>
+    <li>Implement Timeline Service with Cassandra partition scan reads</li>
+    <li>Add fan-out on write to Tweet Service (synchronous for ≤10K followers)</li>
+    <li>Implement cursor-based pagination on timeline endpoint</li>
+    <li>Implement batch tweet fetch (Redis cache → Cassandra fallback)</li>
+    <li>Test: post tweet → appears in follower's home timeline</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Fan-out Worker + Celebrity Handling</h4>
+  <p>Async celebrity fan-out via Redis Streams. Hybrid read-time merge for celebrity tweets.</p>
+  <ol>
+    <li>Implement Redis Streams producer in Tweet Service (for celebrities)</li>
+    <li>Implement <code>cmd/fanout/main.go</code> consumer with consumer group</li>
+    <li>Add celebrity detection: <code>is_celebrity</code> flag on User when follower_count &gt; 10K</li>
+    <li>Implement celebrity merge in Timeline Service (fetch celeb IDs from Redis, read user_timeline, merge by timestamp)</li>
+    <li>Test: celebrity posts tweet → appears in follower timeline via async worker + read-time merge</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Social Graph + Counters</h4>
+  <p>Follow/unfollow, timeline backfill, Redis counter system.</p>
+  <ol>
+    <li>Implement Social Service (follow/unfollow with PG unique constraint)</li>
+    <li>Add timeline backfill on follow (copy recent tweets to home_timeline)</li>
+    <li>Implement Redis counter system for likes, retweets, followers</li>
+    <li>Implement <code>cmd/flusher/main.go</code> for counter durability (Redis → PG)</li>
+    <li>Implement like/unlike toggle with Redis INCR/DECR</li>
+    <li>Test: follow user → their recent tweets appear → like tweet → count increments</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Search + Trending</h4>
+  <p>Elasticsearch for tweet search. Redis sorted sets for trending.</p>
+  <ol>
+    <li>Create ES index mapping for tweets</li>
+    <li>Implement <code>cmd/syncer/main.go</code> (PG WAL → ES)</li>
+    <li>Implement Search Service with ES full-text query</li>
+    <li>Implement trending with Redis sliding-window sorted sets</li>
+    <li>Add hashtag extraction to tweet creation flow</li>
+    <li>Test: post tweet with #hashtag → searchable in ES → appears in trending</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Caching + Rate Limiting</h4>
+  <p>Redis caching for tweets and profiles. Per-action rate limiting.</p>
+  <ol>
+    <li>Add Redis read-through cache for tweet data</li>
+    <li>Add Redis cache for user profiles</li>
+    <li>Implement rate limit middleware with per-action limits</li>
+    <li>Add Nginx proxy_cache for public endpoints</li>
+    <li>Test: verify cache hits in Redis, rate limit at 31st tweet in an hour</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Frontend (React)</h4>
+  <p>Full SPA with timeline, tweet composition, profiles, and search.</p>
+  <ol>
+    <li>Bootstrap with Vite + React</li>
+    <li>Build auth flow (register, login, JWT in localStorage)</li>
+    <li>Build home timeline with infinite scroll (cursor pagination)</li>
+    <li>Build tweet composer (280 char limit, media URL)</li>
+    <li>Build user profile page with user timeline</li>
+    <li>Build tweet detail + thread view</li>
+    <li>Build search + trending pages</li>
+    <li>Build follow/unfollow, like/retweet buttons</li>
+    <li>Test full flow at <code>http://localhost</code></li>
+  </ol>
+</div>
+
+<h2>Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Timeline storage</td><td>Cassandra</td><td>2M writes/min fan-out + fast partition reads. PostgreSQL can't match this write throughput without aggressive sharding.</td></tr>
+    <tr><td>Social graph storage</td><td>PostgreSQL</td><td>Follows need unique constraints, foreign keys, and bi-directional queries (followers OF and following BY). Relational by nature.</td></tr>
+    <tr><td>Tweet storage</td><td>Both PG + Cassandra</td><td>PG is source of truth (joins, search, analytics). Cassandra copy enables fast ID lookup during timeline assembly without hitting PG.</td></tr>
+    <tr><td>Fan-out strategy</td><td>Hybrid (push + pull)</td><td>Push for normal users (instant feed). Pull for celebrities (avoid millions of writes per tweet). Threshold at 10K followers.</td></tr>
+    <tr><td>Fan-out queue</td><td>Redis Streams</td><td>At-least-once delivery, consumer groups for parallel processing, persistent (AOF), simple. Kafka would be overkill at this scale.</td></tr>
+    <tr><td>Tweet IDs</td><td>Snowflake</td><td>Time-sortable, globally unique without coordination, no info leakage about count.</td></tr>
+    <tr><td>Counters</td><td>Redis INCR + async PG flush</td><td>Real-time accuracy from Redis; durability from periodic PG sync. Same pattern as bitly click tracking.</td></tr>
+    <tr><td>Trending</td><td>Redis sorted sets</td><td>O(1) per hashtag, sliding window with decay weights. No scanning of tweet table needed.</td></tr>
+    <tr><td>Search</td><td>Elasticsearch via CDC</td><td>Full-text search decoupled from write path. No dual-write risk.</td></tr>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>Auth</td><td>Stateless JWT</td><td>No session store needed. Horizontal scaling without coordination.</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from infrastructure. Two repository implementations (PG + Cassandra) behind shared interfaces.</td></tr>
+  </tbody>
+</table>
+</div>

@@ -1,0 +1,2202 @@
+<meta charset="utf-8">
+<title>Bitly Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #b45309;
+  --accent-soft: #fef3c7;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #f59e0b;
+    --accent-soft: #451a03;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #f59e0b;
+  --accent-soft: #451a03;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+</nav>
+
+<h1>Bitly Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — Go, PostgreSQL, Redis, Nginx CDN Cache</p>
+
+<div class="tech-stack">
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag primary">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+  <span class="tag">Base62</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-redirect"><span class="num">4.1</span> Redirect Hot Path</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-create"><span class="num">4.2</span> URL Creation</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-clicks"><span class="num">4.3</span> Click Tracking</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-auth"><span class="num">4.4</span> Authentication</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-redirect"><span class="num">5.1</span> Redirect Hot Path</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-shortcode"><span class="num">5.2</span> Short Code Generation</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-clicks"><span class="num">5.3</span> Async Click Tracking</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-auth"><span class="num">5.4</span> Authentication</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+</ul>
+</nav>
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can access a short URL and get redirected to the original destination so I can reach the content quickly.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register an account and log in so I can manage my own short URLs.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create a new short URL for any destination so I can share concise links.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create a short URL with a custom alias so I can use a memorable, branded short link.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can list all my short URLs so I can manage and review them.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can delete a short URL I created so I can revoke access to the destination.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can view click analytics for my URLs so I can understand how my links are performing.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>URL Shortening</h4>
+    <ul>
+      <li>Generate unique 7-character Base62 short codes</li>
+      <li>Cryptographically random codes via <code>crypto/rand</code></li>
+      <li>Retry up to 3 times on collision</li>
+      <li>Optional custom alias: user-chosen short code (3–10 alphanumeric chars)</li>
+      <li>Custom alias validated for format and checked for availability</li>
+      <li>Optional expiration time on URLs</li>
+      <li>Expired URLs return 404 on redirect</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Redirect</h4>
+    <ul>
+      <li>301 Moved Permanently for maximum cacheability</li>
+      <li>Three-layer cache: Nginx CDN → Redis → PostgreSQL</li>
+      <li>Popular URLs served entirely from Nginx without hitting Go</li>
+      <li><code>Cache-Control: public, max-age=300</code> on all redirects</li>
+      <li><code>X-Cache-Status</code> header for debugging</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Click Tracking</h4>
+    <ul>
+      <li>Non-blocking async recording via buffered Go channel</li>
+      <li>Captures referrer, user agent, and IP address</li>
+      <li>Real-time click count via Redis INCR (no DB query)</li>
+      <li>Background goroutine drains to PostgreSQL</li>
+      <li>Paginated click history per URL</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Authentication</h4>
+    <ul>
+      <li>Register with email, password, and display name</li>
+      <li>Login returns a JWT token (24h expiry)</li>
+      <li>Passwords stored as bcrypt hashes (cost 12)</li>
+      <li>Protected endpoints require <code>Authorization: Bearer</code> header</li>
+      <li>No OAuth or social login for V1</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Redirect latency &lt; 10ms (p95, Nginx cache hit)</li>
+      <li>Redirect latency &lt; 50ms (p95, Redis cache hit)</li>
+      <li>URL creation &lt; 100ms (p95)</li>
+      <li>Redis cache for URL resolution (5 min TTL)</li>
+      <li>Nginx CDN cache for 301 responses (5 min TTL)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Redirects: 100 req/min (generous — it's the product)</li>
+      <li>URL creation: 10 req/min (abuse prevention)</li>
+      <li>General API: 30 req/min (moderate)</li>
+      <li>Redis INCR/EXPIRE per-endpoint middleware</li>
+      <li>Returns HTTP 429 with <code>Retry-After</code> when exceeded</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Stateless API servers (horizontally scalable behind Nginx)</li>
+      <li>Read-heavy workload (~99% redirects) optimized with CDN cache</li>
+      <li>Async click tracking decouples analytics from redirect path</li>
+      <li>Base62 with 7 chars provides 3.5 trillion possible codes</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL as single source of truth</li>
+      <li>Short code uniqueness enforced at DB level (UNIQUE index)</li>
+      <li>Cache-aside pattern: Redis miss falls through to Postgres</li>
+      <li>Write-invalidate on delete prevents stale redirects</li>
+      <li>Fail-open rate limiting: Redis down doesn't block requests</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>URLs</td><td>~10M</td><td>PostgreSQL handles easily; unique index on short_code for O(1) lookups</td></tr>
+        <tr><td>Clicks/day</td><td>~50M</td><td>Async buffered writes; indexed by (url_id, created_at DESC)</td></tr>
+        <tr><td>Read:Write ratio</td><td>~99:1</td><td>CDN + Redis absorb nearly all redirect traffic</td></tr>
+        <tr><td>Peak redirect QPS</td><td>~5K/s</td><td>Nginx cache absorbs ~90%; Redis handles ~9%; Postgres sees ~1%</td></tr>
+        <tr><td>Short code space</td><td>62⁷ ≈ 3.5T</td><td>Collision probability negligible at 10M URLs; 3 retries as safety net</td></tr>
+        <tr><td>Redis memory</td><td>~200MB</td><td>10M cached URL strings at ~20 bytes each</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Can create and manage short URLs</div>
+  </div>
+
+  <div class="entity-card">
+    <header>URL</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">short_code</span> <span class="field-type">VARCHAR(10) UNIQUE</span></div>
+      <div class="field"><span class="field-name">original_url</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name fk">user_id → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">click_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">expires_at</span> <span class="field-type">TIMESTAMPTZ?</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Central entity — UNIQUE index on short_code for fast redirect lookups</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Click</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">url_id → URL</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">referrer</span> <span class="field-type">TEXT?</span></div>
+      <div class="field"><span class="field-name">user_agent</span> <span class="field-type">TEXT?</span></div>
+      <div class="field"><span class="field-name">ip_address</span> <span class="field-type">VARCHAR(45)</span></div>
+      <div class="field"><span class="field-name">country</span> <span class="field-type">VARCHAR(2)?</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">ON DELETE CASCADE from URLs — indexed on (url_id, created_at DESC)</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  User ──── 1:N ──── URL     (creator, ON DELETE SET NULL)
+  URL  ──── 1:N ──── Click   (target, ON DELETE CASCADE)
+
+  Cardinality rules:
+  • A user can create many short URLs
+  • Each URL has a unique short_code (UNIQUE index)
+  • A URL can have many clicks (analytics events)
+  • Deleting a URL cascades to all its clicks
+  • Deleting a user sets url.user_id to NULL (URLs survive)</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Denormalized click count:</strong> <code>click_count</code> is stored directly on <code>URL</code> and incremented by the background click worker. This avoids a costly <code>COUNT(*)</code> aggregation over the clicks table on every stats request. Redis INCR provides real-time counts without touching Postgres.</p>
+<p><strong>UUIDs as primary keys:</strong> Every entity uses UUID v4. This avoids sequential ID guessing, makes distributed ID generation trivial, and prevents information leakage about record counts.</p>
+<p><strong>ON DELETE SET NULL for user_id:</strong> Unlike the yelp clone where businesses cascade-delete reviews, short URLs survive user deletion. The link still works — it just becomes anonymous. This is the expected behavior for a URL shortener: links in the wild shouldn't break because the creator deleted their account.</p>
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /api/auth/register</code> and <code>POST /api/auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>email</code>, <code>name</code>, <code>iat</code>, <code>exp</code> (24h expiry).</p>
+
+<div class="endpoint-group">
+  <h4>Redirect</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/{shortCode}</span> <span class="endpoint-desc">— 301 redirect to original URL (CDN-cached)</span></div>
+
+  <h4>Health</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/health</span> <span class="endpoint-desc">— Health check</span></div>
+
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Register new user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>URLs (Authenticated)</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/urls</span> <span class="endpoint-desc">— Create short URL (10/min rate limit)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/urls</span> <span class="endpoint-desc">— List user's URLs (paginated)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/urls/{id}</span> <span class="endpoint-desc">— Get URL details</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/urls/{id}</span> <span class="endpoint-desc">— Delete URL</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/urls/{id}/stats</span> <span class="endpoint-desc">— Click analytics</span></div>
+</div>
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 480" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="100" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="130" class="section-label">Edge / CDN</text>
+  <line x1="110" y1="126" x2="860" y2="126" class="section-line"/>
+
+  <text x="20" y="240" class="section-label">Application</text>
+  <line x1="115" y1="236" x2="860" y2="236" class="section-line"/>
+
+  <text x="20" y="400" class="section-label">Data Stores</text>
+  <line x1="115" y1="396" x2="860" y2="396" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="320" y="44" width="240" height="52" class="box client-box"/>
+  <text x="440" y="66" class="label-bold">HTTP Client</text>
+  <text x="440" y="82" class="label-sm">Browser · curl · API consumer</text>
+
+  <!-- Edge / CDN -->
+  <rect x="320" y="140" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="162" class="label-bold">Nginx</text>
+  <text x="440" y="178" class="label-xs">CDN cache · Reverse proxy · 301 caching</text>
+  <text x="440" y="192" class="label-sm">:80</text>
+
+  <!-- Arrow: Client → Nginx -->
+  <line x1="440" y1="96" x2="440" y2="138" class="arrow"/>
+
+  <!-- Application Tier: Go API Server -->
+  <rect x="260" y="252" width="360" height="52" class="box api-box"/>
+  <text x="440" y="274" class="label-bold">Go API Server (chi)</text>
+  <text x="440" y="290" class="label-sm">:8080</text>
+
+  <!-- Arrow: Nginx → API -->
+  <line x1="440" y1="200" x2="440" y2="250" class="arrow"/>
+  <text x="470" y="228" class="label-xs">MISS</text>
+
+  <!-- Middleware chain -->
+  <rect x="260" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="315" y="340" class="label-sm">Rate Limiter</text>
+
+  <rect x="385" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="440" y="340" class="label-sm">Auth (JWT)</text>
+
+  <rect x="510" y="318" width="110" height="36" class="box svc-box"/>
+  <text x="565" y="340" class="label-sm">Handlers</text>
+
+  <!-- Arrows between middleware -->
+  <line x1="370" y1="336" x2="383" y2="336" class="arrow"/>
+  <line x1="495" y1="336" x2="508" y2="336" class="arrow"/>
+
+  <!-- Arrow: API → middleware -->
+  <line x1="440" y1="304" x2="440" y2="316" class="arrow"/>
+
+  <!-- Service boxes row -->
+  <rect x="200" y="368" width="120" height="32" class="box svc-box"/>
+  <text x="260" y="388" class="label-sm">URL Svc</text>
+
+  <rect x="340" y="368" width="120" height="32" class="box svc-box"/>
+  <text x="400" y="388" class="label-sm">Auth Svc</text>
+
+  <rect x="480" y="368" width="120" height="32" class="box svc-box"/>
+  <text x="540" y="388" class="label-sm">Click Svc</text>
+
+  <!-- Data Stores -->
+  <rect x="120" y="420" width="250" height="52" class="box store-box"/>
+  <text x="245" y="442" class="label-bold">PostgreSQL</text>
+  <text x="245" y="458" class="label-xs">Source of truth · Users · URLs · Clicks</text>
+
+  <rect x="500" y="420" width="250" height="52" class="box store-box"/>
+  <text x="625" y="442" class="label-bold">Redis</text>
+  <text x="625" y="458" class="label-xs">URL cache · Rate limits · Click counters</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="260" y1="400" x2="245" y2="418" class="arrow"/>
+  <line x1="400" y1="400" x2="245" y2="418" class="arrow"/>
+  <line x1="540" y1="400" x2="245" y2="418" class="arrow"/>
+
+  <!-- Rate limiter → Redis -->
+  <path d="M315,354 Q315,364 400,390 L625,418" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- URL svc → Redis cache -->
+  <path d="M320,384 Q400,384 625,418" class="arrow" style="stroke-dasharray: 4 3;"/>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Redirect path</strong> (GET /{shortCode}): Client → Nginx checks CDN cache → cache HIT returns 301 immediately (never touches Go), cache MISS forwards to Go API → rate limiter checks Redis counter → handler calls URLService.Resolve → service checks Redis cache → cache HIT returns, cache MISS queries PostgreSQL → response cached in Redis, 301 returned with <code>Cache-Control: public, max-age=300</code> (Nginx caches it for 5 minutes). Click recorded asynchronously.</p>
+<p><strong>Write path</strong> (create/delete URL): Client → Nginx passes through (no cache) → Go API → rate limiter (10/min for creation) → auth middleware validates JWT → handler calls service → service writes to PostgreSQL → cache populated (create) or invalidated (delete).</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, CDN-style redirect cache</td><td>Absorbs ~90% of redirect traffic with <code>proxy_cache</code>; serves 301s without touching Go</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, HTTP handlers</td><td>Stateless — horizontally scalable behind a load balancer</td></tr>
+    <tr><td><strong>PostgreSQL</strong></td><td>Primary data store: users, URLs, click analytics</td><td>Single source of truth, enforces uniqueness constraints and foreign keys</td></tr>
+    <tr><td><strong>Redis</strong></td><td>URL cache, rate limit counters, real-time click counts</td><td>Sub-millisecond reads for the redirect hot path; natural fit for atomic counters</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>How Components Connect</h3>
+<p><strong>Client → Nginx:</strong> All requests hit Nginx first. Short code redirects (<code>/{shortCode}</code>) are CDN-cached for 5 minutes. API requests (<code>/api/*</code>) pass through uncached. Health checks pass through uncached.</p>
+<p><strong>Nginx → Go API:</strong> Nginx proxies cache-miss redirect requests and all API requests to the Go server. The first middleware in the chain is the rate limiter, followed by auth, then the handler.</p>
+<p><strong>Services → Data Stores:</strong> Services talk to PostgreSQL via a repository layer and Redis via a cache layer. Both are injected as dependencies following hexagonal architecture.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-redirect">4.1 Redirect Hot Path — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-r); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-d); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-r" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-d" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">GET /{code}</text>
+  <text x="80" y="52" class="h-sub">client request</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="225" y="38" class="h-label">Nginx CDN</text>
+  <text x="225" y="52" class="h-sub">proxy_cache 5m</text>
+
+  <line x1="280" y1="42" x2="308" y2="42" class="h-arr"/>
+
+  <rect x="310" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="38" class="h-label">Go API</text>
+  <text x="375" y="52" class="h-sub">handler/redirect.go</text>
+
+  <line x1="440" y1="42" x2="468" y2="42" class="h-arr"/>
+
+  <rect x="470" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="525" y="38" class="h-label">Redis</text>
+  <text x="525" y="52" class="h-sub">url:{code} 5m</text>
+
+  <line x1="580" y1="42" x2="608" y2="42" class="h-arr"/>
+
+  <rect x="610" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="675" y="38" class="h-label">PostgreSQL</text>
+  <text x="675" y="52" class="h-sub">UNIQUE idx lookup</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> A redirect request flows through three cache layers before hitting the database. Nginx CDN cache serves 301s for 5 minutes (cache HIT returns instantly, never touching Go). On cache MISS, the Go API's <code>handler/redirect.go</code> calls <code>URLService.Resolve</code>, which checks Redis key <code>url:{shortCode}</code> (5-min TTL). Redis miss falls through to PostgreSQL, where the UNIQUE index on <code>short_code</code> provides O(1) lookups with an expiry check (<code>expires_at IS NULL OR expires_at > NOW()</code>). The response sets <code>Cache-Control: public, max-age=300</code> so Nginx caches it on the way back.</p>
+
+<h3 id="hld-create">4.2 URL Creation — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-c" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">POST /api/urls</text>
+  <text x="80" y="52" class="h-sub">auth + rate limit</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">service/url.go</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">Base62 Gen</text>
+  <text x="400" y="52" class="h-sub">crypto/rand · 7 chars</text>
+
+  <line x1="470" y1="42" x2="498" y2="42" class="h-arr"/>
+
+  <rect x="500" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="560" y="38" class="h-label">PostgreSQL</text>
+  <text x="560" y="52" class="h-sub">INSERT + UNIQUE</text>
+
+  <line x1="620" y1="42" x2="648" y2="42" class="h-arr"/>
+
+  <rect x="650" y="20" width="90" height="44" class="h-box h-active"/>
+  <text x="695" y="38" class="h-label">Redis</text>
+  <text x="695" y="52" class="h-sub">cache SET</text>
+
+  <text x="400" y="12" class="h-sub">Nginx pass-through (no cache for POST)</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> URL creation is the write path. Nginx passes POST requests through without caching. The Go API validates the JWT (auth middleware), checks rate limits (10/min for URL creation), then generates a 7-character Base62 short code using <code>crypto/rand</code>. The URL is INSERTed into PostgreSQL; if the UNIQUE constraint on <code>short_code</code> fails, the service retries up to 3 times with a new code. On success, the original URL is cached in Redis (<code>url:{shortCode}</code>, 5-min TTL) so subsequent redirects hit cache immediately.</p>
+
+<h3 id="hld-clicks">4.3 Click Tracking — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 160" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-k" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-k2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Sync path: redirect returns immediately -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">301 Redirect</text>
+  <text x="80" y="52" class="h-sub">returns immediately</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="240" y="38" class="h-label">Redis INCR</text>
+  <text x="240" y="52" class="h-sub">clicks:{code} +1</text>
+
+  <line x1="310" y1="42" x2="338" y2="42" class="h-arr"/>
+
+  <rect x="340" y="20" width="160" height="44" class="h-box h-active"/>
+  <text x="420" y="38" class="h-label">Buffered Channel</text>
+  <text x="420" y="52" class="h-sub">capacity: 1000 clicks</text>
+
+  <!-- Async path: background goroutine -->
+  <rect x="340" y="100" width="160" height="44" class="h-box h-active"/>
+  <text x="420" y="118" class="h-label">Click Worker</text>
+  <text x="420" y="132" class="h-sub">background goroutine</text>
+
+  <line x1="420" y1="64" x2="420" y2="98" class="h-arr-dim"/>
+  <text x="455" y="84" class="h-sub">drain</text>
+
+  <rect x="570" y="100" width="140" height="44" class="h-box h-active"/>
+  <text x="640" y="118" class="h-label">PostgreSQL</text>
+  <text x="640" y="132" class="h-sub">INSERT click row</text>
+
+  <line x1="500" y1="122" x2="568" y2="122" class="h-arr-dim"/>
+  <text x="534" y="112" class="h-sub">persist</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Click tracking is decoupled from the redirect response. After returning the 301, the handler calls <code>RecordClick</code> which does two things: (1) <code>Redis INCR clicks:{shortCode}</code> for real-time count (synchronous, ~0.5ms), and (2) sends the click event to a buffered Go channel (capacity 1000, non-blocking — if full, the click is dropped). A background goroutine drains the channel and INSERTs each click into PostgreSQL along with incrementing the URL's <code>click_count</code> column. The user never waits for the database write.</p>
+
+<h3 id="hld-auth">4.4 Authentication — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-a" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">Client</text>
+  <text x="80" y="52" class="h-sub">login / register</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">service/auth.go</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">PostgreSQL</text>
+  <text x="400" y="52" class="h-sub">users table</text>
+
+  <line x1="470" y1="42" x2="498" y2="42" class="h-arr"/>
+
+  <rect x="500" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="560" y="38" class="h-label">Redis</text>
+  <text x="560" y="52" class="h-sub">rate limit counters</text>
+
+  <!-- JWT flow back -->
+  <path d="M235,64 Q235,80 150,80 L80,64" class="h-arr-dim"/>
+  <text x="160" y="90" class="h-sub">JWT token (24h) — HMAC-SHA256</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Registration hashes the password with bcrypt (cost 12) and INSERTs into the <code>users</code> table (email unique constraint prevents duplicates). Login queries PostgreSQL by email, verifies the bcrypt hash, and generates a JWT (24h expiry) containing <code>sub</code> (user ID), <code>email</code>, <code>name</code>, <code>iat</code>, and <code>exp</code>. Redis is used only for rate limiting — auth requests are rate-limited at 30 req/min. Nginx and the CDN cache are not involved in the auth flow.</p>
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the HTTP request through Nginx, the Go API, caching, and down to the database. This shows how every service in the high-level design works together to fulfill each requirement, and how non-functional requirements (performance, rate limiting, scalability, data integrity) are met along the way.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-redirect" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Redirect Hot Path</span><br><span class="dd-desc">Three-layer CDN cache — Nginx → Redis → PostgreSQL</span></span>
+  </a>
+  <a href="#dd-shortcode" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Short Code Gen</span><br><span class="dd-desc">Base62, crypto/rand, collision handling, cache warming</span></span>
+  </a>
+  <a href="#dd-clicks" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Click Tracking</span><br><span class="dd-desc">Async buffered channel, Redis counters, background worker</span></span>
+  </a>
+  <a href="#dd-auth" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Authentication</span><br><span class="dd-desc">Register, login, JWT middleware, rate limiting</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Project layout, hexagonal design, Nginx caching config</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 REDIRECT HOT PATH                                           -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-redirect">5.1 Redirect Hot Path</h3>
+
+<p>The redirect is the highest-traffic feature and the core product. When a client hits <code>GET /{shortCode}</code>, it must receive a 301 response as fast as possible. The system optimizes for this with three cooperating cache layers, each serving the response without involving the layer below it on cache hit.</p>
+
+<h4>How It Works — Request Flow</h4>
+
+<ol>
+  <li><b>Nginx CDN cache (layer 1)</b> — Nginx's <code>proxy_cache</code> stores the 301 response keyed by URI. The regex <code>^/[a-zA-Z0-9]{1,10}$</code> routes short code requests to the cached location block. <code>proxy_cache_valid 301 5m</code> means a popular URL is served entirely from Nginx memory for 5 minutes without touching Go or Redis. The <code>X-Cache-Status</code> header reveals HIT/MISS for debugging.</li>
+  <li><b>Go API → Redis cache (layer 2)</b> — On Nginx cache MISS, the request reaches <code>handler/redirect.go</code>. The handler calls <code>URLService.Resolve(shortCode)</code>, which checks Redis key <code>url:{shortCode}</code> (5-min TTL). Cache hit returns the original URL immediately. Cache miss falls through to PostgreSQL.</li>
+  <li><b>PostgreSQL (layer 3)</b> — The repository queries: <code>SELECT ... FROM urls WHERE short_code = $1 AND (expires_at IS NULL OR expires_at > NOW())</code>. The UNIQUE index on <code>short_code</code> makes this an O(1) lookup. On success, the result is cached in Redis for subsequent requests.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- URLs (redirect lookup)</strong>
+CREATE TABLE urls (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    short_code   VARCHAR(10) UNIQUE NOT NULL,
+    original_url TEXT NOT NULL,
+    user_id      UUID REFERENCES users(id) ON DELETE SET NULL,
+    click_count  INTEGER NOT NULL DEFAULT 0,
+    expires_at   TIMESTAMPTZ,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX idx_urls_short_code ON urls (short_code);</pre>
+
+<ul>
+  <li><code>UNIQUE INDEX on short_code</code> — Guarantees O(1) lookup for redirects. This is the most critical index in the system; every redirect that misses both caches hits it.</li>
+  <li><code>expires_at</code> check — The WHERE clause filters expired URLs at query time, so an expired URL returns no rows and the handler returns HTTP 404. The CDN cache doesn't know about expiry, so a URL that expires while cached will serve stale redirects until the cache TTL (5 min) expires.</li>
+  <li><code>ON DELETE SET NULL</code> for <code>user_id</code> — URLs survive user deletion. A link in the wild shouldn't break because the creator deleted their account.</li>
+</ul>
+
+<h4>Redirect Handler</h4>
+
+<pre>
+func (h *RedirectHandler) Redirect(w http.ResponseWriter, r *http.Request) {
+    shortCode := chi.URLParam(r, "shortCode")
+    u, err := h.svc.Resolve(r.Context(), shortCode)
+    if u == nil {
+        writeError(w, http.StatusNotFound, "short URL not found")
+        return
+    }
+
+    w.Header().Set("Cache-Control", "public, max-age=300")
+    w.Header().Set("Location", u.OriginalURL)
+    w.WriteHeader(http.StatusMovedPermanently)
+
+    h.svc.RecordClick(u, r)  // async — does not block response
+}</pre>
+
+<p>The <code>Cache-Control: public, max-age=300</code> header tells Nginx (and any intermediate proxy) to cache the 301 for 5 minutes. The <code>301 Moved Permanently</code> status code is intentional over 302 — browsers cache 301s more aggressively, and search engines transfer link equity to the destination.</p>
+
+<h4>Nginx CDN Configuration</h4>
+
+<pre>
+proxy_cache_path /var/cache/nginx levels=1:2
+    keys_zone=redirect_cache:10m
+    max_size=100m
+    inactive=10m;
+
+location ~ ^/[a-zA-Z0-9]{1,10}$ {
+    proxy_pass http://api_backend;
+    proxy_cache redirect_cache;
+    proxy_cache_key $scheme$request_method$uri;
+    proxy_cache_valid 301 5m;
+    proxy_cache_valid 404 1m;
+    proxy_cache_bypass $http_cache_control;
+    add_header X-Cache-Status $upstream_cache_status;
+}</pre>
+
+<p><code>proxy_cache_valid 404 1m</code> caches 404s for 1 minute to prevent cache stampedes from bots probing random codes. The cache key is <code>$scheme$request_method$uri</code> — no query parameters, since short codes are path-only.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Redirect latency &lt; 10ms (p95) on Nginx cache hit, &lt; 50ms on Redis hit. Three cache layers ensure the database is queried only on double cache miss (~1% of traffic at steady state).</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — At 5K redirect QPS, Nginx absorbs ~90%. Redis handles ~9%. PostgreSQL sees ~50 queries/s. A single instance handles the full load.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — Redirect requests pass through the rate limiter at 100 req/min, generous because redirects are the product.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 SHORT CODE GENERATION                                       -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-shortcode">5.2 Short Code Generation</h3>
+
+<p>Short code generation is the core write operation. The system generates 7-character codes from the Base62 alphabet (<code>[a-zA-Z0-9]</code>), giving 62⁷ ≈ 3.5 trillion possible codes. This is deliberately over-provisioned — at 10M URLs, the collision probability per attempt is 10⁷/3.5×10¹² ≈ 0.0003%.</p>
+
+<h4>How It Works</h4>
+
+<pre>
+const base62Chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+
+func generateShortCode() string {
+    b := make([]byte, 7)
+    for i := range b {
+        n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(base62Chars))))
+        b[i] = base62Chars[n.Int64()]
+    }
+    return string(b)
+}</pre>
+
+<ul>
+  <li><b><code>crypto/rand</code> not <code>math/rand</code></b> — Cryptographic randomness prevents sequential guessing. An attacker cannot predict the next code from previous ones. This is essential because short codes are public identifiers.</li>
+  <li><b>7 characters</b> — Balances brevity (the whole point of a URL shortener) with collision resistance. At 62⁷ possibilities, even at 1 billion URLs the collision rate per generation is 0.03%.</li>
+  <li><b>Retry on collision</b> — The service retries up to 3 times. The PostgreSQL UNIQUE index on <code>short_code</code> catches collisions that the probability math says should almost never happen. This is defense in depth.</li>
+</ul>
+
+<h4>Create Flow — End to End</h4>
+
+<ol>
+  <li>Client sends <code>POST /api/urls</code> with <code>{"url": "https://example.com"}</code> and JWT token.</li>
+  <li>Rate limiter checks: 10 URL creations per minute per user. Redis <code>INCR rl:{userId}</code>.</li>
+  <li>Auth middleware validates JWT, extracts user ID into context.</li>
+  <li><code>URLService.Create</code> generates a Base62 code and attempts INSERT.</li>
+  <li>If UNIQUE constraint fails (code "23505"), generate a new code and retry (up to 3 times).</li>
+  <li>On success, cache <code>url:{shortCode} → originalURL</code> in Redis (5-min TTL).</li>
+  <li>Return 201 Created with the full URL object.</li>
+</ol>
+
+<h4>Why Not Sequential IDs?</h4>
+
+<p>Many URL shorteners use an auto-incrementing counter converted to Base62. This is simpler but has drawbacks: (1) codes are predictable — an attacker can enumerate all URLs by incrementing, (2) it leaks business metrics — the latest code reveals the total URL count, (3) it requires a centralized counter, complicating horizontal scaling. Random generation avoids all three at the cost of a ~0.0003% retry rate.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — 3.5 trillion possible codes means no practical exhaustion concern. Random generation requires no centralized counter, so multiple API instances generate codes independently.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — UNIQUE constraint at the database level guarantees no duplicate codes, even if the application-level retry logic has a bug. The database is the final arbiter.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Code generation is O(1) with 7 calls to <code>crypto/rand</code>. The cache-warming SET after INSERT means the first redirect for a new URL hits Redis, not Postgres.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 ASYNC CLICK TRACKING                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-clicks">5.3 Async Click Tracking</h3>
+
+<p>Click tracking is the analytics engine. Every redirect generates a click event with metadata (referrer, user agent, IP). The critical constraint: recording a click must <em>never</em> slow down the redirect. The system achieves this with a two-tier approach — synchronous Redis INCR for real-time counts, asynchronous channel-based persistence to PostgreSQL.</p>
+
+<h4>How It Works — RecordClick</h4>
+
+<pre>
+func (s *URLService) RecordClick(u *domain.URL, r *http.Request) {
+    ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+    click := &domain.Click{
+        ID:        uuid.New(),
+        URLID:     u.ID,
+        IPAddress: ip,
+        Referrer:  ptrIfNotEmpty(r.Referer()),
+        UserAgent: ptrIfNotEmpty(r.UserAgent()),
+    }
+
+    // Non-blocking send — drops click if buffer is full
+    select {
+    case s.clicks &lt;- click:
+    default:
+    }
+
+    // Synchronous Redis INCR for real-time count
+    s.counter.Increment(ctx, fmt.Sprintf("clicks:%s", u.ShortCode))
+}</pre>
+
+<h4>Buffered Channel + Background Worker</h4>
+
+<pre>
+func (s *URLService) startClickWorker() {
+    go func() {
+        for click := range s.clicks {
+            ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+            _ = s.clickRepo.Create(ctx, click)
+            _ = s.repo.IncrementClickCount(ctx, click.URLID)
+            cancel()
+        }
+    }()
+}</pre>
+
+<ul>
+  <li><b>Buffer capacity: 1000</b> — Absorbs traffic bursts without blocking. If a URL goes viral (thousands of clicks per second), the channel fills and excess clicks are dropped by the <code>select/default</code> pattern. The Redis counter still increments, so the real-time count stays accurate even if some click details are lost.</li>
+  <li><b>Single goroutine drain</b> — One goroutine reads from the channel and writes to Postgres sequentially. This provides natural backpressure and avoids overwhelming the database with concurrent writes. For higher throughput, this could be changed to a pool of workers or batched INSERTs.</li>
+  <li><b>Dual count tracking</b> — Redis <code>clicks:{shortCode}</code> gives instant real-time count (used by the stats endpoint). PostgreSQL <code>click_count</code> column is the durable count. They may diverge slightly during bursts but converge once the channel drains.</li>
+</ul>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Clicks (analytics events)</strong>
+CREATE TABLE clicks (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    url_id     UUID NOT NULL REFERENCES urls(id) ON DELETE CASCADE,
+    referrer   TEXT,
+    user_agent TEXT,
+    ip_address VARCHAR(45) NOT NULL,
+    country    VARCHAR(2),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_clicks_url_id ON clicks (url_id, created_at DESC);</pre>
+
+<ul>
+  <li><code>VARCHAR(45)</code> for <code>ip_address</code> — Fits both IPv4 (max 15 chars) and IPv6 (max 45 chars).</li>
+  <li>Composite index <code>(url_id, created_at DESC)</code> — Supports fast paginated queries for the stats endpoint: "most recent clicks for this URL."</li>
+  <li><code>ON DELETE CASCADE</code> — Deleting a URL removes all its click history. This is the expected behavior — analytics for a deleted URL are meaningless.</li>
+</ul>
+
+<h4>Stats Endpoint</h4>
+
+<p>The stats endpoint (<code>GET /api/urls/{id}/stats</code>) returns both the real-time click count from Redis and the full click history from PostgreSQL. The Redis count is always current; the PostgreSQL count lags by however many clicks are still in the buffer channel.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Redirect response is never blocked by click tracking. The Redis INCR takes ~0.5ms. The channel send is non-blocking. The user gets their 301 before any database write happens.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — The buffered channel absorbs traffic spikes up to 1000 clicks. At sustained high traffic, dropped clicks lose only their metadata (referrer, user agent) while the Redis counter stays accurate.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Even if PostgreSQL is slow, the redirect still works. Click persistence is best-effort. Redis provides the real-time count that users see on the stats page.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 AUTHENTICATION                                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-auth">5.4 Authentication</h3>
+
+<p>Authentication gates all write operations (URL creation, deletion, stats viewing). The system uses stateless JWT tokens so API servers need no shared session store, enabling horizontal scaling. Rate limiting differentiates between anonymous and authenticated traffic.</p>
+
+<h4>How It Works — Registration</h4>
+
+<ol>
+  <li><b>Client</b> sends <code>POST /api/auth/register</code> with email, password, and name.</li>
+  <li><b>Go handler</b> (<code>handler/auth.go</code>) validates the request body.</li>
+  <li><b>Go service</b> (<code>service/auth.go</code>) hashes the password with bcrypt (cost factor 12), then calls the repository to INSERT into <code>users</code>.</li>
+  <li><b>PostgreSQL</b> — The unique index on <code>email</code> rejects duplicate registrations at the database level. On success, the service generates a JWT and returns it with the user object.</li>
+</ol>
+
+<h4>How It Works — Login</h4>
+
+<ol>
+  <li><b>Client</b> sends <code>POST /api/auth/login</code> with email and password.</li>
+  <li><b>Go service</b> fetches the user row by email from PostgreSQL. Compares the submitted password against the stored bcrypt hash using <code>bcrypt.CompareHashAndPassword</code>. On match, generates a JWT with 24-hour expiry containing <code>{ sub: user_id, email, name, iat, exp }</code>.</li>
+</ol>
+
+<h4>How It Uses the Database</h4>
+
+<pre>
+<strong>-- Users</strong>
+CREATE TABLE users (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email       VARCHAR(255) UNIQUE NOT NULL,
+    password    VARCHAR(255) NOT NULL,  -- bcrypt hash
+    name        VARCHAR(255) NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_users_email ON users (email);</pre>
+
+<ul>
+  <li><code>email UNIQUE</code> — Prevents duplicate accounts. The B-tree index on email makes login lookups fast.</li>
+  <li><code>password VARCHAR(255)</code> — Stores the bcrypt hash, not the plaintext password. bcrypt hashes are 60 characters, but VARCHAR(255) leaves room for future algorithm upgrades.</li>
+  <li>The <code>id</code> (UUID) becomes the JWT subject claim and the foreign key referenced by <code>urls.user_id</code>.</li>
+</ul>
+
+<h4>JWT Middleware — Protecting Endpoints</h4>
+
+<p>Protected routes (URL CRUD, stats) require a valid JWT. The middleware validates the HMAC-SHA256 signature, checks expiry, extracts the user ID, and sets it in the request context. Handlers compare <code>UserIDFromContext(ctx)</code> against the resource's <code>user_id</code> to enforce ownership — users can only manage their own URLs.</p>
+
+<pre>
+// Middleware decides rate limit identity
+func extractIdentifier(r *http.Request) string {
+    if uid := UserIDFromContext(r.Context()); uid != uuid.Nil {
+        return "rl:" + uid.String()   // per-user limit
+    }
+    return "rl:" + realIP(r)          // per-IP limit
+}</pre>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Stateless JWT means no shared session store. Any API instance can validate any token. Adding pods behind Nginx requires zero coordination.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Rate Limiting</b> — Auth requests are rate-limited at 30 req/min. URL creation is further restricted to 10 req/min per user to prevent abuse.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Passwords are bcrypt-hashed (never stored in plaintext). Email uniqueness enforced at database level. JWT expiry (24h) limits token lifetime.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.5 SERVICE ARCHITECTURE                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<p>This section covers the cross-cutting concerns shared by all functional requirements: how the Go backend is structured, how Nginx serves as the CDN/cache layer, and the hexagonal architecture pattern.</p>
+
+<h4>Go Backend — Hexagonal Architecture</h4>
+
+<p>The Go backend uses a ports-and-adapters (hexagonal) pattern. <code>internal/domain/</code> defines pure entities and repository interfaces with no external dependencies. <code>internal/repository/</code> implements those interfaces for PostgreSQL. <code>internal/service/</code> orchestrates business logic, caching, and cross-cutting concerns. <code>internal/handler/</code> is thin: parse request, call service, write response.</p>
+
+<div class="file-tree"><span class="dir">bitly/</span>
+├── <span class="dir">cmd/</span>
+│   └── <span class="dir">server/</span>
+│       └── main.go              <span class="comment"># HTTP server entry point</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go            <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── url.go               <span class="comment"># Entity + repository interface</span>
+│   │   ├── click.go
+│   │   └── user.go
+│   ├── <span class="dir">handler/</span>
+│   │   ├── helpers.go           <span class="comment"># writeJSON, writeError, queryInt</span>
+│   │   ├── auth.go              <span class="comment"># Register, Login</span>
+│   │   ├── redirect.go          <span class="comment"># 301 redirect handler</span>
+│   │   └── url.go               <span class="comment"># CRUD + Stats</span>
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go              <span class="comment"># JWT validation</span>
+│   │   └── ratelimit.go         <span class="comment"># Redis INCR/EXPIRE</span>
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">postgres/</span>
+│   │       ├── url.go
+│   │       ├── click.go
+│   │       └── user.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── cache.go             <span class="comment"># Cache interface (port)</span>
+│   │   ├── auth.go              <span class="comment"># JWT + bcrypt</span>
+│   │   ├── url.go               <span class="comment"># Core: resolve, create, click tracking</span>
+│   │   └── click.go             <span class="comment"># Click list pagination</span>
+│   └── <span class="dir">cache/</span>
+│       └── redis.go             <span class="comment"># RedisCache + RedisCounter</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql
+│   └── 002_seed.sql
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf               <span class="comment"># CDN cache for redirects</span>
+├── <span class="dir">docs/</span>
+│   └── implementation-plan.md
+├── docker-compose.yml           <span class="comment"># 4 services</span>
+├── Dockerfile.api               <span class="comment"># Multi-stage Go build</span>
+├── Makefile                     <span class="comment"># Convenience targets</span>
+├── go.mod
+├── .gitignore
+└── README.md</div>
+
+<h4>Key Dependencies</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>Router (lightweight, stdlib-compatible)</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver + pool</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT auth</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>golang.org/x/crypto</code></td><td>bcrypt password hashing</td></tr>
+    <tr><td><code>go-chi/cors</code></td><td>CORS middleware</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Nginx — CDN / Cache Layer</h4>
+
+<p>Nginx sits in front of the Go API as a reverse proxy and CDN cache. It serves two roles: routing and redirect caching. API requests pass through uncached; short code redirects are cached.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Route</th><th>Cache</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /{shortCode}</code></td><td><code>proxy_cache 301 5m, 404 1m</code></td><td>CDN cache for redirect responses</td></tr>
+    <tr><td><code>/api/*</code></td><td>No cache (pass-through)</td><td>API requests always reach Go</td></tr>
+    <tr><td><code>/health</code></td><td>No cache (pass-through)</td><td>Health check for load balancer</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Cache Interface (Port)</h4>
+
+<pre>
+// service/cache.go — the port
+type Cache interface {
+    Get(ctx context.Context, key string) ([]byte, error)
+    Set(ctx context.Context, key string, value []byte, ttl time.Duration) error
+    Delete(ctx context.Context, key string) error
+}</pre>
+
+<p>The <code>Cache</code> interface is the hexagonal port. <code>RedisCache</code> is the adapter. This decoupling means tests can use an in-memory cache implementation, and the service layer has no dependency on Redis.</p>
+
+<h4>RedisCounter — Separate from RedisCache</h4>
+
+<p><code>RedisCounter</code> is a distinct adapter for atomic integer operations (<code>INCR</code>/<code>GET</code>). Unlike the byte-oriented <code>Cache</code> interface, it operates on numeric values and doesn't support TTL (click counts are persistent). Separating it keeps each adapter's responsibilities clear.</p>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6 — NON-FUNCTIONAL REQUIREMENT DEEP DIVES              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section flips the perspective: each non-functional requirement is examined across <em>all</em> services, showing how the full stack collaborates to meet performance, rate limiting, scalability, and data integrity targets.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Three-layer CDN caching, async tracking, and latency budgets</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Per-endpoint Redis INCR/EXPIRE, fail-open on Redis down</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">Stateless API, CDN-first reads, decoupled analytics</span></span>
+  </a>
+  <a href="#nfr-integrity" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">Source of truth, cache coherence, constraint enforcement</span></span>
+  </a>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.1 PERFORMANCE                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<p>The performance target is focused on the redirect hot path: &lt; 10ms p95 for Nginx cache hits, &lt; 50ms p95 for Redis cache hits, and never blocking a redirect on analytics writes. This is achieved through three cooperating cache layers and async click tracking.</p>
+
+<h4>Latency Budget per Endpoint</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Target (p95)</th><th>Nginx CDN</th><th>Redis Cache</th><th>Database</th><th>Typical Actual</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /{shortCode}</code></td><td>&lt; 10ms (cached)</td><td>5 min — serves ~90% of redirect traffic</td><td>5 min — serves ~9%</td><td>UNIQUE idx lookup — ~2ms</td><td>~1ms cached, ~10ms uncached</td></tr>
+    <tr><td><code>POST /api/urls</code></td><td>&lt; 100ms</td><td>Not cached (POST)</td><td>Cache SET on create</td><td>INSERT + UNIQUE check — ~5ms</td><td>~20ms</td></tr>
+    <tr><td><code>GET /api/urls</code></td><td>&lt; 100ms</td><td>Not cached (auth)</td><td>Not cached</td><td>COUNT + paginated query — ~10ms</td><td>~15ms</td></tr>
+    <tr><td><code>GET /api/urls/{id}/stats</code></td><td>&lt; 100ms</td><td>Not cached (auth)</td><td>Redis GET for real-time count</td><td>Paginated click list — ~10ms</td><td>~15ms</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Three-Layer Cache Architecture</h4>
+
+<pre>
+Client → <b>Nginx proxy_cache</b> (layer 1)
+           ↓ MISS
+         <b>Go API → Redis</b> (layer 2)
+           ↓ MISS
+         <b>PostgreSQL</b> (layer 3)
+           ↓ result
+         Redis SET (populate) → Response → Nginx caches 301
+</pre>
+
+<ol>
+  <li><b>Nginx proxy_cache (layer 1)</b> — HTTP-level caching. Caches 301 responses by URI for 5 minutes. At peak traffic, absorbs ~90% of redirect requests. Zero application code involved. The <code>X-Cache-Status</code> header provides observability (HIT/MISS/EXPIRED). 404s cached for 1 minute to prevent bot-driven cache stampedes.</li>
+  <li><b>Redis (layer 2)</b> — Application-level cache. <code>URLService.Resolve</code> implements cache-aside: check Redis key <code>url:{shortCode}</code>, return on hit, query PostgreSQL on miss, populate Redis for next request. 5-min TTL. Write-invalidate on URL deletion.</li>
+  <li><b>PostgreSQL (layer 3)</b> — Only reached on double cache miss (~1% of steady-state traffic). The UNIQUE index on <code>short_code</code> makes this an O(1) B-tree lookup.</li>
+</ol>
+
+<h4>Async Click Tracking — Zero-Cost Analytics</h4>
+
+<p>Click tracking adds zero latency to the redirect path. The <code>RecordClick</code> call after sending the 301 response does a synchronous Redis INCR (~0.5ms, runs after the response is already sent) and a non-blocking channel send. The database INSERT happens in a background goroutine seconds later. If the channel is full under extreme load, clicks are dropped — the redirect still works.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.2 RATE LIMITING                                                -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting protects the API from abuse and ensures fair usage. The design uses per-endpoint limits with different thresholds — redirects are generous (they're the product), URL creation is strict (abuse prevention), and general API access is moderate.</p>
+
+<h4>How It Works — End to End</h4>
+
+<ol>
+  <li><b>Request arrives at Nginx</b> — Nginx does not enforce rate limits itself; it proxies to the Go API.</li>
+  <li><b>Go middleware</b> — <code>middleware/ratelimit.go</code> runs before the handler. It determines the identity key: <code>rl:{userId}</code> for authenticated users, <code>rl:{clientIP}</code> for anonymous.</li>
+  <li><b>Redis INCR/EXPIRE</b> — The middleware increments the key and sets a TTL (1 minute) on the first request. If the count exceeds the limit, it returns HTTP 429 with a <code>Retry-After</code> header.</li>
+  <li><b>Fail-open</b> — If Redis is down, the middleware passes the request through. Rate limiting is a protection, not a gate — availability is more important than enforcement during Redis outages.</li>
+</ol>
+
+<h4>Rate Limiter Implementation</h4>
+
+<pre>
+func RateLimitMiddleware(rdb *redis.Client, limit int, window time.Duration) func(http.Handler) http.Handler {
+    return func(next http.Handler) http.Handler {
+        return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            key := identifierKey(r)
+            count, err := rdb.Incr(ctx, key).Result()
+            if err != nil {
+                next.ServeHTTP(w, r)  // fail-open
+                return
+            }
+            if count == 1 {
+                rdb.Expire(ctx, key, window)
+            }
+            if count > int64(limit) {
+                ttl, _ := rdb.TTL(ctx, key).Result()
+                w.Header().Set("Retry-After", strconv.Itoa(int(ttl.Seconds())))
+                http.Error(w, `{"error":"rate limit exceeded"}`, 429)
+                return
+            }
+            next.ServeHTTP(w, r)
+        })
+    }
+}</pre>
+
+<h4>Per-Endpoint Limits</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Route</th><th>Limit</th><th>Window</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>GET /{shortCode}</code></td><td>100 req/min</td><td>1 minute</td><td>Generous — redirects are the core product. Most traffic hits Nginx cache anyway.</td></tr>
+    <tr><td><code>POST /api/urls</code></td><td>10 req/min</td><td>1 minute</td><td>Strict — prevents bulk URL creation abuse. Normal usage is a few URLs per session.</td></tr>
+    <tr><td><code>/api/*</code> (general)</td><td>30 req/min</td><td>1 minute</td><td>Moderate — covers auth, listing, stats. Blocks scrapers without affecting normal users.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The chi router applies these as nested middleware: the <code>/api</code> group gets 30/min, and the <code>POST /api/urls</code> route adds a stricter 10/min on top. The redirect route has its own 100/min limit outside the API group.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.3 SCALABILITY                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<p>The system is designed for a 99:1 read:write ratio at ~5K peak redirect QPS. The key strategy: push reads as close to the client as possible through CDN caching, while keeping the write path simple and consistent through PostgreSQL.</p>
+
+<h4>How Traffic Flows at Peak Load</h4>
+
+<pre>
+5,000 redirects/s → <b>Nginx CDN cache</b> absorbs ~4,500/s (90%)
+                        ↓ 500/s MISS
+                    <b>Redis cache</b> absorbs ~450/s (90% of misses)
+                        ↓ 50/s MISS
+                    <b>PostgreSQL</b> handles ~50/s
+
+   50 creates/s → <b>Go API → PostgreSQL</b> (direct)
+                      ↓ INSERT
+                  <b>Redis cache SET</b> (warm for next redirect)
+</pre>
+
+<h4>Stateless API — Horizontal Scaling</h4>
+
+<p>The Go API servers hold no in-memory state (the click buffer channel is local and best-effort). JWT tokens carry session data, rate limit counters live in Redis, and cache lives in Redis. This means:</p>
+
+<ul>
+  <li>Any API instance can handle any request — no sticky sessions</li>
+  <li>Scaling up = adding more pods behind the Nginx load balancer</li>
+  <li>A crashed instance loses only the clicks in its channel buffer</li>
+</ul>
+
+<h4>Scaling Each Component</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current Capacity</th><th>Bottleneck</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td>~10K req/s</td><td>CPU (mostly idle)</td><td>Already overprovisioned; add instances or use a cloud LB</td></tr>
+    <tr><td>Go API</td><td>~500 req/s per instance</td><td>Goroutine pool + DB pool</td><td>Add instances behind Nginx. 3 instances = 1500 req/s</td></tr>
+    <tr><td>Redis</td><td>~100K ops/s</td><td>Memory (~200MB at 10M URLs)</td><td>Single instance handles this workload. Cluster for memory.</td></tr>
+    <tr><td>PostgreSQL</td><td>~5K simple queries/s</td><td>Disk I/O for writes</td><td>Read replicas for stats queries. Click writes are sequential.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>What Changes at 10× Scale</h4>
+
+<p>At 50K redirects/s and 500 creates/s (10× current targets):</p>
+
+<ul>
+  <li><b>Nginx</b> — Multiple instances behind a cloud LB. CDN cache becomes even more critical.</li>
+  <li><b>Redis</b> — Move to Redis Cluster (3 shards) for memory, not throughput.</li>
+  <li><b>PostgreSQL</b> — Read replicas for click history queries. Batch click INSERTs (pool of workers with <code>COPY</code> instead of individual INSERTs).</li>
+  <li><b>Go API</b> — Scale to 10+ instances. Consider a dedicated click ingestion service to separate the redirect hot path from analytics writes.</li>
+  <li><b>Click channel</b> — Replace single goroutine with a Kafka/NATS topic for durability and horizontal scaling of click consumers.</li>
+</ul>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.4 RELIABILITY & DATA INTEGRITY                                 -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<p>Data integrity in this system means: every URL mapping is durable, every redirect reflects a consistent state, and no duplicate short codes can exist even under concurrent creation. The strategy is defense in depth — constraints at the database level, cache-aside for consistency, and fail-open for availability.</p>
+
+<h4>PostgreSQL as Single Source of Truth</h4>
+
+<p>All writes go to PostgreSQL. Redis is populated by cache-aside from PostgreSQL queries. Nginx is populated by caching PostgreSQL-derived responses. This means:</p>
+
+<ul>
+  <li>If Redis is down, the system still works (slower — reads fall through to PostgreSQL)</li>
+  <li>If Nginx is down, clients can hit the Go API directly on port 8080</li>
+  <li>If PostgreSQL is down, URL creation fails and cache-miss redirects fail, but cached redirects still work from Nginx and Redis</li>
+</ul>
+
+<h4>Database-Level Constraints</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Business Rule</th><th>Database Constraint</th><th>Application Behavior</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>No duplicate short codes</td><td><code>UNIQUE INDEX on short_code</code></td><td>Go service catches constraint violation → retry with new code</td></tr>
+    <tr><td>No duplicate email accounts</td><td><code>UNIQUE (email)</code></td><td>Go handler catches constraint violation → HTTP 409 Conflict</td></tr>
+    <tr><td>Deleting a URL removes clicks</td><td><code>ON DELETE CASCADE</code></td><td>No orphaned click records possible</td></tr>
+    <tr><td>Deleting a user preserves URLs</td><td><code>ON DELETE SET NULL</code></td><td>URLs survive user deletion — links in the wild don't break</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Consistency Model — Strong vs. Eventual</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data Path</th><th>Consistency</th><th>Latency</th><th>Acceptable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Create → PostgreSQL</td><td><b>Strong</b> (ACID transaction)</td><td>Immediate</td><td>Required — the URL must exist before returning the short code</td></tr>
+    <tr><td>Create → Redis cache SET</td><td><b>Strong</b> (synchronous after INSERT)</td><td>~1ms</td><td>Required — first redirect should hit Redis, not Postgres</td></tr>
+    <tr><td>Delete → Redis cache DELETE</td><td><b>Strong</b> (synchronous after DELETE)</td><td>~1ms</td><td>Required — deleted URLs must not resolve from cache</td></tr>
+    <tr><td>Delete → Nginx cache expiry</td><td><b>Eventual</b></td><td>Up to 5 minutes</td><td>Acceptable — a deleted URL may still redirect from Nginx CDN cache until TTL expires. Tradeoff: CDN performance vs. instant revocation.</td></tr>
+    <tr><td>Click → Redis INCR</td><td><b>Strong</b></td><td>~0.5ms</td><td>Required — real-time count is the user-facing metric</td></tr>
+    <tr><td>Click → PostgreSQL INSERT</td><td><b>Eventual</b></td><td>Seconds (channel drain)</td><td>Acceptable — click details lag behind the real-time count</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Redis down</td><td>All redirects fall through to PostgreSQL. Rate limiting disabled (fail-open). Real-time click counts unavailable.</td><td>Restart Redis. Cache rebuilds organically via cache-aside. No data loss.</td></tr>
+    <tr><td>Nginx down</td><td>CDN cache unavailable. Clients hit Go API directly on :8080 or through alternate LB.</td><td>Restart Nginx. Cache rebuilds from upstream responses.</td></tr>
+    <tr><td>Go API crash</td><td>Requests to that instance fail. Nginx returns 502. Click channel buffer lost.</td><td>Restart. Stateless — no recovery needed. Lost clicks are acceptable.</td></tr>
+    <tr><td>PostgreSQL down</td><td>URL creation fails. Cache-miss redirects fail. Auth login fails. Cached redirects (Nginx + Redis) continue working.</td><td>Restore from replica or backup. Standard PostgreSQL HA applies.</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up -d</code> starts all 4 services. All data stores are pre-configured with health checks so services wait for their dependencies.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bitly
+      POSTGRES_PASSWORD: bitly_dev
+      POSTGRES_DB: bitly
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bitly"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Application Service ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://bitly:bitly_dev@postgres:5432/bitly?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ── Reverse Proxy / CDN ─────────────────────────
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:</pre>
+
+<h3>Dockerfile.api (multi-stage)</h3>
+<pre>
+# ── Build stage ────────────────────────────────────
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /bin/server ./cmd/server
+
+# ── Production stage ───────────────────────────────
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates
+COPY --from=build /bin/server /bin/server
+ENTRYPOINT ["/bin/server"]</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — CDN cache for redirects</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>PostgreSQL</td><td><code>:5432</code></td><td>Direct DB access (psql, pgAdmin, IDE)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: build clean test vet fmt lint up down restart logs ps build-api migrate dev-server
+
+build:                           ## Build server binary
+	cd bitly && go build -o server ./cmd/server
+
+clean:                           ## Remove build artifacts
+	rm -f bitly/server
+
+test:                            ## Run tests
+	cd bitly && go test ./...
+
+vet:                             ## Run go vet
+	cd bitly && go vet ./...
+
+fmt:                             ## Run gofmt
+	cd bitly && gofmt -w .
+
+lint: vet fmt                    ## Run all linters
+
+up:                              ## Start Docker stack
+	cd bitly && docker compose up -d
+
+down:                            ## Stop Docker stack
+	cd bitly && docker compose down
+
+restart:                         ## Restart all services
+	cd bitly && docker compose restart
+
+logs:                            ## Tail all logs
+	cd bitly && docker compose logs -f
+
+ps:                              ## Show service status
+	cd bitly && docker compose ps
+
+build-api:                       ## Rebuild API image
+	cd bitly && docker compose build api
+
+migrate:                         ## Run migrations (via init scripts)
+	cd bitly && docker compose restart postgres</pre>
+
+<h3>Verification</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>What to Test</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>All services up</td><td><code>docker compose ps</code> — all should show "healthy"</td></tr>
+    <tr><td>Register user</td><td><code>curl -X POST localhost:8080/api/auth/register -d '{"email":"test@example.com","password":"test1234","name":"Test"}'</code></td></tr>
+    <tr><td>Create short URL</td><td><code>curl -X POST localhost:8080/api/urls -H "Authorization: Bearer &lt;token&gt;" -d '{"url":"https://github.com"}'</code></td></tr>
+    <tr><td>Redirect</td><td><code>curl -v localhost/{shortCode}</code> — should return 301</td></tr>
+    <tr><td>Nginx CDN cache</td><td>Repeat redirect — check <code>X-Cache-Status: HIT</code> header</td></tr>
+    <tr><td>Click stats</td><td><code>curl localhost:8080/api/urls/{id}/stats -H "Authorization: Bearer &lt;token&gt;"</code></td></tr>
+    <tr><td>Rate limiting</td><td><code>for i in $(seq 1 11); do curl -s -o /dev/null -w "%{http_code}\n" -X POST localhost:8080/api/urls ...; done</code> — 11th should return 429</td></tr>
+    <tr><td>Expired URL</td><td>Set <code>expires_at</code> in the past → redirect returns 404</td></tr>
+    <tr><td>Redis cache</td><td><code>docker compose exec redis redis-cli KEYS "url:*"</code></td></tr>
+    <tr><td>DB state</td><td><code>docker compose exec postgres psql -U bitly -c "SELECT * FROM urls;"</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Foundation: Module, Config, Domain Types</h4>
+  <p>Go module with dependencies, configuration loading, and pure domain entities with repository interfaces.</p>
+  <ol>
+    <li>Create <code>go.mod</code> with chi, pgx, go-redis, jwt, uuid, x/crypto, cors</li>
+    <li>Create <code>.gitignore</code> for Go binaries and IDE files</li>
+    <li>Create <code>internal/config/config.go</code> with env-based configuration</li>
+    <li>Create <code>internal/domain/user.go</code>, <code>url.go</code>, <code>click.go</code> with entities and repository interfaces</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Infrastructure: Cache + Repositories</h4>
+  <p>Redis cache adapter, Redis counter, and PostgreSQL repository implementations for all entities.</p>
+  <ol>
+    <li>Create <code>internal/service/cache.go</code> — Cache interface (port)</li>
+    <li>Create <code>internal/cache/redis.go</code> — RedisCache + RedisCounter adapters</li>
+    <li>Create <code>internal/repository/postgres/user.go</code> — User CRUD</li>
+    <li>Create <code>internal/repository/postgres/url.go</code> — URL CRUD with expiry check</li>
+    <li>Create <code>internal/repository/postgres/click.go</code> — Click INSERT + paginated list</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Business Logic: Services</h4>
+  <p>Core services: auth (JWT + bcrypt), URL (cache-aside + async click tracking), click (pagination).</p>
+  <ol>
+    <li>Create <code>internal/service/auth.go</code> — Register, Login, JWT generation</li>
+    <li>Create <code>internal/service/url.go</code> — Base62 gen, Resolve, RecordClick, click worker</li>
+    <li>Create <code>internal/service/click.go</code> — ListByURL pagination wrapper</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Middleware: Auth + Rate Limiting</h4>
+  <p>JWT validation middleware and per-endpoint Redis-backed rate limiting.</p>
+  <ol>
+    <li>Create <code>internal/middleware/auth.go</code> — JWT validation, context injection, optional auth</li>
+    <li>Create <code>internal/middleware/ratelimit.go</code> — Redis INCR/EXPIRE, fail-open</li>
+    <li>Wire per-endpoint rate limits: 100/min redirects, 10/min creates, 30/min general</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — HTTP Handlers</h4>
+  <p>Thin HTTP handlers that parse requests, call services, and write responses.</p>
+  <ol>
+    <li>Create <code>internal/handler/helpers.go</code> — writeJSON, writeError, queryInt</li>
+    <li>Create <code>internal/handler/auth.go</code> — Register (201), Login (200)</li>
+    <li>Create <code>internal/handler/redirect.go</code> — 301 redirect with Cache-Control</li>
+    <li>Create <code>internal/handler/url.go</code> — CRUD + Stats with ownership checks</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Server Entry Point</h4>
+  <p>Wire everything together with chi router, middleware chain, and graceful shutdown.</p>
+  <ol>
+    <li>Create <code>cmd/server/main.go</code> — Connect Postgres/Redis, create repos/services/handlers</li>
+    <li>Configure chi router with per-endpoint rate limiting and middleware chain</li>
+    <li>Add graceful shutdown on SIGINT/SIGTERM</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Database Schema + Seed Data</h4>
+  <p>SQL migrations with schema, indexes, and demo data.</p>
+  <ol>
+    <li>Create <code>migrations/001_schema.sql</code> — users, urls (UNIQUE short_code), clicks (CASCADE)</li>
+    <li>Create <code>migrations/002_seed.sql</code> — Demo user, sample URLs, sample clicks</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Docker + Nginx CDN</h4>
+  <p>Docker Compose stack with 4 services and Nginx CDN caching for redirects.</p>
+  <ol>
+    <li>Create <code>Dockerfile.api</code> — Multi-stage: golang:1.22-alpine builder, alpine:3.19 runtime</li>
+    <li>Create <code>docker-compose.yml</code> — postgres, redis, api, nginx with healthchecks</li>
+    <li>Create <code>nginx/nginx.conf</code> — CDN cache for 301s, API pass-through, X-Cache-Status</li>
+    <li>Test: <code>docker compose up -d</code>, verify all services healthy</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 9</span> — Build Targets + Documentation</h4>
+  <p>Makefile convenience targets and README with full system design documentation.</p>
+  <ol>
+    <li>Create <code>Makefile</code> — build, test, lint, up, down, logs, migrate targets</li>
+    <li>Create <code>README.md</code> — Architecture overview, features, quick start, API reference</li>
+    <li>Test full verification flow end to end</li>
+  </ol>
+</div>
+
+<h2>Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>DB driver</td><td>pgx</td><td>Best performance, native PostgreSQL types</td></tr>
+    <tr><td>Short codes</td><td>Base62 + crypto/rand</td><td>Unpredictable, no centralized counter needed</td></tr>
+    <tr><td>Redirect status</td><td>301 Moved Permanently</td><td>Maximum cacheability, SEO link equity transfer</td></tr>
+    <tr><td>CDN caching</td><td>Nginx proxy_cache</td><td>Absorbs 90% of redirect traffic at the edge</td></tr>
+    <tr><td>Click tracking</td><td>Buffered channel + goroutine</td><td>Zero-latency analytics, never blocks redirect</td></tr>
+    <tr><td>Rate limiting</td><td>Redis INCR/EXPIRE per-endpoint</td><td>Different limits for different routes, fail-open</td></tr>
+    <tr><td>Caching</td><td>Cache-aside + write-invalidate</td><td>Simple, predictable, avoids stale redirects</td></tr>
+    <tr><td>Auth</td><td>Stateless JWT</td><td>Simple, no session store needed</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from infrastructure</td></tr>
+  </tbody>
+</table>
+</div>
