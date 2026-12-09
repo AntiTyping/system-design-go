@@ -894,6 +894,7 @@ tr:last-child td { border-bottom: none; }
       <div class="field"><span class="field-name">follower_count</span> <span class="field-type">INT (denorm)</span></div>
       <div class="field"><span class="field-name">following_count</span> <span class="field-type">INT (denorm)</span></div>
       <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
     </div>
     <div class="constraint">IDX: (username), (email)</div>
   </div>
@@ -934,6 +935,7 @@ tr:last-child td { border-bottom: none; }
       <div class="field"><span class="field-name">like_count</span> <span class="field-type">INT (denorm)</span></div>
       <div class="field"><span class="field-name">comment_count</span> <span class="field-type">INT (denorm)</span></div>
       <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
     </div>
     <div class="constraint">IDX: (user_id, created_at DESC), GIN(hashtags)</div>
   </div>
@@ -946,6 +948,7 @@ tr:last-child td { border-bottom: none; }
       <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK → users</span></div>
       <div class="field"><span class="field-name">body</span> <span class="field-type">TEXT</span></div>
       <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
     </div>
     <div class="constraint">IDX: (post_id, created_at DESC)</div>
   </div>
