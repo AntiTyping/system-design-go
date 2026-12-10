@@ -1,0 +1,2928 @@
+<meta charset="utf-8">
+<title>CodeRabbit Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #d97706;
+  --accent-soft: #fef3c7;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #fbbf24;
+    --accent-soft: #451a03;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #fbbf24;
+  --accent-soft: #451a03;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #fef3c7; color: #92400e; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #451a03; color: #fbbf24; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #451a03; color: #fbbf24; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>CodeRabbit Clone Architecture</h1>
+<p class="subtitle">AI-powered code review platform — React, Go, NATS JetStream, PostgreSQL, Redis, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">NATS JetStream</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT / OAuth</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-pipeline"><span class="num">4.1</span> Review Pipeline</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-diff"><span class="num">4.2</span> Diff Analysis &amp; Context</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-feedback"><span class="num">4.3</span> Feedback &amp; Learning</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-analytics"><span class="num">4.4</span> Analytics &amp; Configuration</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> FR Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-nats"><span class="num">5.1</span> NATS JetStream Review Pipeline</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-diff"><span class="num">5.2</span> Diff Analysis &amp; Context Enrichment</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-synthesis"><span class="num">5.3</span> Review Synthesis &amp; Posting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-feedback"><span class="num">5.4</span> Feedback Learning &amp; Rules Engine</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 1 — REQUIREMENTS                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register and install the GitHub/GitLab app for my organization so my repos are connected.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a developer,</span>
+  <span class="action">I can configure which repositories receive automatic AI code review on every pull request.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a developer,</span>
+  <span class="action">I receive AI review comments on my PRs within minutes of opening or updating them.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a developer,</span>
+  <span class="action">I can see a PR summary with key changes, potential issues, and improvement suggestions.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a developer,</span>
+  <span class="action">I can interact with AI comments: reply for clarification, resolve to dismiss, or give thumbs up/down feedback.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a developer,</span>
+  <span class="action">I can trigger a re-review manually or view my review history and AI accuracy over time.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team_admin,</span>
+  <span class="action">I can define custom review rules: naming conventions, banned patterns, required test patterns, security checks.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team_admin,</span>
+  <span class="action">I can configure review scope: file types, severity thresholds, comment style, and review profiles per branch.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team_admin,</span>
+  <span class="action">I can view team analytics: review coverage, common issues, AI accuracy, tokens used, and cost breakdown.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team_admin,</span>
+  <span class="action">I can manage LLM usage limits, cost budgets, and organization members with role-based access.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Review Pipeline &amp; LLM Orchestration</h4>
+    <ul>
+      <li>Webhook-triggered automated review on PR open/update</li>
+      <li>Diff parsing into file-level changes with semantic chunking by function/class boundaries</li>
+      <li>Fan-out chunks to LLM workers via NATS queue groups with request/reply</li>
+      <li>Parallel chunk review with natural backpressure — slow workers get fewer requests</li>
+      <li>Real-time review progress via WebSocket (chunks completed, comments being posted)</li>
+      <li>Incremental re-review on PR update — only changed files are re-reviewed</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Diff Analysis &amp; Context Enrichment</h4>
+    <ul>
+      <li>Parse unified diff format into structured file/hunk/line changes</li>
+      <li>Gather file context: surrounding code (20 lines), import graph, file history</li>
+      <li>Apply team-specific review rules before LLM to catch deterministic patterns</li>
+      <li>Build LLM prompt with diff, context, rules, and past review examples</li>
+      <li>Language-aware chunking (Go functions, Python classes, JS modules)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Feedback Learning &amp; Rules Engine</h4>
+    <ul>
+      <li>Track feedback signals: thumbs up/down, resolve, dismiss per comment</li>
+      <li>Per-category accuracy tracking (security warnings: 85% useful rate)</li>
+      <li>Adapt severity thresholds based on team feedback patterns</li>
+      <li>Build org-specific few-shot examples from past useful comments</li>
+      <li>Custom regex/AST pattern rules for naming, security, test coverage</li>
+      <li>Rule testing against sample code before activation</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Analytics &amp; Configuration</h4>
+    <ul>
+      <li>Review coverage: percentage of PRs reviewed, files covered</li>
+      <li>Common issues: top categories, most frequent findings</li>
+      <li>AI accuracy: useful vs dismissed comments per category over time</li>
+      <li>Cost breakdown: tokens used per model, cost per review, monthly budget tracking</li>
+      <li>Review profiles: strict for main branch, relaxed for feature branches</li>
+      <li>Organization and team member management with roles</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Review completion &lt; 3 minutes for average PR (8 files, 200 lines diff)</li>
+      <li>Webhook to pipeline start &lt; 5 seconds</li>
+      <li>NATS request/reply latency &lt; 1ms (messaging overhead)</li>
+      <li>All file chunks reviewed in parallel via queue group workers</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Reviews: 100/day per repo (free tier), unlimited (pro)</li>
+      <li>GitHub API: respect 5,000 requests/hour per installation</li>
+      <li>LLM API: per-org token budget with real-time Redis tracking</li>
+      <li>Dashboard API: 200 requests/min per authenticated user</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>NATS JetStream cluster scales horizontally with RAFT consensus</li>
+      <li>LLM workers scale independently (add instances to queue group)</li>
+      <li>Multi-tenant isolation via NATS subject hierarchy per org</li>
+      <li>At 10×: partition streams by org, add worker replicas, shard PostgreSQL</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>NATS JetStream persists all events (survive crashes, replay reviews)</li>
+      <li>Idempotent reviews: same commit SHA → skip if already reviewed</li>
+      <li>LLM retry: 3 attempts with exponential backoff per chunk</li>
+      <li>Dead letter subject for permanently failed chunks</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Capacity Estimates</h3>
+
+<div class="table-wrap">
+<table class="scale-table">
+  <thead><tr><th>Metric</th><th>Estimate</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Organizations</td><td>~5,000</td><td>Each with GitHub/GitLab App installation</td></tr>
+    <tr><td>Repositories</td><td>~100,000</td><td>~20 active repos per org</td></tr>
+    <tr><td>PRs reviewed/day</td><td>~50,000</td><td>~0.5 PRs/repo/day average</td></tr>
+    <tr><td>Avg PR size</td><td>8 files / 200 lines diff</td><td>Typical feature branch PR</td></tr>
+    <tr><td>Avg review time</td><td>&lt; 3 minutes</td><td>Webhook → all comments posted</td></tr>
+    <tr><td>Peak concurrent reviews</td><td>~2,000</td><td>Morning rush across time zones</td></tr>
+    <tr><td>LLM tokens per chunk</td><td>~5,000</td><td>Prompt + context + response</td></tr>
+    <tr><td>LLM tokens per PR</td><td>~50,000</td><td>~10 chunks × 5K tokens each</td></tr>
+    <tr><td>NATS messages/sec (peak)</td><td>~20,000</td><td>Webhooks + review requests + results + feedback</td></tr>
+    <tr><td>Storage (reviews + comments)</td><td>~500 GB/year</td><td>Full prompt/response stored for replay</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 2 — CORE ENTITIES                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+
+  <div class="entity-card">
+    <header>Organization</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">slug</span><span class="field-type">VARCHAR(100) UNIQUE</span></div>
+      <div class="field"><span class="field-name">plan</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">github_installation_id</span><span class="field-type">BIGINT UNIQUE</span></div>
+      <div class="field"><span class="field-name">gitlab_integration_id</span><span class="field-type">BIGINT</span></div>
+      <div class="field"><span class="field-name">monthly_token_budget</span><span class="field-type">BIGINT</span></div>
+      <div class="field"><span class="field-name">tokens_used_this_month</span><span class="field-type">BIGINT DEFAULT 0</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">plan IN ('free','pro','enterprise')</div>
+  </div>
+
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK → Organization</span></div>
+      <div class="field"><span class="field-name">email</span><span class="field-type">VARCHAR(255) UNIQUE</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">github_username</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">role</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">role IN ('owner','admin','member','viewer')</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Repository</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK → Organization</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">full_name</span><span class="field-type">VARCHAR(400)</span></div>
+      <div class="field"><span class="field-name">provider</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">default_branch</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN DEFAULT true</span></div>
+      <div class="field"><span class="field-name">language_primary</span><span class="field-type">VARCHAR(50)</span></div>
+      <div class="field"><span class="field-name fk">review_profile_id</span><span class="field-type">UUID FK → ReviewProfile</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">provider IN ('github','gitlab'); UNIQUE(org_id, full_name)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ReviewProfile</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK → Organization</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">settings</span><span class="field-type">JSONB</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">settings: {severity_threshold, file_patterns_include/exclude, review_language, comment_style, max_comments_per_pr}</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ReviewRule</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK → Organization</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">description</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">type</span><span class="field-type">VARCHAR(30)</span></div>
+      <div class="field"><span class="field-name">pattern</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">severity</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">message_template</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN DEFAULT true</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">type IN ('naming','pattern','security','test','custom'); severity IN ('critical','warning','suggestion','info')</div>
+  </div>
+
+  <div class="entity-card">
+    <header>PullRequest</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">repo_id</span><span class="field-type">UUID FK → Repository</span></div>
+      <div class="field"><span class="field-name">provider_pr_id</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">title</span><span class="field-type">VARCHAR(500)</span></div>
+      <div class="field"><span class="field-name">author</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">base_branch</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">head_branch</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">head_sha</span><span class="field-type">VARCHAR(40)</span></div>
+      <div class="field"><span class="field-name">status</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">files_changed</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">lines_added</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">lines_removed</span><span class="field-type">INT</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">status IN ('open','merged','closed'); UNIQUE(repo_id, provider_pr_id)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Review — PostgreSQL + NATS KV</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">pr_id</span><span class="field-type">UUID FK → PullRequest</span></div>
+      <div class="field"><span class="field-name">head_sha</span><span class="field-type">VARCHAR(40)</span></div>
+      <div class="field"><span class="field-name">status</span><span class="field-type">VARCHAR(30)</span></div>
+      <div class="field"><span class="field-name">trigger</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">chunks_total</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">chunks_completed</span><span class="field-type">INT DEFAULT 0</span></div>
+      <div class="field"><span class="field-name">nats_stream_subject</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">summary</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">tokens_used</span><span class="field-type">INT DEFAULT 0</span></div>
+      <div class="field"><span class="field-name">cost_cents</span><span class="field-type">NUMERIC(10,4)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">started_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">completed_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">status IN ('queued','analyzing','reviewing','posting','completed','failed'); trigger IN ('auto','manual','update'); NATS KV tracks live progress</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ReviewComment</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">review_id</span><span class="field-type">UUID FK → Review</span></div>
+      <div class="field"><span class="field-name">file_path</span><span class="field-type">VARCHAR(500)</span></div>
+      <div class="field"><span class="field-name">line_start</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">line_end</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">category</span><span class="field-type">VARCHAR(30)</span></div>
+      <div class="field"><span class="field-name">severity</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">body</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">provider_comment_id</span><span class="field-type">BIGINT</span></div>
+      <div class="field"><span class="field-name">status</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">feedback</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">category IN ('bug','security','performance','style','suggestion','question'); feedback IN (NULL,'useful','not_useful')</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ReviewChunk</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">review_id</span><span class="field-type">UUID FK → Review</span></div>
+      <div class="field"><span class="field-name">file_path</span><span class="field-type">VARCHAR(500)</span></div>
+      <div class="field"><span class="field-name">chunk_index</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">start_line</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">end_line</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">diff_content</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">context</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">llm_prompt</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">llm_response</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">tokens_used</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">latency_ms</span><span class="field-type">INT</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Stored for debugging and prompt replay; UNIQUE(review_id, chunk_index)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>FeedbackSignal</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">comment_id</span><span class="field-type">UUID FK → ReviewComment</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK → User</span></div>
+      <div class="field"><span class="field-name">signal_type</span><span class="field-type">VARCHAR(30)</span></div>
+      <div class="field"><span class="field-name">user_comment</span><span class="field-type">TEXT</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">signal_type IN ('resolve','dismiss','thumbs_up','thumbs_down','reply','false_positive')</div>
+  </div>
+
+  <div class="entity-card">
+    <header>LLMUsageLog</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK → Organization</span></div>
+      <div class="field"><span class="field-name fk">review_id</span><span class="field-type">UUID FK → Review</span></div>
+      <div class="field"><span class="field-name">model</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">prompt_tokens</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">completion_tokens</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">total_tokens</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">cost_cents</span><span class="field-type">NUMERIC(10,4)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Billing and analytics; indexed on (org_id, created_at)</div>
+  </div>
+
+</div>
+
+<h3>Entity Relationship Diagram</h3>
+
+<div class="er-diagram">
+Organization ──1:N──→ User
+Organization ──1:N──→ Repository
+Organization ──1:N──→ ReviewProfile
+Organization ──1:N──→ ReviewRule
+Organization ──1:N──→ LLMUsageLog
+Repository   ──N:1──→ ReviewProfile
+Repository   ──1:N──→ PullRequest
+PullRequest  ──1:N──→ Review
+Review       ──1:N──→ ReviewComment
+Review       ──1:N──→ ReviewChunk
+Review       ──1:1──→ LLMUsageLog
+ReviewComment──1:N──→ FeedbackSignal
+FeedbackSignal──N:1──→ User
+
+Storage: PostgreSQL (all entities) + NATS KV (live review progress)
+         Redis (rate limiting, caching, GitHub API token cache)
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 3 — API DESIGN                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<p>Two API surfaces: <b>Webhook API</b> (GitHub/GitLab App events, signature-verified) and <b>Dashboard API</b> (GitHub OAuth JWT, standard CRUD). All responses are JSON.</p>
+
+<div class="endpoint-group">
+<h4>Authentication (GitHub OAuth)</h4>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/auth/github</span><span class="endpoint-desc">— Redirect to GitHub OAuth authorization</span></div>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/auth/github/callback</span><span class="endpoint-desc">— OAuth callback, exchange code for token, create/update user, return JWT</span></div>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/auth/me</span><span class="endpoint-desc">— Current user profile</span></div>
+</div>
+
+<div class="endpoint-group">
+<h4>Webhook Receiver</h4>
+<div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/webhooks/github</span><span class="endpoint-desc">— GitHub App webhook (PR events, review comments, installation events)</span></div>
+<div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/webhooks/gitlab</span><span class="endpoint-desc">— GitLab webhook (merge request events)</span></div>
+</div>
+
+<div class="endpoint-group">
+<h4>Organizations</h4>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orgs/:orgId</span><span class="endpoint-desc">— Organization details with usage stats</span></div>
+<div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/orgs/:orgId</span><span class="endpoint-desc">— Update org settings (name, plan, token budget)</span></div>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orgs/:orgId/members</span><span class="endpoint-desc">— List org members</span></div>
+<div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/orgs/:orgId/members/:userId</span><span class="endpoint-desc">— Update member role</span></div>
+</div>
+
+<div class="endpoint-group">
+<h4>Repositories</h4>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/repos</span><span class="endpoint-desc">— List connected repos (with review stats)</span></div>
+<div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/repos/:repoId</span><span class="endpoint-desc">— Toggle review active, set review profile</span></div>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/repos/:repoId/prs</span><span class="endpoint-desc">— List PRs for repo (with review status)</span></div>
+</div>
+
+<div class="endpoint-group">
+<h4>Reviews</h4>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/reviews/:reviewId</span><span class="endpoint-desc">— Review detail with summary and all comments</span></div>
+<div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/repos/:repoId/prs/:prId/review</span><span class="endpoint-desc">— Trigger manual re-review</span></div>
+<div class="endpoint"><span class="method ws">WS</span><span class="endpoint-path">/api/reviews/:reviewId/progress</span><span class="endpoint-desc">— Real-time review progress (chunks completed, comments posted)</span></div>
+</div>
+
+<div class="endpoint-group">
+<h4>Feedback</h4>
+<div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/comments/:commentId/feedback</span><span class="endpoint-desc">— Submit feedback (thumbs_up/thumbs_down)</span></div>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orgs/:orgId/feedback/stats</span><span class="endpoint-desc">— Feedback analytics (accuracy per category)</span></div>
+</div>
+
+<div class="endpoint-group">
+<h4>Review Rules</h4>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orgs/:orgId/rules</span><span class="endpoint-desc">— List custom review rules</span></div>
+<div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/orgs/:orgId/rules</span><span class="endpoint-desc">— Create review rule (regex/AST pattern)</span></div>
+<div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/orgs/:orgId/rules/:ruleId</span><span class="endpoint-desc">— Update rule</span></div>
+<div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/orgs/:orgId/rules/:ruleId</span><span class="endpoint-desc">— Delete rule</span></div>
+<div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/orgs/:orgId/rules/:ruleId/test</span><span class="endpoint-desc">— Test rule against sample code snippet</span></div>
+</div>
+
+<div class="endpoint-group">
+<h4>Review Profiles</h4>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orgs/:orgId/profiles</span><span class="endpoint-desc">— List review profiles</span></div>
+<div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/orgs/:orgId/profiles</span><span class="endpoint-desc">— Create profile (severity threshold, file filters, style)</span></div>
+<div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/orgs/:orgId/profiles/:profileId</span><span class="endpoint-desc">— Update profile</span></div>
+</div>
+
+<div class="endpoint-group">
+<h4>Analytics</h4>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orgs/:orgId/analytics/overview</span><span class="endpoint-desc">— Review coverage, avg time, accuracy</span></div>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orgs/:orgId/analytics/issues</span><span class="endpoint-desc">— Top finding categories, frequency over time</span></div>
+<div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orgs/:orgId/analytics/usage</span><span class="endpoint-desc">— Token usage, cost by model, monthly trends</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 4 — HIGH-LEVEL DESIGN                                  -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<h3>System Architecture</h3>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 820 520" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:820px;height:auto;display:block;margin:0 auto;">
+  <style>
+    .box { stroke: #d97706; stroke-width: 1.5; rx: 8; }
+    .box-fill { fill: #451a03; }
+    .box-alt { fill: #1c1917; stroke: #a8a29e; stroke-width: 1; rx: 8; }
+    .label { fill: #fbbf24; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600; }
+    .sublabel { fill: #a8a29e; font-family: 'JetBrains Mono', monospace; font-size: 9px; }
+    .arrow { stroke: #a8a29e; stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrow-accent { stroke: #d97706; stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); }
+    .zone-label { fill: #57534e; font-family: Inter, sans-serif; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#a8a29e"/></marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#d97706"/></marker>
+  </defs>
+
+  <!-- VCS Tier -->
+  <text x="30" y="30" class="zone-label">VCS Providers</text>
+  <rect x="30" y="40" width="140" height="45" class="box box-alt"/>
+  <text x="100" y="58" class="label" text-anchor="middle">GitHub App</text>
+  <text x="100" y="73" class="sublabel" text-anchor="middle">Webhooks + API</text>
+
+  <rect x="190" y="40" width="140" height="45" class="box box-alt"/>
+  <text x="260" y="58" class="label" text-anchor="middle">GitLab</text>
+  <text x="260" y="73" class="sublabel" text-anchor="middle">Webhooks + API</text>
+
+  <!-- Edge -->
+  <text x="30" y="115" class="zone-label">Edge</text>
+  <rect x="30" y="125" width="300" height="45" class="box box-fill"/>
+  <text x="180" y="143" class="label" text-anchor="middle">Nginx</text>
+  <text x="180" y="158" class="sublabel" text-anchor="middle">Reverse Proxy + TLS</text>
+
+  <!-- Application -->
+  <text x="30" y="200" class="zone-label">Application</text>
+  <rect x="30" y="210" width="180" height="55" class="box box-fill"/>
+  <text x="120" y="232" class="label" text-anchor="middle">Go API Server</text>
+  <text x="120" y="247" class="sublabel" text-anchor="middle">REST + WebSocket + Webhooks</text>
+
+  <rect x="230" y="210" width="180" height="55" class="box box-fill"/>
+  <text x="320" y="232" class="label" text-anchor="middle">Review Orchestrator</text>
+  <text x="320" y="247" class="sublabel" text-anchor="middle">Pipeline coordinator</text>
+
+  <!-- NATS -->
+  <text x="450" y="115" class="zone-label">Messaging</text>
+  <rect x="450" y="125" width="340" height="70" class="box box-fill" style="stroke-width:2.5;"/>
+  <text x="620" y="148" class="label" text-anchor="middle" style="font-size:13px;">NATS JetStream</text>
+  <text x="620" y="164" class="sublabel" text-anchor="middle">Streams: webhooks · review.requests · review.results</text>
+  <text x="620" y="180" class="sublabel" text-anchor="middle">KV: review-state · Queue Groups · Request/Reply</text>
+
+  <!-- Workers -->
+  <text x="450" y="225" class="zone-label">Workers</text>
+  <rect x="450" y="235" width="150" height="55" class="box box-fill"/>
+  <text x="525" y="257" class="label" text-anchor="middle">LLM Worker ×N</text>
+  <text x="525" y="272" class="sublabel" text-anchor="middle">Queue group subscriber</text>
+
+  <rect x="620" y="235" width="170" height="55" class="box box-fill"/>
+  <text x="705" y="257" class="label" text-anchor="middle">Comment Poster</text>
+  <text x="705" y="272" class="sublabel" text-anchor="middle">GitHub/GitLab API</text>
+
+  <!-- External -->
+  <text x="450" y="320" class="zone-label">External</text>
+  <rect x="450" y="330" width="150" height="45" class="box box-alt"/>
+  <text x="525" y="348" class="label" text-anchor="middle">LLM API</text>
+  <text x="525" y="363" class="sublabel" text-anchor="middle">OpenAI / Anthropic</text>
+
+  <!-- Data Stores -->
+  <text x="30" y="310" class="zone-label">Data Stores</text>
+  <rect x="30" y="320" width="140" height="50" class="box box-fill"/>
+  <text x="100" y="340" class="label" text-anchor="middle">PostgreSQL</text>
+  <text x="100" y="355" class="sublabel" text-anchor="middle">Reviews, Rules, Analytics</text>
+
+  <rect x="190" y="320" width="140" height="50" class="box box-fill"/>
+  <text x="260" y="340" class="label" text-anchor="middle">Redis</text>
+  <text x="260" y="355" class="sublabel" text-anchor="middle">Rate limit, Cache</text>
+
+  <!-- Client -->
+  <text x="30" y="410" class="zone-label">Client</text>
+  <rect x="30" y="420" width="300" height="45" class="box box-alt"/>
+  <text x="180" y="438" class="label" text-anchor="middle">React Dashboard</text>
+  <text x="180" y="453" class="sublabel" text-anchor="middle">Review viewer + Analytics + Rule editor</text>
+
+  <!-- Arrows -->
+  <line x1="100" y1="85" x2="100" y2="125" class="arrow"/>
+  <line x1="260" y1="85" x2="260" y2="125" class="arrow"/>
+  <line x1="180" y1="170" x2="180" y2="210" class="arrow"/>
+  <line x1="210" y1="237" x2="230" y2="237" class="arrow"/>
+
+  <!-- API to NATS -->
+  <line x1="320" y1="210" x2="450" y2="160" class="arrow-accent"/>
+
+  <!-- NATS to workers -->
+  <line x1="525" y1="195" x2="525" y2="235" class="arrow-accent"/>
+  <line x1="705" y1="195" x2="705" y2="235" class="arrow-accent"/>
+
+  <!-- Worker to LLM -->
+  <line x1="525" y1="290" x2="525" y2="330" class="arrow"/>
+
+  <!-- Worker back to NATS -->
+  <path d="M 600 262 L 620 262 L 620 195" class="arrow"/>
+
+  <!-- API to data stores -->
+  <line x1="100" y1="265" x2="100" y2="320" class="arrow"/>
+  <line x1="210" y1="260" x2="260" y2="320" class="arrow"/>
+
+  <!-- Client to Nginx -->
+  <line x1="180" y1="420" x2="180" y2="170" class="arrow"/>
+</svg>
+</div>
+
+<h3>Component Views</h3>
+
+<!-- 4.1 Review Pipeline -->
+<div class="dd-section">
+<h3 id="hld-pipeline">4.1 Review Pipeline — Component View</h3>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:780px;height:auto;display:block;margin:0 auto;">
+  <style>
+    .box { stroke: #d97706; stroke-width: 1.5; rx: 6; }
+    .box-fill { fill: #451a03; }
+    .label { fill: #fbbf24; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; }
+    .sublabel { fill: #a8a29e; font-family: 'JetBrains Mono', monospace; font-size: 8px; }
+    .arrow { stroke: #a8a29e; stroke-width: 1; fill: none; marker-end: url(#ah2); }
+    .arrow-accent { stroke: #d97706; stroke-width: 1.5; fill: none; marker-end: url(#ah2a); }
+    .step { fill: #fbbf24; font-family: 'Fraunces', serif; font-size: 14px; font-weight: 700; }
+  </style>
+  <defs>
+    <marker id="ah2" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#a8a29e"/></marker>
+    <marker id="ah2a" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#d97706"/></marker>
+  </defs>
+
+  <text x="20" y="25" class="step">1</text>
+  <rect x="40" y="10" width="100" height="40" class="box box-fill"/>
+  <text x="90" y="30" class="label" text-anchor="middle">Webhook</text>
+  <text x="90" y="42" class="sublabel" text-anchor="middle">PR event</text>
+
+  <line x1="140" y1="30" x2="160" y2="30" class="arrow-accent"/>
+
+  <text x="162" y="25" class="step">2</text>
+  <rect x="180" y="10" width="100" height="40" class="box box-fill"/>
+  <text x="230" y="30" class="label" text-anchor="middle">NATS Stream</text>
+  <text x="230" y="42" class="sublabel" text-anchor="middle">webhooks.{org}</text>
+
+  <line x1="280" y1="30" x2="300" y2="30" class="arrow-accent"/>
+
+  <text x="302" y="25" class="step">3</text>
+  <rect x="320" y="10" width="120" height="40" class="box box-fill"/>
+  <text x="380" y="30" class="label" text-anchor="middle">Orchestrator</text>
+  <text x="380" y="42" class="sublabel" text-anchor="middle">Fetch diff + chunk</text>
+
+  <line x1="380" y1="50" x2="380" y2="80" class="arrow-accent"/>
+
+  <text x="302" y="98" class="step">4</text>
+  <rect x="320" y="85" width="120" height="40" class="box box-fill"/>
+  <text x="380" y="105" class="label" text-anchor="middle">NATS Request</text>
+  <text x="380" y="117" class="sublabel" text-anchor="middle">llm.review.request</text>
+
+  <!-- Fan out to workers -->
+  <line x1="380" y1="125" x2="200" y2="170" class="arrow-accent"/>
+  <line x1="380" y1="125" x2="380" y2="170" class="arrow-accent"/>
+  <line x1="380" y1="125" x2="560" y2="170" class="arrow-accent"/>
+
+  <text x="135" y="188" class="step">5</text>
+  <rect x="150" y="175" width="100" height="40" class="box box-fill"/>
+  <text x="200" y="193" class="label" text-anchor="middle">LLM Worker 1</text>
+  <text x="200" y="205" class="sublabel" text-anchor="middle">Queue group</text>
+
+  <rect x="330" y="175" width="100" height="40" class="box box-fill"/>
+  <text x="380" y="193" class="label" text-anchor="middle">LLM Worker 2</text>
+  <text x="380" y="205" class="sublabel" text-anchor="middle">Queue group</text>
+
+  <rect x="510" y="175" width="100" height="40" class="box box-fill"/>
+  <text x="560" y="193" class="label" text-anchor="middle">LLM Worker N</text>
+  <text x="560" y="205" class="sublabel" text-anchor="middle">Queue group</text>
+
+  <!-- Results back -->
+  <line x1="200" y1="215" x2="380" y2="240" class="arrow"/>
+  <line x1="380" y1="215" x2="380" y2="240" class="arrow"/>
+  <line x1="560" y1="215" x2="380" y2="240" class="arrow"/>
+
+  <text x="302" y="258" class="step">6</text>
+  <rect x="320" y="245" width="120" height="30" class="box box-fill"/>
+  <text x="380" y="264" class="label" text-anchor="middle">Synthesize + Post</text>
+
+  <line x1="440" y1="260" x2="560" y2="260" class="arrow-accent"/>
+
+  <text x="562" y="258" class="step">7</text>
+  <rect x="580" y="245" width="140" height="30" class="box box-fill"/>
+  <text x="650" y="264" class="label" text-anchor="middle">GitHub PR Review</text>
+</svg>
+</div>
+</div>
+
+<!-- 4.2 Diff Analysis -->
+<div class="dd-section">
+<h3 id="hld-diff">4.2 Diff Analysis &amp; Context — Component View</h3>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;height:auto;display:block;margin:0 auto;">
+  <style>
+    .box { stroke: #d97706; stroke-width: 1.5; rx: 6; }
+    .box-fill { fill: #451a03; }
+    .box-alt { fill: #1c1917; stroke: #a8a29e; stroke-width: 1; rx: 6; }
+    .label { fill: #fbbf24; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; }
+    .sublabel { fill: #a8a29e; font-family: 'JetBrains Mono', monospace; font-size: 8px; }
+    .arrow { stroke: #a8a29e; stroke-width: 1; fill: none; marker-end: url(#ah3); }
+  </style>
+  <defs>
+    <marker id="ah3" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#a8a29e"/></marker>
+  </defs>
+
+  <rect x="10" y="30" width="110" height="40" class="box box-alt"/>
+  <text x="65" y="48" class="label" text-anchor="middle">GitHub API</text>
+  <text x="65" y="60" class="sublabel" text-anchor="middle">GET /pulls/:id</text>
+
+  <line x1="120" y1="50" x2="140" y2="50" class="arrow"/>
+
+  <rect x="140" y="30" width="110" height="40" class="box box-fill"/>
+  <text x="195" y="48" class="label" text-anchor="middle">Diff Parser</text>
+  <text x="195" y="60" class="sublabel" text-anchor="middle">Unified diff → hunks</text>
+
+  <line x1="250" y1="50" x2="270" y2="50" class="arrow"/>
+
+  <rect x="270" y="30" width="120" height="40" class="box box-fill"/>
+  <text x="330" y="48" class="label" text-anchor="middle">Semantic Chunker</text>
+  <text x="330" y="60" class="sublabel" text-anchor="middle">func/class boundaries</text>
+
+  <line x1="390" y1="50" x2="410" y2="50" class="arrow"/>
+
+  <rect x="410" y="10" width="130" height="80" class="box box-fill"/>
+  <text x="475" y="30" class="label" text-anchor="middle">Context Enricher</text>
+  <text x="475" y="45" class="sublabel" text-anchor="middle">+ surrounding code</text>
+  <text x="475" y="57" class="sublabel" text-anchor="middle">+ file history</text>
+  <text x="475" y="69" class="sublabel" text-anchor="middle">+ import graph</text>
+  <text x="475" y="81" class="sublabel" text-anchor="middle">+ team rules</text>
+
+  <line x1="540" y1="50" x2="560" y2="50" class="arrow"/>
+
+  <rect x="560" y="30" width="120" height="40" class="box box-fill"/>
+  <text x="620" y="48" class="label" text-anchor="middle">Prompt Builder</text>
+  <text x="620" y="60" class="sublabel" text-anchor="middle">diff + context + rules</text>
+
+  <!-- Rules DB -->
+  <rect x="410" y="120" width="130" height="35" class="box box-alt"/>
+  <text x="475" y="140" class="label" text-anchor="middle">ReviewRule DB</text>
+  <text x="475" y="152" class="sublabel" text-anchor="middle">Pattern matching</text>
+  <line x1="475" y1="90" x2="475" y2="120" class="arrow"/>
+
+  <rect x="560" y="120" width="120" height="35" class="box box-alt"/>
+  <text x="620" y="140" class="label" text-anchor="middle">Past Reviews</text>
+  <text x="620" y="152" class="sublabel" text-anchor="middle">Few-shot examples</text>
+  <line x1="620" y1="70" x2="620" y2="120" class="arrow"/>
+</svg>
+</div>
+</div>
+
+<!-- 4.3 Feedback & Learning -->
+<div class="dd-section">
+<h3 id="hld-feedback">4.3 Feedback &amp; Learning — Component View</h3>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 650 180" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:650px;height:auto;display:block;margin:0 auto;">
+  <style>
+    .box { stroke: #d97706; stroke-width: 1.5; rx: 6; }
+    .box-fill { fill: #451a03; }
+    .box-alt { fill: #1c1917; stroke: #a8a29e; stroke-width: 1; rx: 6; }
+    .label { fill: #fbbf24; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; }
+    .sublabel { fill: #a8a29e; font-family: 'JetBrains Mono', monospace; font-size: 8px; }
+    .arrow { stroke: #a8a29e; stroke-width: 1; fill: none; marker-end: url(#ah4); }
+  </style>
+  <defs>
+    <marker id="ah4" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#a8a29e"/></marker>
+  </defs>
+
+  <rect x="10" y="30" width="120" height="50" class="box box-alt"/>
+  <text x="70" y="48" class="label" text-anchor="middle">GitHub Events</text>
+  <text x="70" y="60" class="sublabel" text-anchor="middle">Resolve / Dismiss</text>
+  <text x="70" y="72" class="sublabel" text-anchor="middle">Reaction / Reply</text>
+
+  <line x1="130" y1="55" x2="150" y2="55" class="arrow"/>
+
+  <rect x="150" y="30" width="120" height="50" class="box box-fill"/>
+  <text x="210" y="48" class="label" text-anchor="middle">NATS Stream</text>
+  <text x="210" y="60" class="sublabel" text-anchor="middle">feedback.{org}.{review}</text>
+
+  <line x1="270" y1="55" x2="290" y2="55" class="arrow"/>
+
+  <rect x="290" y="30" width="140" height="50" class="box box-fill"/>
+  <text x="360" y="48" class="label" text-anchor="middle">Feedback Consumer</text>
+  <text x="360" y="60" class="sublabel" text-anchor="middle">Classify signal type</text>
+  <text x="360" y="72" class="sublabel" text-anchor="middle">Update accuracy stats</text>
+
+  <line x1="430" y1="55" x2="460" y2="55" class="arrow"/>
+
+  <rect x="460" y="20" width="160" height="70" class="box box-fill"/>
+  <text x="540" y="38" class="label" text-anchor="middle">Learning Engine</text>
+  <text x="540" y="53" class="sublabel" text-anchor="middle">Per-category accuracy</text>
+  <text x="540" y="65" class="sublabel" text-anchor="middle">Severity adjustment</text>
+  <text x="540" y="77" class="sublabel" text-anchor="middle">Few-shot selection</text>
+
+  <!-- Output to prompt builder -->
+  <rect x="460" y="120" width="160" height="35" class="box box-fill"/>
+  <text x="540" y="140" class="label" text-anchor="middle">Prompt Tuning</text>
+  <text x="540" y="150" class="sublabel" text-anchor="middle">Updated few-shots + thresholds</text>
+  <line x1="540" y1="90" x2="540" y2="120" class="arrow"/>
+</svg>
+</div>
+</div>
+
+<!-- 4.4 Analytics -->
+<div class="dd-section">
+<h3 id="hld-analytics">4.4 Analytics &amp; Configuration — Component View</h3>
+
+<div class="arch-diagram">
+<svg viewBox="0 0 650 160" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:650px;height:auto;display:block;margin:0 auto;">
+  <style>
+    .box { stroke: #d97706; stroke-width: 1.5; rx: 6; }
+    .box-fill { fill: #451a03; }
+    .box-alt { fill: #1c1917; stroke: #a8a29e; stroke-width: 1; rx: 6; }
+    .label { fill: #fbbf24; font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; }
+    .sublabel { fill: #a8a29e; font-family: 'JetBrains Mono', monospace; font-size: 8px; }
+    .arrow { stroke: #a8a29e; stroke-width: 1; fill: none; marker-end: url(#ah5); }
+  </style>
+  <defs>
+    <marker id="ah5" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="#a8a29e"/></marker>
+  </defs>
+
+  <rect x="10" y="30" width="120" height="40" class="box box-alt"/>
+  <text x="70" y="48" class="label" text-anchor="middle">React Dashboard</text>
+  <text x="70" y="60" class="sublabel" text-anchor="middle">Charts + Config UI</text>
+
+  <line x1="130" y1="50" x2="160" y2="50" class="arrow"/>
+
+  <rect x="160" y="30" width="120" height="40" class="box box-fill"/>
+  <text x="220" y="48" class="label" text-anchor="middle">Analytics API</text>
+  <text x="220" y="60" class="sublabel" text-anchor="middle">Aggregation queries</text>
+
+  <line x1="280" y1="50" x2="310" y2="30" class="arrow"/>
+  <line x1="280" y1="50" x2="310" y2="70" class="arrow"/>
+  <line x1="280" y1="50" x2="310" y2="110" class="arrow"/>
+
+  <rect x="310" y="10" width="140" height="35" class="box box-fill"/>
+  <text x="380" y="28" class="label" text-anchor="middle">ReviewComment</text>
+  <text x="380" y="40" class="sublabel" text-anchor="middle">Category + severity stats</text>
+
+  <rect x="310" y="55" width="140" height="35" class="box box-fill"/>
+  <text x="380" y="73" class="label" text-anchor="middle">FeedbackSignal</text>
+  <text x="380" y="85" class="sublabel" text-anchor="middle">Accuracy over time</text>
+
+  <rect x="310" y="100" width="140" height="35" class="box box-fill"/>
+  <text x="380" y="118" class="label" text-anchor="middle">LLMUsageLog</text>
+  <text x="380" y="130" class="sublabel" text-anchor="middle">Token cost breakdown</text>
+</svg>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 5 — FR DEEP DIVES                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. FR Deep Dives</h2>
+
+<p>Each deep dive shows how one functional requirement flows through the system end-to-end, from trigger through NATS messaging to data persistence and client notification.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-nats" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">NATS JetStream Pipeline</span><br><span class="dd-desc">Request/reply, queue groups, KV store, subject wildcards</span></span>
+  </a>
+  <a href="#dd-diff" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Diff Analysis &amp; Context</span><br><span class="dd-desc">Semantic chunking, context enrichment, prompt construction</span></span>
+  </a>
+  <a href="#dd-synthesis" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Review Synthesis &amp; Posting</span><br><span class="dd-desc">Deduplication, PR summary, inline comments, incremental review</span></span>
+  </a>
+  <a href="#dd-feedback" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Feedback &amp; Rules Engine</span><br><span class="dd-desc">Signal tracking, learning, pattern rules, severity adaptation</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Hexagonal layout, file tree, dependencies</span></span>
+  </a>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 5.1 NATS JETSTREAM                                               -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="dd-nats">5.1 NATS JetStream for Review Pipeline Orchestration</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Review Pipeline &amp; LLM Orchestration — webhook-triggered fan-out/fan-in through NATS</li>
+    <li><span class="tag-nfr">NFR</span> Reliability — JetStream persistence, exactly-once delivery, dead letter subjects</li>
+    <li><span class="tag-nfr">NFR</span> Scalability — queue groups for horizontal LLM worker scaling</li>
+  </ul>
+</div>
+
+<h4>NATS Architecture</h4>
+
+<p>NATS is a single binary (3–15 MB) that provides pub/sub, persistent streaming (JetStream), key-value store, and object store in one process. Clients connect via TCP with automatic reconnection. For production, a 3-node RAFT cluster provides JetStream replication — but a single node is sufficient for local development and handles millions of messages per second.</p>
+
+<h4>JetStream Streams and Subjects</h4>
+
+<p>Three streams handle the entire review pipeline:</p>
+
+<pre>
+Stream: WEBHOOKS
+  Subjects: webhooks.{org_id}.{provider}
+  Retention: WorkQueue (each message processed exactly once)
+  MaxAge: 24h
+  Storage: File
+  Replicas: 3 (production) / 1 (dev)
+
+Stream: REVIEW_PIPELINE
+  Subjects: reviews.request.{org_id}
+            reviews.result.{review_id}
+            reviews.chunk.{review_id}.{chunk_index}
+  Retention: Limits (keep last 7 days for replay)
+  MaxAge: 7d
+  Storage: File
+
+Stream: FEEDBACK
+  Subjects: feedback.{org_id}.{review_id}
+  Retention: Limits (keep 30 days for learning)
+  MaxAge: 30d
+  Storage: File</pre>
+
+<h4>Request/Reply for LLM Review — The Core Pattern</h4>
+
+<p>NATS request/reply is a first-class messaging pattern: the sender publishes a message and blocks until a reply arrives on an auto-generated inbox subject. This is exactly the pattern for chunk review — send a code chunk, get a review back.</p>
+
+<pre>
+// ─── Types ───────────────────────────────────────────
+
+type ChunkReviewRequest struct {
+    ReviewID    string   `json:"review_id"`
+    ChunkIndex  int      `json:"chunk_index"`
+    FilePath    string   `json:"file_path"`
+    Language    string   `json:"language"`
+    DiffContent string   `json:"diff_content"`
+    FileContext string   `json:"file_context"`
+    Rules       []Rule   `json:"rules"`
+    FewShots    []string `json:"few_shots"`
+}
+
+type ChunkReviewResult struct {
+    ReviewID   string    `json:"review_id"`
+    ChunkIndex int       `json:"chunk_index"`
+    Comments   []Comment `json:"comments"`
+    TokensUsed int       `json:"tokens_used"`
+    LatencyMs  int       `json:"latency_ms"`
+    Model      string    `json:"model"`
+}
+
+// ─── Orchestrator: fan-out chunks to LLM workers ────
+
+func (o *Orchestrator) reviewChunks(ctx context.Context, reviewID string,
+    chunks []Chunk, rules []Rule, fewShots []string) ([]ChunkReviewResult, error) {
+
+    var (
+        mu      sync.Mutex
+        results = make([]ChunkReviewResult, len(chunks))
+        g       errgroup.Group
+    )
+
+    for i, chunk := range chunks {
+        i, chunk := i, chunk
+        g.Go(func() error {
+            req := ChunkReviewRequest{
+                ReviewID:    reviewID,
+                ChunkIndex:  i,
+                FilePath:    chunk.FilePath,
+                Language:    chunk.Language,
+                DiffContent: chunk.Diff,
+                FileContext: chunk.Context,
+                Rules:       rules,
+                FewShots:    fewShots,
+            }
+            data, _ := json.Marshal(req)
+
+            // NATS Request with 90s timeout
+            // Routes to ANY available worker in the "llm-reviewers" queue group
+            msg, err := o.nc.Request("llm.review.request", data, 90*time.Second)
+            if err != nil {
+                return fmt.Errorf("chunk %d: %w", i, err)
+            }
+
+            var result ChunkReviewResult
+            if err := json.Unmarshal(msg.Data, &result); err != nil {
+                return fmt.Errorf("chunk %d unmarshal: %w", i, err)
+            }
+
+            mu.Lock()
+            results[i] = result
+            mu.Unlock()
+
+            // Update progress in NATS KV
+            o.updateProgress(reviewID, i+1, len(chunks))
+            return nil
+        })
+    }
+
+    if err := g.Wait(); err != nil {
+        return nil, err
+    }
+    return results, nil
+}</pre>
+
+<h4>Queue Groups for Worker Load Balancing</h4>
+
+<p>When multiple LLM workers subscribe to the same subject with the same queue group name, NATS distributes each message to exactly one worker in the group. Workers that are busy processing an LLM call don't receive new messages until they reply — natural backpressure without any configuration.</p>
+
+<pre>
+// ─── LLM Worker: subscribe to queue group ───────────
+
+func (w *LLMWorker) Start() error {
+    // "llm-reviewers" is the queue group name
+    // NATS distributes requests evenly across all workers in this group
+    _, err := w.nc.QueueSubscribe("llm.review.request", "llm-reviewers",
+        func(msg *nats.Msg) {
+            var req ChunkReviewRequest
+            if err := json.Unmarshal(msg.Data, &req); err != nil {
+                w.replyError(msg, err)
+                return
+            }
+
+            // Build LLM prompt from chunk + context + rules
+            prompt := w.buildPrompt(req)
+
+            // Call LLM API (OpenAI / Anthropic) with retry
+            llmResp, err := w.callLLM(prompt, req.Language)
+            if err != nil {
+                w.replyError(msg, err)
+                return
+            }
+
+            // Parse structured review comments from LLM response
+            comments := w.parseComments(llmResp, req.FilePath)
+
+            result := ChunkReviewResult{
+                ReviewID:   req.ReviewID,
+                ChunkIndex: req.ChunkIndex,
+                Comments:   comments,
+                TokensUsed: llmResp.Usage.TotalTokens,
+                LatencyMs:  llmResp.LatencyMs,
+                Model:      llmResp.Model,
+            }
+
+            data, _ := json.Marshal(result)
+
+            // Reply to the orchestrator's inbox
+            msg.Respond(data)
+
+            // Also publish to results stream for persistence and replay
+            w.js.Publish(
+                fmt.Sprintf("reviews.result.%s", req.ReviewID),
+                data,
+            )
+        },
+    )
+    return err
+}</pre>
+
+<h4>JetStream Key-Value Store for Review Progress</h4>
+
+<p>NATS JetStream includes a built-in distributed KV store. Each review's progress is tracked as a KV entry that the WebSocket handler watches for real-time updates — no separate Redis or database polling needed for this specific use case.</p>
+
+<pre>
+// ─── KV Store setup ─────────────────────────────────
+
+kv, _ := js.CreateKeyValue(&nats.KeyValueConfig{
+    Bucket:  "review-state",
+    TTL:     24 * time.Hour,
+    Storage: nats.MemoryStorage,  // fast, ephemeral — progress is transient
+})
+
+// ─── Orchestrator updates progress ──────────────────
+
+type ReviewState struct {
+    Status          string `json:"status"`
+    ChunksTotal     int    `json:"chunks_total"`
+    ChunksCompleted int    `json:"chunks_completed"`
+    CommentsFound   int    `json:"comments_found"`
+}
+
+func (o *Orchestrator) updateProgress(reviewID string, completed, total int) {
+    state := ReviewState{
+        Status:          "reviewing",
+        ChunksTotal:     total,
+        ChunksCompleted: completed,
+    }
+    data, _ := json.Marshal(state)
+    o.kv.Put(fmt.Sprintf("review:%s", reviewID), data)
+}
+
+// ─── WebSocket handler watches KV for real-time updates ──
+
+func (h *Handler) handleReviewProgress(w http.ResponseWriter, r *http.Request) {
+    reviewID := chi.URLParam(r, "reviewId")
+    conn, _ := upgrader.Upgrade(w, r, nil)
+    defer conn.Close()
+
+    watcher, _ := h.kv.Watch(fmt.Sprintf("review:%s", reviewID))
+    defer watcher.Stop()
+
+    for entry := range watcher.Updates() {
+        if entry == nil {
+            continue
+        }
+        conn.WriteMessage(websocket.TextMessage, entry.Value())
+    }
+}</pre>
+
+<h4>Subject Wildcards for Multi-Tenant Routing</h4>
+
+<p>NATS subjects form a hierarchy separated by dots. Two wildcards enable powerful routing:</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Pattern</th><th>Matches</th><th>Use Case</th></tr></thead>
+  <tbody>
+    <tr><td><code>reviews.request.org123</code></td><td>Exact subject</td><td>All review requests for org 123</td></tr>
+    <tr><td><code>reviews.result.*</code></td><td><code>*</code> matches one token</td><td>All results (any review ID)</td></tr>
+    <tr><td><code>reviews.&gt;</code></td><td><code>&gt;</code> matches all remaining tokens</td><td>All review pipeline events across all orgs</td></tr>
+    <tr><td><code>feedback.org123.&gt;</code></td><td>Partial wildcard</td><td>All feedback for org 123</td></tr>
+    <tr><td><code>webhooks.*.github</code></td><td>Single-token wildcard</td><td>All GitHub webhooks (any org)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Monitoring subscribes to <code>reviews.&gt;</code> to observe all review activity. Per-org analytics filter with <code>reviews.*.org123.&gt;</code>. This hierarchical routing replaces the need for separate Kafka topics per org.</p>
+
+<h4>Comparison: NATS JetStream vs Alternatives</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Aspect</th><th>NATS JetStream</th><th>Kafka</th><th>RabbitMQ</th><th>Redis Streams</th></tr></thead>
+  <tbody>
+    <tr><td>Architecture</td><td>Single binary (3–15 MB)</td><td>Broker cluster + KRaft</td><td>Broker + Erlang VM</td><td>Redis server</td></tr>
+    <tr><td>Request/Reply</td><td>First-class pattern</td><td>Not built-in (needs RPC)</td><td>RPC plugin</td><td>Manual implementation</td></tr>
+    <tr><td>Queue Groups</td><td>Built-in load balancing</td><td>Consumer groups</td><td>Competing consumers</td><td>Consumer groups</td></tr>
+    <tr><td>Key-Value Store</td><td>Built-in (JetStream KV)</td><td>Not included (KTable)</td><td>Not included</td><td>Native (but separate)</td></tr>
+    <tr><td>Object Store</td><td>Built-in (JetStream)</td><td>Not included</td><td>Not included</td><td>Not included</td></tr>
+    <tr><td>Subject Wildcards</td><td><code>*</code> + <code>&gt;</code></td><td>Topic-only</td><td>Routing keys + exchanges</td><td>Not supported</td></tr>
+    <tr><td>Operational complexity</td><td>Very low (single binary)</td><td>High (multi-service)</td><td>Medium</td><td>Low</td></tr>
+    <tr><td>Throughput</td><td>~15M msgs/sec</td><td>~2M msgs/sec</td><td>~50K msgs/sec</td><td>~1M msgs/sec</td></tr>
+    <tr><td>Exactly-once</td><td>JetStream double-ack</td><td>Transactions</td><td>Publisher confirms</td><td>XACK</td></tr>
+    <tr><td>Best for</td><td>Microservices, request/reply</td><td>Event streaming, log agg</td><td>Task queues, routing</td><td>Simple streams</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><b>Why NATS JetStream for CodeRabbit (not Kafka):</b> The review pipeline is fundamentally request/reply — send a code chunk, get a review back. NATS's first-class request/reply pattern eliminates the need for a separate RPC framework (gRPC, HTTP calls between services). Queue groups provide natural load balancing with backpressure — slow LLM workers automatically receive fewer requests without any configuration. The built-in KV store tracks review progress without an additional service. Subject wildcards enable elegant multi-tenant routing without creating separate topics per org. And NATS runs as a single 15 MB binary vs Kafka's multi-service deployment. <b>Tradeoff:</b> Kafka has stronger ordering guarantees and is better for event sourcing/replay; NATS trades strict ordering for lower latency and simpler operations.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 5.2 DIFF ANALYSIS                                                 -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="dd-diff">5.2 Diff Analysis &amp; Context Enrichment</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Diff Analysis &amp; Context Enrichment — parse diffs, enrich with code context, build LLM prompts</li>
+    <li><span class="tag-nfr">NFR</span> Performance — semantic chunking keeps each LLM call within context window limits</li>
+  </ul>
+</div>
+
+<h4>Diff Parsing Pipeline</h4>
+
+<p>When a webhook arrives for a PR event (opened, synchronize), the orchestrator fetches the diff from the GitHub API and parses it through three stages:</p>
+
+<pre>
+// Stage 1: Fetch raw diff from GitHub API
+// GET /repos/{owner}/{repo}/pulls/{number}/files
+// Returns array of: { filename, status, additions, deletions, patch }
+
+files, _, err := client.PullRequests.ListFiles(ctx, owner, repo, prNumber,
+    &github.ListOptions{PerPage: 100})
+
+// Stage 2: Parse unified diff into structured hunks
+type FileDiff struct {
+    Path       string
+    Status     string   // added, modified, removed, renamed
+    Language   string   // detected from extension
+    Additions  int
+    Deletions  int
+    Hunks      []Hunk
+}
+
+type Hunk struct {
+    StartLineOld int
+    StartLineNew int
+    Lines        []DiffLine
+}
+
+type DiffLine struct {
+    Type    string // add, remove, context
+    Content string
+    LineNum int    // line number in new file
+}
+
+// Stage 3: Semantic chunking by function/class boundaries
+chunks := semanticChunk(fileDiff)</pre>
+
+<h4>Semantic Chunking Strategy</h4>
+
+<p>LLMs produce better reviews when they focus on a logical unit of code (a function, a class, a block) rather than an arbitrary 100-line slice. The chunker uses language-aware boundary detection:</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Language</th><th>Boundary Pattern</th><th>Example</th></tr></thead>
+  <tbody>
+    <tr><td>Go</td><td><code>^func\s</code> at start of line</td><td>Split at each function definition</td></tr>
+    <tr><td>Python</td><td><code>^(class|def)\s</code> at start of line</td><td>Split at class/function definitions</td></tr>
+    <tr><td>JavaScript/TS</td><td><code>^(export\s+)?(function|class|const\s+\w+\s*=\s*(\(|async))</code></td><td>Split at top-level declarations</td></tr>
+    <tr><td>Java/Kotlin</td><td><code>^\s*(public|private|protected)?\s*(class|interface|fun|void|static)</code></td><td>Split at class/method definitions</td></tr>
+    <tr><td>Fallback</td><td>Blank line between non-indented blocks</td><td>Split at paragraph breaks in code</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+func semanticChunk(file FileDiff) []Chunk {
+    // Small files: single chunk (no splitting needed)
+    if file.Additions + file.Deletions < 200 {
+        return []Chunk{{
+            FilePath:  file.Path,
+            Language:  file.Language,
+            Diff:      renderDiff(file.Hunks),
+            StartLine: file.Hunks[0].StartLineNew,
+            EndLine:   lastLine(file.Hunks),
+        }}
+    }
+
+    // Large files: split at function/class boundaries
+    boundaries := detectBoundaries(file.Path, file.Language)
+    var chunks []Chunk
+
+    for _, hunkGroup := range groupByBoundary(file.Hunks, boundaries) {
+        chunks = append(chunks, Chunk{
+            FilePath:  file.Path,
+            Language:  file.Language,
+            Diff:      renderDiff(hunkGroup),
+            StartLine: hunkGroup[0].StartLineNew,
+            EndLine:   lastLine(hunkGroup),
+        })
+    }
+    return chunks
+}</pre>
+
+<h4>Context Enrichment</h4>
+
+<p>Each chunk receives four layers of context before being sent to the LLM:</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Context Layer</th><th>Source</th><th>Content</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td>Surrounding code</td><td>GitHub API (file content at HEAD)</td><td>20 lines before/after the diff</td><td>LLM understands what the changed code integrates with</td></tr>
+    <tr><td>File history</td><td>GitHub API (<code>GET /commits?path=file</code>)</td><td>Last 5 commit messages for this file</td><td>LLM understands the trajectory of changes</td></tr>
+    <tr><td>Import graph</td><td>Parsed from file content</td><td>List of imported packages/modules</td><td>LLM knows which dependencies are in play</td></tr>
+    <tr><td>Team rules</td><td>PostgreSQL ReviewRule table</td><td>Active rules matching this file type</td><td>LLM applies org-specific standards</td></tr>
+    <tr><td>Past reviews</td><td>PostgreSQL ReviewComment table</td><td>Useful comments from past reviews of this file</td><td>Few-shot examples improve review quality</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>LLM Prompt Construction</h4>
+
+<pre>
+func (w *LLMWorker) buildPrompt(req ChunkReviewRequest) string {
+    return fmt.Sprintf(`You are an expert code reviewer for a %s codebase.
+
+## File: %s (lines %d–%d)
+
+## Surrounding Context:
+%s
+
+## Diff to Review:
+%s
+
+## Team Review Rules:
+%s
+
+## Examples of Useful Past Reviews:
+%s
+
+## Instructions:
+Review the DIFF above. For each issue found, respond in JSON:
+[
+  {
+    "line_start": 42,
+    "line_end": 42,
+    "category": "bug|security|performance|style|suggestion|question",
+    "severity": "critical|warning|suggestion|info",
+    "body": "Explanation with code suggestion if applicable"
+  }
+]
+
+RULES:
+- Only comment on lines that are part of the diff (changed/added lines)
+- Focus on: correctness, security, performance, and team rules
+- Be specific — reference variable names, function calls, concrete values
+- If a code suggestion applies, use markdown code block in body
+- Return empty array [] if the code looks good
+- Maximum %d comments per chunk`,
+        req.Language, req.FilePath, chunk.StartLine, chunk.EndLine,
+        req.FileContext, req.DiffContent,
+        formatRules(req.Rules), formatFewShots(req.FewShots),
+        maxCommentsPerChunk)
+}</pre>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 5.3 REVIEW SYNTHESIS                                              -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="dd-synthesis">5.3 Review Synthesis &amp; Posting</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Review Pipeline — collect chunk reviews, synthesize PR summary, post inline comments</li>
+    <li><span class="tag-fr">FR</span> Diff Analysis — incremental review when PR is updated</li>
+  </ul>
+</div>
+
+<h4>Review Assembly Pipeline</h4>
+
+<p>After all chunks are reviewed, the orchestrator assembles the final review:</p>
+
+<pre>
+func (o *Orchestrator) assembleReview(reviewID string,
+    chunkResults []ChunkReviewResult) (*FinalReview, error) {
+
+    // 1. Collect all comments from all chunks
+    var allComments []ReviewComment
+    for _, result := range chunkResults {
+        allComments = append(allComments, result.Comments...)
+    }
+
+    // 2. Deduplicate: same issue on adjacent lines → merge
+    deduped := deduplicateComments(allComments)
+
+    // 3. Apply severity filter from review profile
+    filtered := filterBySeverity(deduped, o.profile.SeverityThreshold)
+
+    // 4. Cap at max comments per PR (avoid overwhelming the developer)
+    if len(filtered) > o.profile.MaxCommentsPerPR {
+        // Keep highest severity first
+        sort.Slice(filtered, func(i, j int) bool {
+            return severityRank(filtered[i].Severity) >
+                   severityRank(filtered[j].Severity)
+        })
+        filtered = filtered[:o.profile.MaxCommentsPerPR]
+    }
+
+    // 5. Generate PR summary via LLM
+    summary := o.generateSummary(chunkResults, filtered)
+
+    return &FinalReview{
+        Summary:  summary,
+        Comments: filtered,
+    }, nil
+}</pre>
+
+<h4>PR Summary Generation</h4>
+
+<p>The summary is a separate LLM call that summarizes all changes and findings:</p>
+
+<pre>
+## CodeRabbit Review Summary
+
+This PR migrates the payment service to the new Stripe SDK v3.
+
+**Key Changes:**
+- Updated `stripe-go` from v2 to v3 across 3 files
+- Added idempotency keys to all payment operations
+- Removed deprecated webhook handler
+
+**Review Findings:**
+- 🔴 **1 critical:** Missing error handling in refund flow (`payment.go:145`)
+- 🟡 **2 warnings:** Potential race condition in concurrent charge creation
+- 💡 **3 suggestions:** Code style improvements
+
+**Files Reviewed:** 8 of 8 changed files
+**Time:** 2m 14s | **Tokens:** 42,300</pre>
+
+<h4>Posting to GitHub</h4>
+
+<p>The comment poster uses the GitHub Pull Request Review API to post the summary and all inline comments as a single review submission:</p>
+
+<pre>
+func (p *Poster) postReview(ctx context.Context, review *FinalReview,
+    pr *PullRequest) error {
+
+    // Build GitHub review comments
+    var ghComments []*github.DraftReviewComment
+    for _, c := range review.Comments {
+        ghComments = append(ghComments, &github.DraftReviewComment{
+            Path: github.String(c.FilePath),
+            Line: github.Int(c.LineEnd),      // anchor line
+            Side: github.String("RIGHT"),      // new file side
+            Body: github.String(formatComment(c)),
+        })
+    }
+
+    // Submit as a single review (atomic — all comments appear together)
+    _, _, err := p.client.PullRequests.CreateReview(ctx, owner, repo, prNumber,
+        &github.PullRequestReviewRequest{
+            Body:     github.String(review.Summary),
+            Event:    github.String("COMMENT"),
+            Comments: ghComments,
+        },
+    )
+    return err
+}</pre>
+
+<h4>Incremental Review on PR Update</h4>
+
+<p>When a PR receives new commits (the <code>synchronize</code> webhook event), only changed files are re-reviewed:</p>
+
+<pre>
+func (o *Orchestrator) incrementalReview(ctx context.Context,
+    pr *PullRequest, prevSHA, newSHA string) error {
+
+    // 1. Compare commits to find which files changed since last review
+    comparison, _, _ := o.ghClient.Repositories.CompareCommits(ctx,
+        owner, repo, prevSHA, newSHA, nil)
+
+    changedFiles := make(map[string]bool)
+    for _, f := range comparison.Files {
+        changedFiles[f.GetFilename()] = true
+    }
+
+    // 2. Fetch new diff and chunk only the changed files
+    newChunks := o.chunkChangedFiles(ctx, pr, changedFiles)
+
+    // 3. Review only new/changed chunks
+    results, _ := o.reviewChunks(ctx, reviewID, newChunks, rules, fewShots)
+
+    // 4. Preserve resolved/dismissed comments from previous review
+    // 5. Post "Updated review" with delta
+    return o.postIncrementalUpdate(ctx, pr, results, changedFiles)
+}</pre>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 5.4 FEEDBACK & RULES ENGINE                                       -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="dd-feedback">5.4 Feedback Learning &amp; Rules Engine</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Feedback Learning &amp; Rules Engine — adapt review quality per team</li>
+    <li><span class="tag-nfr">NFR</span> Performance — deterministic rules run before LLM (fast-path filtering)</li>
+  </ul>
+</div>
+
+<h4>Feedback Signal Types</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Signal</th><th>Source</th><th>Meaning</th><th>Weight</th></tr></thead>
+  <tbody>
+    <tr><td>👍 Thumbs up</td><td>GitHub reaction on comment</td><td>Comment was valuable to the team</td><td>+1.0</td></tr>
+    <tr><td>👎 Thumbs down</td><td>GitHub reaction on comment</td><td>Comment was noisy / false positive</td><td>-1.0</td></tr>
+    <tr><td>Resolved</td><td>GitHub thread resolved</td><td>Developer acknowledges the finding</td><td>+0.5</td></tr>
+    <tr><td>Dismissed</td><td>GitHub review dismissed</td><td>Comment was irrelevant or wrong</td><td>-0.5</td></tr>
+    <tr><td>Reply: "false positive"</td><td>Reply text classification</td><td>Explicit false positive report</td><td>-1.5</td></tr>
+    <tr><td>No interaction</td><td>72h with no reaction</td><td>Ignored — probably low value</td><td>-0.1</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Accuracy Tracking per Category and Team</h4>
+
+<pre>
+// Weekly aggregation query — per category, per org
+SELECT
+    rc.category,
+    COUNT(*) AS total_comments,
+    COUNT(*) FILTER (WHERE rc.feedback = 'useful') AS useful,
+    COUNT(*) FILTER (WHERE rc.feedback = 'not_useful') AS not_useful,
+    COUNT(*) FILTER (WHERE rc.status = 'resolved') AS resolved,
+    COUNT(*) FILTER (WHERE rc.status = 'dismissed') AS dismissed,
+    ROUND(
+        COUNT(*) FILTER (WHERE rc.feedback = 'useful' OR rc.status = 'resolved')::numeric /
+        NULLIF(COUNT(*), 0) * 100, 1
+    ) AS accuracy_pct
+FROM review_comments rc
+JOIN reviews r ON rc.review_id = r.id
+JOIN pull_requests pr ON r.pr_id = pr.id
+JOIN repositories repo ON pr.repo_id = repo.id
+WHERE repo.org_id = $1
+  AND rc.created_at > NOW() - INTERVAL '4 weeks'
+GROUP BY rc.category
+ORDER BY total_comments DESC;</pre>
+
+<p>Example output for an organization:</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Category</th><th>Comments</th><th>Useful</th><th>Dismissed</th><th>Accuracy</th></tr></thead>
+  <tbody>
+    <tr><td>bug</td><td>245</td><td>198</td><td>12</td><td>85%</td></tr>
+    <tr><td>security</td><td>89</td><td>72</td><td>5</td><td>88%</td></tr>
+    <tr><td>performance</td><td>156</td><td>102</td><td>18</td><td>72%</td></tr>
+    <tr><td>style</td><td>412</td><td>124</td><td>186</td><td>35%</td></tr>
+    <tr><td>suggestion</td><td>298</td><td>178</td><td>42</td><td>65%</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The learning engine uses these stats to adjust: style comments for this org are suppressed (35% accuracy = too noisy), while security and bug categories are amplified.</p>
+
+<h4>Few-Shot Selection from Past Reviews</h4>
+
+<pre>
+func (l *LearningEngine) selectFewShots(orgID string, language string,
+    category string, limit int) []string {
+
+    // Select the most useful past comments for this org+language+category
+    rows, _ := l.db.Query(`
+        SELECT rc.body, rc.file_path, rc.line_start
+        FROM review_comments rc
+        JOIN reviews r ON rc.review_id = r.id
+        JOIN pull_requests pr ON r.pr_id = pr.id
+        JOIN repositories repo ON pr.repo_id = repo.id
+        WHERE repo.org_id = $1
+          AND repo.language_primary = $2
+          AND rc.category = $3
+          AND rc.feedback = 'useful'
+        ORDER BY rc.created_at DESC
+        LIMIT $4`,
+        orgID, language, category, limit)
+
+    // Format as few-shot examples for the LLM prompt
+    var examples []string
+    for rows.Next() {
+        var body, path string
+        var line int
+        rows.Scan(&body, &path, &line)
+        examples = append(examples, fmt.Sprintf(
+            "File: %s:%d\nReview: %s", path, line, body))
+    }
+    return examples
+}</pre>
+
+<h4>Custom Rules Engine</h4>
+
+<p>Rules are evaluated before the LLM call — they're fast, deterministic, and catch known patterns without spending tokens:</p>
+
+<pre>
+func (e *RulesEngine) evaluate(diff FileDiff, rules []ReviewRule) []ReviewComment {
+    var comments []ReviewComment
+
+    for _, rule := range rules {
+        if !rule.IsActive {
+            continue
+        }
+        if !matchesFilePattern(diff.Path, rule.FilePattern) {
+            continue
+        }
+
+        switch rule.Type {
+        case "pattern":
+            // Regex match against diff content
+            re := regexp.MustCompile(rule.Pattern)
+            for _, hunk := range diff.Hunks {
+                for _, line := range hunk.Lines {
+                    if line.Type != "add" {
+                        continue
+                    }
+                    if re.MatchString(line.Content) {
+                        comments = append(comments, ReviewComment{
+                            FilePath:  diff.Path,
+                            LineStart: line.LineNum,
+                            LineEnd:   line.LineNum,
+                            Category:  ruleTypeToCategory(rule.Type),
+                            Severity:  rule.Severity,
+                            Body:      rule.MessageTemplate,
+                        })
+                    }
+                }
+            }
+
+        case "naming":
+            // Check naming convention compliance
+            comments = append(comments,
+                e.checkNaming(diff, rule)...)
+
+        case "security":
+            // Check for hardcoded secrets, SQL injection, etc.
+            comments = append(comments,
+                e.checkSecurity(diff, rule)...)
+
+        case "test":
+            // Check that test files are modified when source files change
+            comments = append(comments,
+                e.checkTestCoverage(diff, rule)...)
+        }
+    }
+    return comments
+}</pre>
+
+<p>Example rules:</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Rule</th><th>Type</th><th>Pattern</th><th>Severity</th></tr></thead>
+  <tbody>
+    <tr><td>No console.log in production</td><td>pattern</td><td><code>console\.(log|debug|info)\(</code></td><td>warning</td></tr>
+    <tr><td>No hardcoded secrets</td><td>security</td><td><code>(password|secret|api_key)\s*=\s*["'][^"']+["']</code></td><td>critical</td></tr>
+    <tr><td>Go function names PascalCase</td><td>naming</td><td>Exported functions must be PascalCase</td><td>suggestion</td></tr>
+    <tr><td>Tests required for /internal</td><td>test</td><td>Changes in <code>internal/</code> need matching <code>_test.go</code></td><td>warning</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 5.5 SERVICE ARCHITECTURE                                          -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="dd-architecture">5.5 Service Architecture</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> Scalability — hexagonal architecture with clean separation between domain, ports, and adapters</li>
+  </ul>
+</div>
+
+<h4>Hexagonal (Ports &amp; Adapters) Layout</h4>
+
+<div class="file-tree"><span class="dir">coderabbit/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">server/</span>
+│   │   └── main.go                       <span class="comment"># API server + webhook receiver + orchestrator</span>
+│   └── <span class="dir">worker/</span>
+│       └── main.go                       <span class="comment"># LLM worker (NATS queue group subscriber)</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── organization.go               <span class="comment"># Organization entity + repository interface</span>
+│   │   ├── user.go                       <span class="comment"># User entity</span>
+│   │   ├── repository.go                 <span class="comment"># Repository entity (GitHub/GitLab repo)</span>
+│   │   ├── pullrequest.go                <span class="comment"># PullRequest entity</span>
+│   │   ├── review.go                     <span class="comment"># Review + ReviewComment + ReviewChunk</span>
+│   │   ├── rule.go                       <span class="comment"># ReviewRule + ReviewProfile</span>
+│   │   ├── feedback.go                   <span class="comment"># FeedbackSignal entity</span>
+│   │   └── usage.go                      <span class="comment"># LLMUsageLog entity</span>
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">postgres/</span>
+│   │       ├── organization.go
+│   │       ├── review.go
+│   │       ├── rule.go
+│   │       ├── feedback.go
+│   │       └── usage.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── orchestrator.go               <span class="comment"># Review pipeline coordinator</span>
+│   │   ├── diff.go                       <span class="comment"># Diff parsing + semantic chunking</span>
+│   │   ├── context.go                    <span class="comment"># Context enrichment (file history, imports)</span>
+│   │   ├── rules.go                      <span class="comment"># Custom rules engine evaluation</span>
+│   │   ├── synthesis.go                  <span class="comment"># Review assembly + dedup + summary</span>
+│   │   ├── poster.go                     <span class="comment"># GitHub/GitLab comment posting</span>
+│   │   ├── feedback.go                   <span class="comment"># Feedback processing + learning</span>
+│   │   ├── analytics.go                  <span class="comment"># Review analytics aggregation</span>
+│   │   └── auth.go                       <span class="comment"># GitHub OAuth + JWT</span>
+│   ├── <span class="dir">worker/</span>
+│   │   ├── llm.go                        <span class="comment"># LLM API client (OpenAI/Anthropic)</span>
+│   │   ├── prompt.go                     <span class="comment"># Prompt construction</span>
+│   │   └── parser.go                     <span class="comment"># Parse structured comments from LLM response</span>
+│   ├── <span class="dir">nats/</span>
+│   │   ├── client.go                     <span class="comment"># NATS connection + JetStream setup</span>
+│   │   ├── streams.go                    <span class="comment"># Stream + consumer creation</span>
+│   │   └── kv.go                         <span class="comment"># KV store helpers</span>
+│   ├── <span class="dir">cache/</span>
+│   │   └── redis.go                      <span class="comment"># Redis cache + rate limiting</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go                     <span class="comment"># Environment configuration</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go                       <span class="comment"># OAuth handlers</span>
+│   │   ├── webhook.go                    <span class="comment"># GitHub/GitLab webhook receiver</span>
+│   │   ├── review.go                     <span class="comment"># Review CRUD + WebSocket progress</span>
+│   │   ├── rule.go                       <span class="comment"># Review rules CRUD</span>
+│   │   ├── analytics.go                  <span class="comment"># Analytics endpoints</span>
+│   │   └── helpers.go                    <span class="comment"># Response helpers, error formatting</span>
+│   └── <span class="dir">middleware/</span>
+│       ├── auth.go                       <span class="comment"># JWT verification</span>
+│       └── ratelimit.go                  <span class="comment"># Redis sliding window</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql
+│   └── 002_seed.sql
+├── <span class="dir">nginx/</span>
+│   └── default.conf
+├── docker-compose.yml
+├── Dockerfile.server
+├── Dockerfile.worker
+├── Makefile
+├── go.mod
+└── .gitignore</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Package</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code>github.com/go-chi/chi/v5</code></td><td>HTTP router (lightweight, stdlib-compatible)</td></tr>
+    <tr><td><code>github.com/jackc/pgx/v5</code></td><td>PostgreSQL driver (native types, connection pool)</td></tr>
+    <tr><td><code>github.com/nats-io/nats.go</code></td><td>NATS client (JetStream, KV, request/reply)</td></tr>
+    <tr><td><code>github.com/redis/go-redis/v9</code></td><td>Redis client (rate limiting, caching)</td></tr>
+    <tr><td><code>github.com/google/go-github/v60</code></td><td>GitHub API client (PRs, reviews, webhooks)</td></tr>
+    <tr><td><code>github.com/gorilla/websocket</code></td><td>WebSocket (real-time review progress)</td></tr>
+    <tr><td><code>github.com/golang-jwt/jwt/v5</code></td><td>JWT creation and verification</td></tr>
+    <tr><td><code>github.com/google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>golang.org/x/sync/errgroup</code></td><td>Parallel chunk review orchestration</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6 — NON-FUNCTIONAL REQUIREMENT DEEP DIVES              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section examines how the full stack collaborates to meet performance, rate limiting, scalability, and reliability targets.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Parallel review, NATS latency, LLM as the bottleneck</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Per-org, per-API-key, GitHub API, LLM budget enforcement</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">NATS clustering, worker scaling, multi-tenant isolation</span></span>
+  </a>
+  <a href="#nfr-integrity" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">JetStream persistence, idempotent reviews, failure recovery</span></span>
+  </a>
+</div>
+
+<!-- 6.1 Performance -->
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<h4>End-to-End Review Latency Budget</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Stage</th><th>Target</th><th>Bottleneck</th><th>Typical Actual</th></tr></thead>
+  <tbody>
+    <tr><td>Webhook → NATS publish</td><td>&lt; 50ms</td><td>HTTP parsing + signature verification</td><td>~15ms</td></tr>
+    <tr><td>NATS → Orchestrator pickup</td><td>&lt; 5ms</td><td>NATS delivery latency</td><td>~1ms</td></tr>
+    <tr><td>Diff fetch from GitHub API</td><td>&lt; 2s</td><td>GitHub API latency + response size</td><td>~800ms</td></tr>
+    <tr><td>Semantic chunking</td><td>&lt; 200ms</td><td>CPU (parsing, boundary detection)</td><td>~50ms</td></tr>
+    <tr><td>Context enrichment</td><td>&lt; 3s</td><td>GitHub API (file content, history)</td><td>~1.5s</td></tr>
+    <tr><td>NATS request/reply per chunk</td><td>&lt; 1ms</td><td>Messaging overhead only</td><td>~0.3ms</td></tr>
+    <tr><td><b>LLM review per chunk</b></td><td><b>&lt; 60s</b></td><td><b>LLM API latency (the bottleneck)</b></td><td><b>~15–45s</b></td></tr>
+    <tr><td>Review synthesis</td><td>&lt; 500ms</td><td>Deduplication + summary LLM call</td><td>~200ms</td></tr>
+    <tr><td>Post to GitHub API</td><td>&lt; 2s</td><td>GitHub API latency</td><td>~500ms</td></tr>
+    <tr><td><b>Total (8-file PR)</b></td><td><b>&lt; 3 min</b></td><td><b>LLM calls run in parallel</b></td><td><b>~90s typical</b></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The critical insight: all chunks are reviewed <b>in parallel</b> via NATS queue group workers. The LLM call is the bottleneck (~15–45s per chunk), but since all chunks fan out simultaneously, the total LLM time is roughly the slowest single chunk, not the sum. With 8 chunks and 4 LLM workers, 2 rounds of processing take ~60–90s total.</p>
+
+</div>
+
+<!-- 6.2 Rate Limiting -->
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<h4>Multi-Layer Rate Limiting</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Layer</th><th>Limit</th><th>Mechanism</th><th>Response</th></tr></thead>
+  <tbody>
+    <tr><td>Dashboard API per user</td><td>200 req/min</td><td>Redis sliding window (user JWT)</td><td>429 + Retry-After header</td></tr>
+    <tr><td>Reviews per repo (free)</td><td>100/day</td><td>Redis counter (repo_id + date)</td><td>Review queued with "budget exceeded" note</td></tr>
+    <tr><td>GitHub API per installation</td><td>5,000 req/hour</td><td>Redis token bucket (installation_id)</td><td>Backoff + retry after rate reset</td></tr>
+    <tr><td>LLM tokens per org</td><td>Configurable budget</td><td>Redis INCRBY (org_id + month)</td><td>Review skipped with "budget exhausted" comment</td></tr>
+    <tr><td>Webhook processing per org</td><td>50/sec</td><td>NATS consumer rate limit</td><td>Events queued in JetStream (not dropped)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+// Redis sliding window rate limiter
+func (rl *RateLimiter) Allow(ctx context.Context, key string,
+    limit int, window time.Duration) (bool, error) {
+
+    now := time.Now().UnixMilli()
+    windowStart := now - window.Milliseconds()
+
+    pipe := rl.rdb.Pipeline()
+    pipe.ZRemRangeByScore(ctx, key, "0", fmt.Sprintf("%d", windowStart))
+    pipe.ZAdd(ctx, key, redis.Z{Score: float64(now), Member: now})
+    pipe.ZCard(ctx, key)
+    pipe.Expire(ctx, key, window)
+
+    results, err := pipe.Exec(ctx)
+    if err != nil {
+        return true, err  // fail open
+    }
+
+    count := results[2].(*redis.IntCmd).Val()
+    return count <= int64(limit), nil
+}</pre>
+
+</div>
+
+<!-- 6.3 Scalability -->
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<h4>Horizontal Scaling Strategy</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Component</th><th>Scale Strategy</th><th>Trigger</th></tr></thead>
+  <tbody>
+    <tr><td>LLM Workers</td><td>Add instances to NATS queue group</td><td>Queue depth > threshold (backpressure)</td></tr>
+    <tr><td>NATS JetStream</td><td>Add nodes to RAFT cluster (3→5→7)</td><td>Message throughput exceeds single-node capacity</td></tr>
+    <tr><td>API Server</td><td>Horizontal replicas behind Nginx</td><td>CPU / request count per instance</td></tr>
+    <tr><td>PostgreSQL</td><td>Read replicas for analytics; shard by org_id at 10×</td><td>Query latency > SLA</td></tr>
+    <tr><td>Redis</td><td>Redis Cluster for partitioned rate limiting</td><td>Memory / connection count</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The LLM workers are the primary scaling dimension. Each worker is stateless — it subscribes to the NATS queue group, receives a chunk review request, calls the LLM API, and replies. Adding a worker instance is as simple as starting another process.</p>
+
+</div>
+
+<!-- 6.4 Reliability -->
+<div class="dd-section">
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr></thead>
+  <tbody>
+    <tr><td>NATS down</td><td>No new reviews start. In-flight reviews stall.</td><td>Restart NATS. JetStream replays from disk. Workers reconnect automatically.</td></tr>
+    <tr><td>LLM Worker crash</td><td>In-flight chunk request times out. Other workers unaffected.</td><td>Orchestrator retries the timed-out chunk on the next available worker (NATS request retry).</td></tr>
+    <tr><td>LLM API rate limited</td><td>Chunk reviews delayed (exponential backoff).</td><td>Worker retries with backoff. After 3 failures: dead letter subject. Review marked partial.</td></tr>
+    <tr><td>PostgreSQL down</td><td>Review results can't be persisted. Dashboard API fails.</td><td>NATS retains results in JetStream. Consumer replays after PG recovery. No data lost.</td></tr>
+    <tr><td>Redis down</td><td>Rate limiting disabled. GitHub token cache misses.</td><td>Restart Redis. Rate limits rebuild on next request. Fail open — reviews continue without rate limits.</td></tr>
+    <tr><td>GitHub API down</td><td>Can't fetch diffs or post comments.</td><td>Reviews queued in NATS. Orchestrator retries diff fetch. Poster retries comment posting. GitHub webhook retries delivery.</td></tr>
+    <tr><td>Duplicate webhook</td><td>Same PR event processed twice.</td><td>Idempotency check: if review exists for this commit SHA → skip. No duplicate reviews posted.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Idempotency Guarantee</h4>
+
+<pre>
+func (o *Orchestrator) handlePREvent(ctx context.Context, event PREvent) error {
+    // Check if we already reviewed this exact commit
+    existing, err := o.reviewRepo.FindByPRAndSHA(ctx, event.PRID, event.HeadSHA)
+    if err != nil {
+        return err
+    }
+    if existing != nil && existing.Status == "completed" {
+        // Already reviewed — skip
+        return nil
+    }
+    // Proceed with review...
+}</pre>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 7 — DOCKER COMPOSE                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose &mdash; Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 6 services. The Go API rebuilds on code changes via Air live reload. NATS starts with JetStream enabled and streams are created on first boot. All data stores have health checks so services wait for their dependencies.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: coderabbit
+      POSTGRES_PASSWORD: coderabbit_dev
+      POSTGRES_DB: coderabbit
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coderabbit"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  nats:
+    image: nats:2-alpine
+    command: >
+      -js
+      -sd /data
+      -m 8222
+    ports:
+      - "4222:4222"     # Client connections
+      - "8222:8222"     # Monitoring HTTP
+    volumes:
+      - natsdata:/data
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8222/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Application ──────────────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    environment:
+      DATABASE_URL: postgres://coderabbit:coderabbit_dev@postgres:5432/coderabbit?sslmode=disable
+      NATS_URL: nats://nats:4222
+      REDIS_URL: redis://redis:6379
+      PORT: "8080"
+      JWT_SECRET: dev-secret-change-in-production
+      GITHUB_APP_ID: ${GITHUB_APP_ID}
+      GITHUB_APP_PRIVATE_KEY: ${GITHUB_APP_PRIVATE_KEY}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET}
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_MODEL: ${LLM_MODEL:-claude-sonnet-4-20250514}
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+    depends_on:
+      postgres: { condition: service_healthy }
+      nats: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  llm-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment:
+      NATS_URL: nats://nats:4222
+      LLM_API_KEY: ${LLM_API_KEY}
+      LLM_MODEL: ${LLM_MODEL:-claude-sonnet-4-20250514}
+      WORKER_CONCURRENCY: "4"
+    volumes:
+      - .:/app
+    depends_on:
+      nats: { condition: service_healthy }
+    deploy:
+      replicas: 2    # 2 workers × 4 concurrency = 8 parallel chunk reviews
+
+  # ── Edge ─────────────────────────────────────────
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  natsdata:</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Service</th><th>Port</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser and webhooks go here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>NATS</td><td><code>:4222</code></td><td>NATS client connections (nats-cli)</td></tr>
+    <tr><td>NATS Monitor</td><td><code>:8222</code></td><td>NATS monitoring HTTP dashboard</td></tr>
+    <tr><td>PostgreSQL</td><td><code>:5432</code></td><td>Direct DB access (psql, IDE)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Makefile</h3>
+<pre>
+.PHONY: up down logs seed test
+
+up:                              ## Start all services
+	docker compose up -d
+
+up-build:                        ## Rebuild and start
+	docker compose up -d --build
+
+down:                            ## Stop all services
+	docker compose down
+
+down-clean:                      ## Stop and delete volumes
+	docker compose down -v
+
+logs:                            ## Tail all logs
+	docker compose logs -f
+
+logs-api:                        ## Tail API server logs
+	docker compose logs -f api
+
+logs-worker:                     ## Tail LLM worker logs
+	docker compose logs -f llm-worker
+
+seed:                            ## Seed test data
+	bash scripts/seed.sh
+
+psql:                            ## Open psql shell
+	docker compose exec postgres psql -U coderabbit
+
+redis-cli:                       ## Open Redis CLI
+	docker compose exec redis redis-cli
+
+nats-sub:                        ## Subscribe to all NATS subjects
+	nats sub ">"
+
+nats-streams:                    ## List JetStream streams
+	nats stream ls
+
+test:                            ## Run Go tests
+	docker compose exec api go test ./...</pre>
+
+<h3>Environment Variables (.env.example)</h3>
+<pre>
+# PostgreSQL
+DATABASE_URL=postgres://coderabbit:coderabbit_dev@postgres:5432/coderabbit?sslmode=disable
+
+# NATS
+NATS_URL=nats://nats:4222
+
+# Redis
+REDIS_URL=redis://redis:6379
+
+# API
+PORT=8080
+JWT_SECRET=dev-secret-change-in-production
+
+# GitHub App
+GITHUB_APP_ID=
+GITHUB_APP_PRIVATE_KEY=
+GITHUB_WEBHOOK_SECRET=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+
+# LLM
+LLM_API_KEY=
+LLM_MODEL=claude-sonnet-4-20250514</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 8 — IMPLEMENTATION PHASES                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with PostgreSQL and NATS. Working API with live reload.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 6 services</li>
+    <li>Create <code>Dockerfile.server</code> and <code>Dockerfile.worker</code></li>
+    <li>Write migration SQL: organizations, users, repositories, review_profiles, review_rules</li>
+    <li>Implement domain entities and repository interfaces</li>
+    <li>Implement PostgreSQL repositories for all entities</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Seed test data: org, repos, sample rules</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — GitHub Integration</h4>
+  <p>GitHub App OAuth login and webhook receiver.</p>
+  <ol>
+    <li>Implement GitHub OAuth flow (authorization + callback + JWT)</li>
+    <li>Implement webhook receiver with signature verification</li>
+    <li>Parse PR events (opened, synchronize, closed)</li>
+    <li>Publish webhook events to NATS <code>webhooks.{org}.github</code> stream</li>
+    <li>Test: create PR → webhook received → event in NATS stream</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — NATS Pipeline Setup</h4>
+  <p>JetStream streams, consumers, and KV store.</p>
+  <ol>
+    <li>Create JetStream streams: WEBHOOKS, REVIEW_PIPELINE, FEEDBACK</li>
+    <li>Create KV bucket: review-state</li>
+    <li>Implement orchestrator as NATS consumer on WEBHOOKS stream</li>
+    <li>Implement NATS client helpers (publish, subscribe, request/reply)</li>
+    <li>Test: publish to webhooks → orchestrator picks up</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Diff Analysis</h4>
+  <p>Fetch PR diffs, parse, and chunk semantically.</p>
+  <ol>
+    <li>Implement GitHub API diff fetch (<code>PullRequests.ListFiles</code>)</li>
+    <li>Implement unified diff parser (patch → structured hunks)</li>
+    <li>Implement semantic chunker with language-aware boundary detection</li>
+    <li>Implement context enrichment (surrounding code, file history, imports)</li>
+    <li>Test: PR with Go/Python/JS files → correctly chunked with context</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — LLM Review Workers</h4>
+  <p>Queue group workers that review code chunks via LLM.</p>
+  <ol>
+    <li>Implement LLM worker with NATS queue group subscription</li>
+    <li>Implement prompt builder (diff + context + rules → structured prompt)</li>
+    <li>Implement LLM API client with retry and backoff</li>
+    <li>Implement response parser (extract structured comments from JSON)</li>
+    <li>Implement NATS KV progress updates</li>
+    <li>Test: send chunk review request → LLM review result returned via reply</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Review Synthesis &amp; Posting</h4>
+  <p>Collect chunk results, synthesize PR review, post to GitHub.</p>
+  <ol>
+    <li>Implement review assembly: collect all chunk results, deduplicate comments</li>
+    <li>Implement PR summary generation (separate LLM call)</li>
+    <li>Implement severity filtering from review profile settings</li>
+    <li>Implement GitHub Review API posting (summary + inline comments)</li>
+    <li>Test: full end-to-end: PR opened → AI review posted on GitHub within 3 minutes</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Incremental Review</h4>
+  <p>Re-review only changed files when PR is updated.</p>
+  <ol>
+    <li>Implement commit comparison (previous SHA vs new SHA)</li>
+    <li>Identify changed files since last review</li>
+    <li>Re-review only changed chunks, preserve resolved comments</li>
+    <li>Post "Updated review" delta comment</li>
+    <li>Test: push new commit to PR → only changed files re-reviewed</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Feedback &amp; Rules</h4>
+  <p>Feedback signals, learning engine, custom rules.</p>
+  <ol>
+    <li>Implement feedback webhook receiver (GitHub reactions, thread resolution)</li>
+    <li>Implement NATS feedback stream consumer</li>
+    <li>Implement per-category accuracy tracking and severity adjustment</li>
+    <li>Implement few-shot example selection from past useful comments</li>
+    <li>Implement custom rules engine (regex patterns, naming, security, test)</li>
+    <li>Implement rule testing endpoint</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 9</span> — Frontend</h4>
+  <p>React dashboard with review viewer, analytics, and rule editor.</p>
+  <ol>
+    <li>GitHub OAuth login flow in React</li>
+    <li>Repository list with review toggle</li>
+    <li>PR list with review status and summary</li>
+    <li>Review detail page with inline comments and progress (WebSocket)</li>
+    <li>Analytics dashboard: review coverage, accuracy charts, cost breakdown</li>
+    <li>Review rules editor with live testing</li>
+    <li>Review profile configuration</li>
+    <li>Organization settings and member management</li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 9 — KEY ARCHITECTURE DECISIONS                          -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th><th>Tradeoff</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Messaging</td>
+      <td>NATS JetStream</td>
+      <td>First-class request/reply for LLM fan-out; built-in KV store for review progress; queue groups for natural worker load balancing; subject wildcards for multi-tenant routing; single 15 MB binary vs Kafka's multi-service deployment</td>
+      <td>Kafka has stronger ordering guarantees for event sourcing; NATS trades strict ordering for lower latency and simpler operations</td>
+    </tr>
+    <tr>
+      <td>LLM orchestration</td>
+      <td>Request/Reply (not pub/sub)</td>
+      <td>Orchestrator needs to know when ALL chunks complete before synthesizing. Request/reply provides natural fan-out/fan-in. Timed-out chunks retry on another worker automatically.</td>
+      <td>Synchronous from orchestrator's perspective; for 100+ chunk PRs, consider async fan-out with JetStream consumers</td>
+    </tr>
+    <tr>
+      <td>Chunking</td>
+      <td>Semantic (function/class)</td>
+      <td>LLMs produce better reviews on logical code units than arbitrary line slices. Each chunk fits within context window limits. Context enrichment is more relevant per function.</td>
+      <td>Chunk boundaries can split related changes; synthesis step must reconcile cross-chunk issues</td>
+    </tr>
+    <tr>
+      <td>GitHub integration</td>
+      <td>GitHub App (not OAuth App)</td>
+      <td>Per-repository permissions (not user-wide), higher rate limits, bot identity (not impersonating users), direct webhook delivery, installation lifecycle events</td>
+      <td>More complex setup (App registration, key management) but better security model for a code review tool</td>
+    </tr>
+    <tr>
+      <td>Feedback system</td>
+      <td>Adaptive learning</td>
+      <td>Every team has different standards. Static rules produce noisy reviews. By tracking feedback per category per team, the system adapts: suppress noisy categories, amplify useful ones. Few-shot selection improves LLM quality.</td>
+      <td>Takes 2–4 weeks of feedback data before the system is well-tuned to a team</td>
+    </tr>
+    <tr>
+      <td>Rules engine</td>
+      <td>Pre-LLM deterministic</td>
+      <td>Regex/pattern rules run before LLM calls: fast, deterministic, no token cost. Catches known patterns (console.log, hardcoded secrets) without spending LLM budget. LLM reviews what rules can't catch.</td>
+      <td>Pattern rules require regex authoring; false positives need manual tuning</td>
+    </tr>
+    <tr>
+      <td>Review progress</td>
+      <td>NATS JetStream KV</td>
+      <td>Built-in KV store with watch capability. WebSocket handler watches the key for real-time progress. No separate Redis instance or database polling needed for this transient data.</td>
+      <td>KV data is ephemeral (24h TTL); final review state is persisted in PostgreSQL</td>
+    </tr>
+    <tr>
+      <td>Auth</td>
+      <td>GitHub OAuth + JWT</td>
+      <td>Users already have GitHub accounts. OAuth login avoids password management. JWT for stateless API auth. GitHub App for webhook/API access.</td>
+      <td>Tied to GitHub identity; GitLab users need separate OAuth flow</td>
+    </tr>
+    <tr>
+      <td>Architecture</td>
+      <td>Hexagonal (ports + adapters)</td>
+      <td>Domain logic decoupled from NATS, PostgreSQL, GitHub API, LLM API. Each integration is an adapter. Testable with mocked ports.</td>
+      <td>More files and indirection than a flat structure; justified by the number of external integrations</td>
+    </tr>
+  </tbody>
+</table>
+</div>
