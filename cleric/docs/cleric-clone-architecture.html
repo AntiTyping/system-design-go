@@ -1,0 +1,2865 @@
+<meta charset="utf-8">
+<title>Cleric Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #0d9488;
+  --accent-soft: #ccfbf1;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #2dd4bf;
+    --accent-soft: #042f2e;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #2dd4bf;
+  --accent-soft: #042f2e;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>Cleric Clone Architecture</h1>
+<p class="subtitle">AI SRE Agent Platform &mdash; React, Go, Apache Flink, PostgreSQL, Kafka, Elasticsearch, Redis, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">Apache Flink</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag">Kafka</span>
+  <span class="tag">Elasticsearch</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-ingest"><span class="num">4.1</span> Telemetry Ingestion</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-detect"><span class="num">4.2</span> Anomaly Detection</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-investigate"><span class="num">4.3</span> AI Investigation</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-remediate"><span class="num">4.4</span> Remediation</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> FR Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-flink"><span class="num">5.1</span> Apache Flink for Anomaly Detection</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-ingest"><span class="num">5.2</span> Telemetry Ingestion Pipeline</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-ai"><span class="num">5.3</span> AI Investigation Engine</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-remediation"><span class="num">5.4</span> Remediation &amp; Automation</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose &mdash; Local Dev Environment</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 1: REQUIREMENTS                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register my team and connect our first Kubernetes cluster so we can start monitoring infrastructure.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an engineer,</span>
+  <span class="action">I can connect integrations (Kubernetes, Prometheus, GitHub, PagerDuty, Datadog, ELK) to ingest telemetry.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an engineer,</span>
+  <span class="action">I can view a real-time service health dashboard with metrics, logs, and active incidents.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an engineer,</span>
+  <span class="action">I can define anomaly detection rules using Flink SQL or a visual builder.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an oncall,</span>
+  <span class="action">I receive intelligent alerts with AI-generated context, not just &ldquo;CPU high&rdquo; but root cause analysis tied to recent changes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an oncall,</span>
+  <span class="action">I can view an AI-generated incident investigation timeline showing the agent&rsquo;s reasoning chain.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an oncall,</span>
+  <span class="action">I can approve or auto-approve remediation actions (rollback, scale, restart) proposed by the AI agent.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an oncall,</span>
+  <span class="action">I can chat with the AI agent to ask follow-up questions about an active incident.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team_admin,</span>
+  <span class="action">I can define remediation policies that control which actions are auto-approved vs require human approval.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team_admin,</span>
+  <span class="action">I can create and manage runbooks that the AI agent references during incident investigation.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team_admin,</span>
+  <span class="action">I can view incident analytics: MTTR, MTTD, incident frequency, and top root causes over time.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team_admin,</span>
+  <span class="action">I can manage team members, services, and integration credentials for the organization.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Telemetry Ingestion &amp; Stream Processing</h4>
+    <ul>
+      <li>Collect logs, metrics, Kubernetes events, and deployment events from connected integrations</li>
+      <li>Normalize events into a unified schema and publish to Kafka topics</li>
+      <li>Process telemetry streams in Apache Flink with sub-30-second latency</li>
+      <li>Write enriched telemetry to Elasticsearch for historical search and replay</li>
+      <li>Handle 500K events/sec across all tenants with backpressure management</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Anomaly Detection &amp; Alerting</h4>
+    <ul>
+      <li>Execute Flink SQL rules for threshold-based detection (error rates, latency percentiles)</li>
+      <li>Apply Complex Event Processing (CEP) patterns for multi-signal correlation (deploy + error spike + latency increase)</li>
+      <li>Deduplicate anomalies with cooldown windows to prevent alert storms</li>
+      <li>Hot-deploy new detection rules without restarting the Flink cluster</li>
+      <li>Push alerts via WebSocket to dashboard and PagerDuty integration</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>AI Investigation &amp; Diagnosis</h4>
+    <ul>
+      <li>Automatically investigate anomalies using an LLM-powered agent</li>
+      <li>Gather evidence: query logs, check recent deploys, analyze metrics, search past incidents</li>
+      <li>Reference team runbooks during investigation for domain-specific guidance</li>
+      <li>Produce a structured investigation timeline with reasoning chain</li>
+      <li>Allow oncall engineers to chat with the agent about active incidents</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Remediation &amp; Automation</h4>
+    <ul>
+      <li>Propose remediation actions based on investigation findings (rollback, scale, restart, drain, toggle flag)</li>
+      <li>Evaluate actions against organization remediation policies</li>
+      <li>Auto-execute pre-approved actions; hold others for human approval</li>
+      <li>Execute actions via Kubernetes API or integration APIs</li>
+      <li>Stream execution progress via WebSocket for real-time feedback</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Anomaly detection latency: &lt; 30 seconds from event to alert</li>
+      <li>AI investigation: &lt; 2 minutes to root cause analysis</li>
+      <li>Remediation execution: &lt; 30 seconds from approval to action</li>
+      <li>Dashboard load: &lt; 500ms for service health overview</li>
+      <li>Telemetry search: &lt; 2 seconds for log queries across Elasticsearch</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Telemetry ingestion: 10K events/sec per org (free), 100K/sec (enterprise)</li>
+      <li>Dashboard API: 200 requests/min per user</li>
+      <li>LLM investigation calls: 50/min per org (cost management)</li>
+      <li>Sliding window counter algorithm (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers and HTTP 429 when exceeded</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Kafka partitions scale ingestion throughput horizontally</li>
+      <li>Flink TaskManagers scale stream processing with configurable parallelism</li>
+      <li>Elasticsearch shards scale log search and telemetry archive</li>
+      <li>Stateless API servers behind Nginx for horizontal scaling</li>
+      <li>Multi-tenant data isolation via org_id partitioning</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>Flink exactly-once checkpointing &mdash; no duplicate or missed alerts</li>
+      <li>Kafka consumer group rebalancing on failure ensures no event loss</li>
+      <li>Investigation agent retries with exponential backoff on LLM failures</li>
+      <li>Remediation actions are idempotent (re-executing a rollback is safe)</li>
+      <li>PostgreSQL as single source of truth for incidents and investigation state</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Organizations</td><td>~500</td><td>Multi-tenant isolation via org_id; PostgreSQL handles metadata easily</td></tr>
+        <tr><td>Services monitored</td><td>~5K</td><td>Each service generates telemetry; Kafka partitioning per service</td></tr>
+        <tr><td>Peak telemetry rate</td><td>~500K events/sec</td><td>Kafka + Flink designed for this throughput; batch inserts to ES</td></tr>
+        <tr><td>Active detection rules</td><td>~1M</td><td>Flink SQL jobs running concurrently with shared state backend</td></tr>
+        <tr><td>Detection latency</td><td>&lt; 30s</td><td>Flink event-time processing with 30s watermark delay</td></tr>
+        <tr><td>Investigation time</td><td>&lt; 2 min</td><td>Parallel evidence collection + single LLM call for root cause</td></tr>
+        <tr><td>Telemetry storage</td><td>~5 TB/month</td><td>Elasticsearch with index lifecycle management; 90-day retention</td></tr>
+        <tr><td>Incidents/month</td><td>~10K</td><td>PostgreSQL handles easily; investigation timelines stored as JSONB</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 2: CORE ENTITIES                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>Organization</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">slug</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">plan</span> <span class="field-type">free/pro/enterprise</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Top-level tenant &mdash; all data scoped by org_id</div>
+  </div>
+
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id &rarr; Organization</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">role</span> <span class="field-type">owner/admin/engineer/viewer</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Role controls access to remediation policies and admin settings</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Service</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id &rarr; Organization</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">namespace</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">cluster_id</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">metadata</span> <span class="field-type">JSONB</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">criticality</span> <span class="field-type">critical/high/medium/low</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">metadata JSONB: repo_url, deploy_pipeline, oncall_schedule, team</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Integration</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id &rarr; Organization</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">type</span> <span class="field-type">k8s/prometheus/github/...</span></div>
+      <div class="field"><span class="field-name">config</span> <span class="field-type">JSONB (encrypted)</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">connected/error/disconnected</span></div>
+      <div class="field"><span class="field-name">last_sync_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Config encrypted at rest; holds endpoint, credentials, options</div>
+  </div>
+
+  <div class="entity-card">
+    <header>DetectionRule</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id &rarr; Organization</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">flink_sql</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">severity</span> <span class="field-type">critical/warning/info</span></div>
+      <div class="field"><span class="field-name">cooldown_minutes</span> <span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">is_active</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">flink_job_id</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">flink_sql deployed to Flink cluster via REST API at runtime</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Anomaly</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id &rarr; Organization</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">rule_id &rarr; DetectionRule</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">service_id &rarr; Service</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">severity</span> <span class="field-type">critical/warning/info</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">evidence</span> <span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">active/acknowledged/resolved</span></div>
+      <div class="field"><span class="field-name">detected_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">resolved_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Deduplication via Redis cooldown key per rule+service</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Incident</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id &rarr; Organization</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">title</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">severity</span> <span class="field-type">critical/warning/info</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">detected/investigating/...</span></div>
+      <div class="field"><span class="field-name fk">triggered_by &rarr; Anomaly</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">assigned_to &rarr; User</span> <span class="field-type">UUID FK NULL</span></div>
+      <div class="field"><span class="field-name">services</span> <span class="field-type">UUID[]</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">started_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">resolved_at</span> <span class="field-type">TIMESTAMPTZ NULL</span></div>
+      <div class="field"><span class="field-name">mttr_seconds</span> <span class="field-type">INT NULL</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Status: detected &rarr; investigating &rarr; mitigating &rarr; resolved &rarr; postmortem</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Investigation</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">incident_id &rarr; Incident</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">agent_model</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">steps</span> <span class="field-type">JSONB[]</span></div>
+      <div class="field"><span class="field-name">root_cause</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">confidence</span> <span class="field-type">high/medium/low</span></div>
+      <div class="field"><span class="field-name">started_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">completed_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">steps JSONB: [{action, query, result, reasoning, timestamp}]</div>
+  </div>
+
+  <div class="entity-card">
+    <header>RemediationAction</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">incident_id &rarr; Incident</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">investigation_id &rarr; Investigation</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">type</span> <span class="field-type">rollback/scale/restart/...</span></div>
+      <div class="field"><span class="field-name">target</span> <span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">proposed/approved/executing/...</span></div>
+      <div class="field"><span class="field-name fk">approved_by &rarr; User</span> <span class="field-type">UUID FK NULL</span></div>
+      <div class="field"><span class="field-name">executed_at</span> <span class="field-type">TIMESTAMPTZ NULL</span></div>
+      <div class="field"><span class="field-name">result</span> <span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Status: proposed &rarr; approved/rejected &rarr; executing &rarr; completed/failed</div>
+  </div>
+
+  <div class="entity-card">
+    <header>RemediationPolicy</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id &rarr; Organization</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">action_type</span> <span class="field-type">rollback/scale/restart/...</span></div>
+      <div class="field"><span class="field-name">auto_approve</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">conditions</span> <span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">requires_approval_from</span> <span class="field-type">VARCHAR (role)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">conditions JSONB: {severity, service_criticality, time_window}</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Runbook</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id &rarr; Organization</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">service_id &rarr; Service</span> <span class="field-type">UUID FK NULL</span></div>
+      <div class="field"><span class="field-name">title</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">content</span> <span class="field-type">TEXT (Markdown)</span></div>
+      <div class="field"><span class="field-name">tags</span> <span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">AI agent references during investigation for domain-specific guidance</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ModelPricing</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">SERIAL PK</span></div>
+      <div class="field"><span class="field-name">model</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">provider</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">input_price_per_million</span> <span class="field-type">NUMERIC</span></div>
+      <div class="field"><span class="field-name">output_price_per_million</span> <span class="field-type">NUMERIC</span></div>
+      <div class="field"><span class="field-name">effective_from</span> <span class="field-type">DATE</span></div>
+    </div>
+    <div class="constraint">Cost tracking for LLM investigation calls per organization</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  Organization ──┬── 1:N ──── User
+                 ├── 1:N ──── Service
+                 ├── 1:N ──── Integration
+                 ├── 1:N ──── DetectionRule
+                 ├── 1:N ──── Anomaly
+                 ├── 1:N ──── Incident
+                 ├── 1:N ──── RemediationPolicy
+                 └── 1:N ──── Runbook
+
+  Anomaly ────── 1:1 ──── Incident (triggered_by)
+  Incident ──┬── 1:N ──── Investigation
+             └── 1:N ──── RemediationAction
+  Investigation ── 1:N ── RemediationAction
+
+  Cardinality rules:
+  • An organization scopes all data (multi-tenant isolation)
+  • A detection rule produces many anomalies over time
+  • An anomaly escalates to exactly one incident
+  • An incident may have multiple investigation attempts
+  • An investigation may propose multiple remediation actions</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>Investigation steps as JSONB array:</strong> Each step of the AI agent&rsquo;s reasoning chain (<code>{action, query, result, reasoning, timestamp}</code>) is stored as a JSONB array in the <code>Investigation</code> table. This preserves the full trace of what the agent did, what it found, and how it reasoned &mdash; essential for the investigation timeline UI and for building trust in AI-driven diagnosis. JSONB allows flexible schema evolution as new tool types are added.</p>
+<p><strong>Flink SQL stored in PostgreSQL:</strong> Detection rules store their Flink SQL query as plain text in PostgreSQL. When a rule is activated, the Go API deploys it to the Flink cluster via the REST API. This separates rule management (CRUD in PostgreSQL) from rule execution (Flink), allowing hot-deploys without cluster restarts.</p>
+<p><strong>Remediation target as JSONB:</strong> Different action types have different targets (<code>{service, deployment, revision}</code> for rollback vs <code>{service, replicas}</code> for scale). JSONB handles this polymorphism without requiring separate tables per action type.</p>
+<p><strong>Encrypted integration config:</strong> Integration credentials (API keys, tokens, cluster certificates) are stored in a JSONB column encrypted with AES-256-GCM at the application layer. The encryption key is loaded from environment variables, never stored in the database.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 3: API DESIGN                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication: JWT</h3>
+<p>Stateless JWT tokens. <code>POST /auth/register</code> and <code>POST /auth/login</code> return tokens. Sent as <code>Authorization: Bearer &lt;token&gt;</code>. Contains <code>sub</code> (user ID), <code>org_id</code>, <code>role</code>, <code>exp</code> (24h expiry), <code>iat</code>.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">&mdash; Register organization + first user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">&mdash; Login, get JWT</span></div>
+
+  <h4>Organizations &amp; Users</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/org</span> <span class="endpoint-desc">&mdash; Get current organization</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/org</span> <span class="endpoint-desc">&mdash; Update organization (admin)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/users</span> <span class="endpoint-desc">&mdash; List team members</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/users/invite</span> <span class="endpoint-desc">&mdash; Invite new member (admin)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/users/:id/role</span> <span class="endpoint-desc">&mdash; Change role (admin)</span></div>
+
+  <h4>Integrations</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/integrations</span> <span class="endpoint-desc">&mdash; List connected integrations</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/integrations</span> <span class="endpoint-desc">&mdash; Connect new integration</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/integrations/:id</span> <span class="endpoint-desc">&mdash; Update config</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/integrations/:id</span> <span class="endpoint-desc">&mdash; Disconnect</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/integrations/:id/test</span> <span class="endpoint-desc">&mdash; Test connection</span></div>
+
+  <h4>Services</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/services</span> <span class="endpoint-desc">&mdash; List services with health status</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/services/:id</span> <span class="endpoint-desc">&mdash; Service detail + recent events</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/services</span> <span class="endpoint-desc">&mdash; Register service</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/services/:id</span> <span class="endpoint-desc">&mdash; Update metadata/criticality</span></div>
+
+  <h4>Detection Rules</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/rules</span> <span class="endpoint-desc">&mdash; List detection rules</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/rules</span> <span class="endpoint-desc">&mdash; Create rule (Flink SQL)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/rules/:id</span> <span class="endpoint-desc">&mdash; Update rule + hot-deploy</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/rules/:id</span> <span class="endpoint-desc">&mdash; Delete rule + stop Flink job</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/rules/:id/deploy</span> <span class="endpoint-desc">&mdash; Deploy rule to Flink cluster</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/rules/:id/test</span> <span class="endpoint-desc">&mdash; Test against historical data</span></div>
+
+  <h4>Incidents</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/incidents</span> <span class="endpoint-desc">&mdash; List incidents (filterable by status, severity)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/incidents/:id</span> <span class="endpoint-desc">&mdash; Incident detail with investigation + remediation</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/incidents/:id/acknowledge</span> <span class="endpoint-desc">&mdash; Acknowledge incident</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/incidents/:id/assign</span> <span class="endpoint-desc">&mdash; Assign to user</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/incidents/:id/resolve</span> <span class="endpoint-desc">&mdash; Mark resolved</span></div>
+
+  <h4>Investigation &amp; Chat</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/incidents/:id/investigation</span> <span class="endpoint-desc">&mdash; Get investigation timeline</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/incidents/:id/investigate</span> <span class="endpoint-desc">&mdash; Trigger re-investigation</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/incidents/:id/chat</span> <span class="endpoint-desc">&mdash; Chat with AI agent about incident</span></div>
+
+  <h4>Remediation</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/incidents/:id/actions</span> <span class="endpoint-desc">&mdash; List proposed/executed actions</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/actions/:id/approve</span> <span class="endpoint-desc">&mdash; Approve proposed action</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/actions/:id/reject</span> <span class="endpoint-desc">&mdash; Reject proposed action</span></div>
+
+  <h4>Remediation Policies</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/policies</span> <span class="endpoint-desc">&mdash; List policies</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/policies</span> <span class="endpoint-desc">&mdash; Create policy (admin)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/policies/:id</span> <span class="endpoint-desc">&mdash; Update policy</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/policies/:id</span> <span class="endpoint-desc">&mdash; Delete policy</span></div>
+
+  <h4>Runbooks</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/runbooks</span> <span class="endpoint-desc">&mdash; List runbooks</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/runbooks/:id</span> <span class="endpoint-desc">&mdash; Get runbook content</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/runbooks</span> <span class="endpoint-desc">&mdash; Create runbook</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/runbooks/:id</span> <span class="endpoint-desc">&mdash; Update runbook</span></div>
+
+  <h4>Telemetry Search</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/telemetry/search?q=&amp;service=&amp;source=&amp;from=&amp;to=&amp;cursor=</span> <span class="endpoint-desc">&mdash; Search logs/events (ES)</span></div>
+
+  <h4>Analytics</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/analytics/mttr?from=&amp;to=</span> <span class="endpoint-desc">&mdash; Mean time to resolve</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/analytics/mttd?from=&amp;to=</span> <span class="endpoint-desc">&mdash; Mean time to detect</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/analytics/frequency?from=&amp;to=&amp;group_by=</span> <span class="endpoint-desc">&mdash; Incident frequency</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/analytics/root-causes?from=&amp;to=</span> <span class="endpoint-desc">&mdash; Top root causes</span></div>
+
+  <h4>WebSocket</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/ws/dashboard</span> <span class="endpoint-desc">&mdash; Real-time service health, incidents, alerts</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/ws/incidents/:id</span> <span class="endpoint-desc">&mdash; Live investigation progress + remediation status</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 4: HIGH-LEVEL DESIGN                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 740" style="width: 100%; max-width: 920px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .flink-box { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2.5; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#ah-a); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="ah-a" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Integration Sources</text>
+  <line x1="150" y1="26" x2="900" y2="26" class="section-line"/>
+
+  <text x="20" y="140" class="section-label">Ingestion</text>
+  <line x1="90" y1="136" x2="900" y2="136" class="section-line"/>
+
+  <text x="20" y="250" class="section-label">Event Bus</text>
+  <line x1="100" y1="246" x2="900" y2="246" class="section-line"/>
+
+  <text x="20" y="360" class="section-label">Stream Processing</text>
+  <line x1="145" y1="356" x2="900" y2="356" class="section-line"/>
+
+  <text x="20" y="480" class="section-label">AI &amp; Remediation</text>
+  <line x1="140" y1="476" x2="900" y2="476" class="section-line"/>
+
+  <text x="20" y="590" class="section-label">Data Stores</text>
+  <line x1="110" y1="586" x2="900" y2="586" class="section-line"/>
+
+  <text x="20" y="690" class="section-label">Presentation</text>
+  <line x1="110" y1="686" x2="900" y2="686" class="section-line"/>
+
+  <!-- Integration Sources -->
+  <rect x="60" y="44" width="140" height="52" class="box svc-box"/>
+  <text x="130" y="66" class="label-bold">Kubernetes</text>
+  <text x="130" y="82" class="label-sm">API Server watch</text>
+
+  <rect x="220" y="44" width="140" height="52" class="box svc-box"/>
+  <text x="290" y="66" class="label-bold">Prometheus</text>
+  <text x="290" y="82" class="label-sm">query_range scrape</text>
+
+  <rect x="380" y="44" width="140" height="52" class="box svc-box"/>
+  <text x="450" y="66" class="label-bold">GitHub</text>
+  <text x="450" y="82" class="label-sm">webhooks</text>
+
+  <rect x="540" y="44" width="140" height="52" class="box svc-box"/>
+  <text x="610" y="66" class="label-bold">PagerDuty</text>
+  <text x="610" y="82" class="label-sm">alert sync</text>
+
+  <rect x="700" y="44" width="140" height="52" class="box svc-box"/>
+  <text x="770" y="66" class="label-bold">Log Forwarder</text>
+  <text x="770" y="82" class="label-sm">Fluentd / Vector</text>
+
+  <!-- Ingestion Layer -->
+  <rect x="100" y="152" width="160" height="48" class="box api-box"/>
+  <text x="180" y="172" class="label-bold">K8s Collector</text>
+  <text x="180" y="188" class="label-sm">Go worker</text>
+
+  <rect x="280" y="152" width="160" height="48" class="box api-box"/>
+  <text x="360" y="172" class="label-bold">Metrics Collector</text>
+  <text x="360" y="188" class="label-sm">Go worker</text>
+
+  <rect x="460" y="152" width="160" height="48" class="box api-box"/>
+  <text x="540" y="172" class="label-bold">Webhook Receiver</text>
+  <text x="540" y="188" class="label-sm">Go HTTP</text>
+
+  <rect x="640" y="152" width="160" height="48" class="box api-box"/>
+  <text x="720" y="172" class="label-bold">Log Receiver</text>
+  <text x="720" y="188" class="label-sm">Go worker</text>
+
+  <!-- Arrows: Sources → Collectors -->
+  <line x1="130" y1="96" x2="160" y2="150" class="arrow"/>
+  <line x1="290" y1="96" x2="340" y2="150" class="arrow"/>
+  <line x1="450" y1="96" x2="520" y2="150" class="arrow"/>
+  <line x1="770" y1="96" x2="740" y2="150" class="arrow"/>
+
+  <!-- Kafka Event Bus -->
+  <rect x="160" y="262" width="600" height="56" class="box flink-box"/>
+  <text x="460" y="284" class="label-bold">Apache Kafka</text>
+  <text x="460" y="300" class="label-sm">telemetry.logs · telemetry.metrics · telemetry.k8s_events · telemetry.deploys · anomaly.detected</text>
+
+  <!-- Arrows: Collectors → Kafka -->
+  <line x1="180" y1="200" x2="300" y2="260" class="arrow-data"/>
+  <line x1="360" y1="200" x2="400" y2="260" class="arrow-data"/>
+  <line x1="540" y1="200" x2="500" y2="260" class="arrow-data"/>
+  <line x1="720" y1="200" x2="620" y2="260" class="arrow-data"/>
+
+  <!-- Flink Cluster -->
+  <rect x="160" y="372" width="380" height="70" class="box flink-box"/>
+  <text x="350" y="395" class="label-bold">Apache Flink Cluster</text>
+  <text x="350" y="412" class="label-xs">CEP patterns · Flink SQL rules · Windowed aggregations</text>
+  <text x="350" y="430" class="label-sm">JobManager + TaskManagers · RocksDB state</text>
+
+  <!-- Anomaly dedup -->
+  <rect x="600" y="372" width="160" height="48" class="box svc-box"/>
+  <text x="680" y="392" class="label-bold">Anomaly Dedup</text>
+  <text x="680" y="408" class="label-sm">Redis cooldown</text>
+
+  <!-- Arrows: Kafka → Flink -->
+  <line x1="350" y1="318" x2="350" y2="370" class="arrow-data"/>
+  <text x="380" y="348" class="label-xs">consume</text>
+
+  <!-- Arrow: Flink → anomaly.detected → Kafka -->
+  <path d="M540,407 L570,407 Q590,407 590,330 L590,300 Q590,280 570,280 L540,280" class="arrow-data"/>
+  <text x="610" y="345" class="label-xs" style="text-anchor:start;">anomaly.detected</text>
+
+  <!-- Arrow: Kafka → Anomaly Dedup -->
+  <path d="M660,318 L680,340 L680,370" class="arrow-data"/>
+
+  <!-- AI & Remediation Layer -->
+  <rect x="100" y="492" width="240" height="60" class="box api-box"/>
+  <text x="220" y="514" class="label-bold">AI Investigation Agent</text>
+  <text x="220" y="530" class="label-xs">LLM orchestrator · Evidence collection · Root cause</text>
+  <text x="220" y="542" class="label-sm">Go service</text>
+
+  <rect x="380" y="492" width="200" height="60" class="box api-box"/>
+  <text x="480" y="514" class="label-bold">Remediation Worker</text>
+  <text x="480" y="530" class="label-xs">Policy engine · K8s client-go</text>
+  <text x="480" y="542" class="label-sm">Go service</text>
+
+  <rect x="620" y="492" width="200" height="60" class="box svc-box"/>
+  <text x="720" y="514" class="label-bold">External LLM API</text>
+  <text x="720" y="530" class="label-xs">Claude / GPT-4</text>
+  <text x="720" y="542" class="label-sm">HTTPS</text>
+
+  <!-- Arrows: Kafka → AI Agent -->
+  <path d="M300,318 L180,370 Q160,380 160,420 L160,460 Q160,480 180,490" class="arrow-data"/>
+  <text x="140" y="440" class="label-xs" style="text-anchor:end;">anomaly</text>
+
+  <!-- Arrow: AI Agent → LLM -->
+  <line x1="340" y1="522" x2="618" y2="522" class="arrow"/>
+
+  <!-- Arrow: AI Agent → Remediation Worker -->
+  <line x1="340" y1="530" x2="378" y2="530" class="arrow"/>
+
+  <!-- Data Stores -->
+  <rect x="60" y="602" width="200" height="58" class="box store-box"/>
+  <text x="160" y="624" class="label-bold">PostgreSQL</text>
+  <text x="160" y="640" class="label-xs">Incidents · Rules · Investigations · Policies</text>
+  <text x="160" y="652" class="label-sm">:5432</text>
+
+  <rect x="290" y="602" width="200" height="58" class="box store-box"/>
+  <text x="390" y="624" class="label-bold">Elasticsearch</text>
+  <text x="390" y="640" class="label-xs">Telemetry search · Log archive</text>
+  <text x="390" y="652" class="label-sm">:9200</text>
+
+  <rect x="520" y="602" width="160" height="58" class="box store-box"/>
+  <text x="600" y="624" class="label-bold">Redis</text>
+  <text x="600" y="640" class="label-xs">Dedup · Cache · Rate limit</text>
+  <text x="600" y="652" class="label-sm">:6379</text>
+
+  <!-- Arrows: AI Agent → stores -->
+  <line x1="160" y1="552" x2="160" y2="600" class="arrow"/>
+  <line x1="280" y1="552" x2="350" y2="600" class="arrow"/>
+  <line x1="680" y1="420" x2="620" y2="600" class="arrow"/>
+
+  <!-- Flink → ES (async sink) -->
+  <path d="M350,442 L350,460 Q350,480 370,490 L390,500 Q410,510 410,540 L410,600" class="arrow-data"/>
+  <text x="430" y="560" class="label-xs" style="text-anchor:start;">ES sink</text>
+
+  <!-- Presentation Layer -->
+  <rect x="160" y="700" width="200" height="32" class="box proxy-box"/>
+  <text x="260" y="720" class="label-bold">Nginx + Go API + WebSocket</text>
+
+  <rect x="420" y="700" width="200" height="32" class="box client-box"/>
+  <text x="520" y="720" class="label-bold">React Dashboard</text>
+
+  <line x1="260" y1="660" x2="260" y2="698" class="arrow"/>
+  <line x1="360" y1="716" x2="418" y2="716" class="arrow"/>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Detection path</strong> (telemetry → anomaly): Integration collector ingests events → Kafka topic → Flink consumes → CEP pattern or SQL rule matches → anomaly event published to <code>anomaly.detected</code> topic → Redis dedup check → new anomaly stored in PostgreSQL → WebSocket push to dashboard.</p>
+<p><strong>Investigation path</strong> (anomaly → root cause): AI Agent consumes from <code>anomaly.detected</code> → gathers context from PostgreSQL (service metadata, runbooks, past incidents) → collects evidence from Elasticsearch (logs), Prometheus (metrics), GitHub (recent deploys) → sends structured prompt to LLM → stores investigation timeline in PostgreSQL → proposes remediation actions.</p>
+<p><strong>Remediation path</strong> (action → execution): Remediation Worker evaluates proposed action against org policies → auto-approved actions execute immediately via Kubernetes API → pending actions wait for WebSocket approval from oncall → execution progress streamed via WebSocket → result stored in PostgreSQL.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, WebSocket upgrade, static files</td><td>Handles connection multiplexing and TLS termination</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>REST + WebSocket, JWT auth, rate limiting</td><td>Stateless &mdash; horizontally scalable behind Nginx</td></tr>
+    <tr><td><strong>Integration Collectors</strong></td><td>Ingest telemetry from K8s, Prometheus, GitHub, logs</td><td>Decoupled workers per integration type for independent scaling</td></tr>
+    <tr><td><strong>Apache Kafka</strong></td><td>Event backbone for telemetry and anomaly events</td><td>Decouples ingestion from processing; handles 500K events/sec with backpressure</td></tr>
+    <tr><td><strong>Apache Flink</strong></td><td>Stream processing: CEP patterns, SQL rules, windowed aggregations</td><td>Built-in CEP, Flink SQL for dynamic rules, exactly-once checkpointing</td></tr>
+    <tr><td><strong>AI Investigation Agent</strong></td><td>LLM-powered root cause analysis with tool use</td><td>Reasons over unstructured evidence; handles novel failure modes</td></tr>
+    <tr><td><strong>Remediation Worker</strong></td><td>Policy evaluation, action execution via K8s/GitHub APIs</td><td>Idempotent actions with policy-controlled blast radius</td></tr>
+    <tr><td><strong>PostgreSQL</strong></td><td>Primary data store for incidents, rules, investigations</td><td>ACID for critical state; JSONB for flexible investigation schema</td></tr>
+    <tr><td><strong>Elasticsearch</strong></td><td>Telemetry archive and search</td><td>Purpose-built for log search; supports complex queries across time ranges</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Anomaly dedup, rate limiting, caching</td><td>Sub-millisecond reads for cooldown checks and dashboard caching</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-ingest">4.1 Telemetry Ingestion &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-i); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-di); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-i" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-di" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">K8s API</text>
+  <text x="80" y="52" class="h-sub">watch events</text>
+
+  <rect x="20" y="80" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="98" class="h-label">Prometheus</text>
+  <text x="80" y="112" class="h-sub">query_range</text>
+
+  <rect x="20" y="140" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="158" class="h-label">GitHub / Logs</text>
+  <text x="80" y="172" class="h-sub">webhooks + forwarder</text>
+
+  <line x1="140" y1="42" x2="188" y2="90" class="h-arr"/>
+  <line x1="140" y1="102" x2="188" y2="102" class="h-arr"/>
+  <line x1="140" y1="162" x2="188" y2="114" class="h-arr"/>
+
+  <rect x="190" y="72" width="140" height="60" class="h-box h-active"/>
+  <text x="260" y="95" class="h-label">Go Collectors</text>
+  <text x="260" y="112" class="h-sub">normalize + enrich</text>
+
+  <line x1="330" y1="102" x2="368" y2="102" class="h-arr"/>
+
+  <rect x="370" y="72" width="140" height="60" class="h-box h-active"/>
+  <text x="440" y="95" class="h-label">Kafka</text>
+  <text x="440" y="112" class="h-sub">4 telemetry topics</text>
+
+  <line x1="510" y1="88" x2="548" y2="88" class="h-arr"/>
+  <line x1="510" y1="118" x2="548" y2="118" class="h-arr"/>
+
+  <rect x="550" y="60" width="140" height="44" class="h-box h-active"/>
+  <text x="620" y="78" class="h-label">Apache Flink</text>
+  <text x="620" y="92" class="h-sub">stream processing</text>
+
+  <rect x="550" y="120" width="140" height="44" class="h-box h-dim"/>
+  <text x="620" y="138" class="h-label">Elasticsearch</text>
+  <text x="620" y="152" class="h-sub">async sink</text>
+</svg>
+</div>
+
+<h3 id="hld-detect">4.2 Anomaly Detection &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h2-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h2-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h2-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h2-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h2-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h2-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-d2); }
+  </style>
+  <defs>
+    <marker id="ah-d2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="60" width="120" height="60" class="h2-box h2-active"/>
+  <text x="80" y="83" class="h2-label">Kafka</text>
+  <text x="80" y="100" class="h2-sub">telemetry topics</text>
+
+  <line x1="140" y1="90" x2="168" y2="90" class="h2-arr"/>
+
+  <rect x="170" y="40" width="200" height="100" class="h2-box h2-active"/>
+  <text x="270" y="68" class="h2-label">Apache Flink</text>
+  <text x="270" y="85" class="h2-sub">CEP: Bad Deploy pattern</text>
+  <text x="270" y="100" class="h2-sub">CEP: Memory Leak pattern</text>
+  <text x="270" y="115" class="h2-sub">SQL: Error rate threshold</text>
+  <text x="270" y="130" class="h2-sub">SQL: Latency P99 threshold</text>
+
+  <line x1="370" y1="90" x2="398" y2="90" class="h2-arr"/>
+
+  <rect x="400" y="60" width="120" height="60" class="h2-box h2-active"/>
+  <text x="460" y="83" class="h2-label">Kafka</text>
+  <text x="460" y="100" class="h2-sub">anomaly.detected</text>
+
+  <line x1="520" y1="90" x2="548" y2="90" class="h2-arr"/>
+
+  <rect x="550" y="60" width="120" height="60" class="h2-box h2-active"/>
+  <text x="610" y="83" class="h2-label">Redis Dedup</text>
+  <text x="610" y="100" class="h2-sub">cooldown window</text>
+
+  <line x1="670" y1="90" x2="698" y2="90" class="h2-arr"/>
+
+  <rect x="700" y="60" width="40" height="60" class="h2-box h2-active"/>
+  <text x="720" y="85" class="h2-label">PG</text>
+  <text x="720" y="100" class="h2-sub">store</text>
+</svg>
+</div>
+
+<h3 id="hld-investigate">4.3 AI Investigation &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h3-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h3-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h3-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h3-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h3-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h3-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-i3); }
+  </style>
+  <defs>
+    <marker id="ah-i3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="100" width="120" height="60" class="h3-box h3-active"/>
+  <text x="80" y="123" class="h3-label">Anomaly Event</text>
+  <text x="80" y="140" class="h3-sub">from Kafka</text>
+
+  <line x1="140" y1="130" x2="168" y2="130" class="h3-arr"/>
+
+  <rect x="170" y="80" width="180" height="100" class="h3-box h3-active"/>
+  <text x="260" y="108" class="h3-label">AI Investigation Agent</text>
+  <text x="260" y="125" class="h3-sub">1. Gather context (PG)</text>
+  <text x="260" y="140" class="h3-sub">2. Collect evidence (ES, K8s)</text>
+  <text x="260" y="155" class="h3-sub">3. Search past incidents</text>
+  <text x="260" y="170" class="h3-sub">4. LLM root cause analysis</text>
+
+  <!-- Tools branching out -->
+  <line x1="350" y1="110" x2="400" y2="40" class="h3-arr"/>
+  <rect x="400" y="20" width="110" height="40" class="h3-box h3-dim"/>
+  <text x="455" y="38" class="h3-label">Elasticsearch</text>
+  <text x="455" y="50" class="h3-sub">error logs</text>
+
+  <line x1="350" y1="125" x2="400" y2="90" class="h3-arr"/>
+  <rect x="400" y="70" width="110" height="40" class="h3-box h3-dim"/>
+  <text x="455" y="88" class="h3-label">GitHub API</text>
+  <text x="455" y="100" class="h3-sub">recent deploys</text>
+
+  <line x1="350" y1="140" x2="400" y2="140" class="h3-arr"/>
+  <rect x="400" y="120" width="110" height="40" class="h3-box h3-dim"/>
+  <text x="455" y="138" class="h3-label">Prometheus</text>
+  <text x="455" y="150" class="h3-sub">metric trends</text>
+
+  <line x1="350" y1="155" x2="400" y2="190" class="h3-arr"/>
+  <rect x="400" y="170" width="110" height="40" class="h3-box h3-dim"/>
+  <text x="455" y="188" class="h3-label">PostgreSQL</text>
+  <text x="455" y="200" class="h3-sub">runbooks + history</text>
+
+  <!-- LLM call -->
+  <line x1="350" y1="170" x2="400" y2="240" class="h3-arr"/>
+  <rect x="400" y="220" width="110" height="40" class="h3-box h3-active"/>
+  <text x="455" y="238" class="h3-label">LLM API</text>
+  <text x="455" y="250" class="h3-sub">root cause</text>
+
+  <!-- Output -->
+  <line x1="510" y1="240" x2="548" y2="240" class="h3-arr"/>
+  <rect x="550" y="220" width="160" height="40" class="h3-box h3-active"/>
+  <text x="630" y="238" class="h3-label">Investigation Timeline</text>
+  <text x="630" y="250" class="h3-sub">stored in PostgreSQL</text>
+</svg>
+</div>
+
+<h3 id="hld-remediate">4.4 Remediation &mdash; Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h4-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h4-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h4-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h4-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h4-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-r4); }
+  </style>
+  <defs>
+    <marker id="ah-r4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="70" width="140" height="50" class="h4-box h4-active"/>
+  <text x="90" y="90" class="h4-label">AI Agent Proposal</text>
+  <text x="90" y="106" class="h4-sub">remediation action</text>
+
+  <line x1="160" y1="95" x2="188" y2="95" class="h4-arr"/>
+
+  <rect x="190" y="70" width="140" height="50" class="h4-box h4-active"/>
+  <text x="260" y="90" class="h4-label">Policy Engine</text>
+  <text x="260" y="106" class="h4-sub">auto-approve check</text>
+
+  <!-- Two branches -->
+  <line x1="330" y1="80" x2="388" y2="40" class="h4-arr"/>
+  <rect x="390" y="20" width="140" height="40" class="h4-box h4-active"/>
+  <text x="460" y="38" class="h4-label">Auto-Execute</text>
+  <text x="460" y="50" class="h4-sub">pre-approved action</text>
+
+  <line x1="330" y1="110" x2="388" y2="140" class="h4-arr"/>
+  <rect x="390" y="120" width="140" height="50" class="h4-box h4-active"/>
+  <text x="460" y="140" class="h4-label">Oncall Approval</text>
+  <text x="460" y="156" class="h4-sub">WebSocket + PagerDuty</text>
+
+  <line x1="530" y1="40" x2="578" y2="80" class="h4-arr"/>
+  <line x1="530" y1="145" x2="578" y2="105" class="h4-arr"/>
+
+  <rect x="580" y="60" width="160" height="70" class="h4-box h4-active"/>
+  <text x="660" y="85" class="h4-label">Remediation Worker</text>
+  <text x="660" y="100" class="h4-sub">K8s client-go</text>
+  <text x="660" y="115" class="h4-sub">rollback · scale · restart</text>
+</svg>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 5: DEEP DIVES                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. FR Deep Dives</h2>
+
+<div class="deep-dive-intro">
+  <a href="#dd-flink" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span>
+      <span class="dd-title">Apache Flink for Anomaly Detection</span><br>
+      <span class="dd-desc">CEP, Flink SQL, watermarks, checkpointing</span>
+    </span>
+  </a>
+  <a href="#dd-ingest" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span>
+      <span class="dd-title">Telemetry Ingestion Pipeline</span><br>
+      <span class="dd-desc">Collectors, Kafka topics, backpressure</span>
+    </span>
+  </a>
+  <a href="#dd-ai" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span>
+      <span class="dd-title">AI Investigation Engine</span><br>
+      <span class="dd-desc">LLM orchestration, evidence collection</span>
+    </span>
+  </a>
+  <a href="#dd-remediation" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span>
+      <span class="dd-title">Remediation &amp; Automation</span><br>
+      <span class="dd-desc">Policy engine, K8s actions, approval flow</span>
+    </span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span>
+      <span class="dd-title">Service Architecture</span><br>
+      <span class="dd-desc">Hexagonal layout, file tree, deps</span>
+    </span>
+  </a>
+</div>
+
+<!-- ─── 5.1 APACHE FLINK FOR ANOMALY DETECTION ─────────────────── -->
+
+<div class="dd-section" id="dd-flink">
+<h3>5.1 Apache Flink for Real-Time Anomaly Detection</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Anomaly Detection &amp; Alerting &mdash; CEP patterns, Flink SQL rules, windowed aggregations</li>
+    <li><span class="tag-nfr">NFR</span> Performance &mdash; sub-30-second detection latency with event-time processing</li>
+    <li><span class="tag-nfr">NFR</span> Reliability &mdash; exactly-once checkpointing guarantees no duplicate or missed alerts</li>
+  </ul>
+</div>
+
+<h4>Flink Architecture Overview</h4>
+<p>Apache Flink is a distributed stream processing framework that processes events one at a time (true streaming, not micro-batching). The cluster consists of a <strong>JobManager</strong> (coordinator) and multiple <strong>TaskManagers</strong> (workers). Each detection rule runs as a Flink SQL job submitted via the REST API.</p>
+
+<p>Key architectural components for our anomaly detection pipeline:</p>
+<ul>
+  <li><strong>JobManager</strong> &mdash; coordinates task scheduling, checkpointing, and job lifecycle. Single instance in our Docker setup; HA mode with ZooKeeper in production.</li>
+  <li><strong>TaskManagers</strong> &mdash; execute the actual stream processing. Each has configurable task slots (parallelism). Our setup starts with 4 task slots per TaskManager.</li>
+  <li><strong>RocksDB State Backend</strong> &mdash; stores Flink&rsquo;s window state on disk. Scales to TB of state without memory pressure. Each window (tumbling, sliding, session) maintains its aggregation state in RocksDB.</li>
+  <li><strong>Event Time vs Processing Time</strong> &mdash; we use <strong>event time</strong> (the timestamp from the telemetry source) for all detection rules. This ensures correct windowing even when events arrive out of order or delayed.</li>
+</ul>
+
+<h4>Flink SQL for Threshold-Based Detection</h4>
+<p>Engineers define detection rules as Flink SQL queries stored in PostgreSQL. When activated, the Go API deploys them to the Flink cluster via the REST API. This allows non-engineers to write detection rules in SQL without code changes or cluster restarts.</p>
+
+<pre>-- Error rate spike: > 100 errors per minute per service
+-- Uses TUMBLE window: non-overlapping 1-minute windows
+CREATE TABLE error_rate_alert AS
+SELECT
+  org_id,
+  service_id,
+  TUMBLE_START(event_time, INTERVAL '1' MINUTE) AS window_start,
+  TUMBLE_END(event_time, INTERVAL '1' MINUTE)   AS window_end,
+  COUNT(*)                                        AS error_count,
+  COUNT(*) FILTER (WHERE
+    CAST(JSON_VALUE(payload, '$.status_code') AS INT) >= 500
+  )                                               AS server_errors
+FROM telemetry_logs
+WHERE source = 'log'
+  AND JSON_VALUE(payload, '$.level') = 'ERROR'
+GROUP BY org_id, service_id,
+         TUMBLE(event_time, INTERVAL '1' MINUTE)
+HAVING COUNT(*) > 100;</pre>
+
+<pre>-- Latency degradation: P99 > 2s over sliding 5-minute window
+-- Uses HOP window: 5-minute window, sliding every 1 minute
+-- Produces output every minute with the last 5 minutes of data
+CREATE TABLE latency_p99_alert AS
+SELECT
+  org_id,
+  service_id,
+  HOP_START(event_time, INTERVAL '1' MINUTE, INTERVAL '5' MINUTE)
+    AS window_start,
+  PERCENTILE_CONT(0.99) WITHIN GROUP (
+    ORDER BY CAST(JSON_VALUE(payload, '$.latency_ms') AS DOUBLE)
+  ) AS p99_latency_ms
+FROM telemetry_metrics
+WHERE source = 'metric'
+  AND JSON_VALUE(payload, '$.metric_name')
+      = 'http_request_duration_ms'
+GROUP BY org_id, service_id,
+         HOP(event_time, INTERVAL '1' MINUTE, INTERVAL '5' MINUTE)
+HAVING PERCENTILE_CONT(0.99) WITHIN GROUP (
+  ORDER BY CAST(JSON_VALUE(payload, '$.latency_ms') AS DOUBLE)
+) > 2000;</pre>
+
+<pre>-- Memory pressure: average usage > 90% over 10-minute window
+CREATE TABLE memory_pressure_alert AS
+SELECT
+  org_id,
+  service_id,
+  TUMBLE_START(event_time, INTERVAL '10' MINUTE) AS window_start,
+  AVG(CAST(JSON_VALUE(payload, '$.memory_percent') AS DOUBLE))
+    AS avg_memory_pct,
+  MAX(CAST(JSON_VALUE(payload, '$.memory_percent') AS DOUBLE))
+    AS max_memory_pct
+FROM telemetry_metrics
+WHERE source = 'metric'
+  AND JSON_VALUE(payload, '$.metric_name') = 'container_memory_percent'
+GROUP BY org_id, service_id,
+         TUMBLE(event_time, INTERVAL '10' MINUTE)
+HAVING AVG(CAST(JSON_VALUE(payload, '$.memory_percent') AS DOUBLE))
+       > 90;</pre>
+
+<h4>Complex Event Processing (CEP)</h4>
+<p>Beyond simple threshold alerts, Flink&rsquo;s CEP library detects <strong>multi-signal patterns</strong> &mdash; sequences of events across different streams that together indicate a specific root cause. These are the patterns that distinguish intelligent monitoring from basic alerting.</p>
+
+<pre>Pattern: "Bad Deploy" (confidence: HIGH)
+─────────────────────────────────────────
+Window: 10 minutes
+
+1. FIRST:  Deploy event for service X
+           (source = 'deploy', service_id = X)
+              │
+              ▼ within 10 minutes
+2. THEN:   Error rate spike for service X
+           (error_count > 5× rolling baseline)
+              │
+              ▼ within 5 minutes
+3. THEN:   Latency increase for service X
+           (p99_latency > 2× rolling baseline)
+
+→ Root cause hint: "Recent deployment v{old} → v{new}
+  likely caused regression. Deploy PR: #{pr_number}"
+→ Suggested remediation: rollback to previous revision</pre>
+
+<pre>Pattern: "Memory Leak" (confidence: HIGH)
+─────────────────────────────────────────
+Window: 30 minutes
+
+1. FIRST:  Memory usage monotonically increasing
+           for service X over 30-minute window
+           (each sample > previous sample)
+              │
+              ▼ followed by
+2. THEN:   OOM kill event for service X pod
+           (k8s_event type = 'OOMKilled')
+              │
+              ▼ optional, within 10 minutes
+3. OPTIONAL: Restart loop detected
+             (pod restart count > 3 in 10 minutes)
+
+→ Root cause hint: "Memory leak in service X causing
+  OOM kills. Pod {pod_name} restarting repeatedly."
+→ Suggested remediation: restart pods + investigate heap</pre>
+
+<pre>Pattern: "Cascading Failure" (confidence: MEDIUM)
+─────────────────────────────────────────
+Window: 15 minutes
+
+1. FIRST:  Service X starts returning 5xx errors
+           (error_rate > 10× baseline)
+              │
+              ▼ within 5 minutes
+2. THEN:   Dependent services Y, Z show increased
+           latency (p99 > 3× baseline)
+           (services identified via service dependency map)
+              │
+              ▼ within 5 minutes
+3. THEN:   Dependent services Y, Z start returning
+           5xx errors (error_rate > 5× baseline)
+
+→ Root cause hint: "Cascading failure originating from
+  service X. Downstream services affected: Y, Z"
+→ Suggested remediation: isolate service X (circuit breaker)</pre>
+
+<h4>Watermarks and Late Events</h4>
+<p>Infrastructure telemetry arrives out of order. Network delays, batch uploads from edge collectors, and log forwarding latency all cause events to arrive after their actual timestamp. Flink handles this with <strong>watermarks</strong>.</p>
+
+<p>A watermark is a special event that tells Flink: &ldquo;I believe all events with timestamps up to this point have arrived.&rdquo; Events arriving after the watermark are &ldquo;late.&rdquo;</p>
+
+<pre>Watermark Configuration:
+─────────────────────────
+Real-time streams (K8s events, Prometheus):
+  Watermark delay: 30 seconds
+  → Events up to 30 seconds late are processed normally
+  → Later events go to side output for reprocessing
+
+Batch uploads (log forwarder):
+  Watermark delay: 5 minutes
+  → Accommodates batch upload intervals
+
+Allowed lateness:
+  Tumbling windows: 1 minute beyond watermark
+  HOP windows: 2 minutes beyond watermark
+  → Late events update the window result (re-fire)</pre>
+
+<p>Events that arrive after both the watermark AND the allowed lateness window are written to a <strong>side output</strong> topic. A separate Flink job processes these late events for historical accuracy, but they don&rsquo;t trigger real-time alerts (they&rsquo;re too late to be actionable).</p>
+
+<h4>Checkpointing and Exactly-Once Processing</h4>
+<p>Flink takes periodic <strong>checkpoints</strong> of its entire state (window contents, Kafka consumer offsets, RocksDB snapshots). On failure, Flink restores from the last checkpoint and replays events from Kafka &mdash; guaranteeing exactly-once processing.</p>
+
+<pre>Checkpoint Configuration:
+─────────────────────────
+Checkpoint interval: 60 seconds
+Checkpoint timeout: 10 minutes
+Min pause between checkpoints: 30 seconds
+State backend: RocksDB (disk-based, scales to TB)
+Checkpoint storage: file:///opt/flink/checkpoints
+  (production: S3 or GCS)
+Max concurrent checkpoints: 1
+
+Performance impact:
+  ~5% throughput reduction during checkpointing
+  Acceptable tradeoff for exactly-once guarantee
+  No duplicate alerts, no missed alerts</pre>
+
+<h4>Dynamic Rule Deployment</h4>
+<p>When an engineer creates or updates a detection rule in the UI, the Go API:</p>
+<ol>
+  <li>Stores the Flink SQL in PostgreSQL (<code>DetectionRule.flink_sql</code>)</li>
+  <li>Submits the SQL as a new Flink job via the Flink REST API (<code>POST /v1/sessions/:sessionId/statements</code>)</li>
+  <li>Stores the returned <code>job_id</code> in PostgreSQL for lifecycle management</li>
+  <li>To update: cancels the old job, submits the updated SQL as a new job</li>
+  <li>To delete: cancels the job and removes the rule</li>
+</ol>
+
+<pre>// Go: Deploy detection rule to Flink
+func (s *RuleService) Deploy(ctx context.Context, rule *domain.DetectionRule) error {
+    // 1. Cancel existing job if updating
+    if rule.FlinkJobID != "" {
+        if err := s.flink.CancelJob(ctx, rule.FlinkJobID); err != nil {
+            return fmt.Errorf("cancel existing job: %w", err)
+        }
+    }
+
+    // 2. Submit Flink SQL job
+    jobID, err := s.flink.SubmitSQL(ctx, rule.FlinkSQL)
+    if err != nil {
+        return fmt.Errorf("submit flink sql: %w", err)
+    }
+
+    // 3. Store job ID for lifecycle management
+    rule.FlinkJobID = jobID
+    rule.IsActive = true
+    return s.repo.Update(ctx, rule)
+}</pre>
+
+<h4>Flink vs Alternatives Comparison</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Aspect</th><th>Apache Flink</th><th>Kafka Streams</th><th>Spark Streaming</th><th>TimescaleDB Cont. Agg.</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Processing model</td><td>True streaming (event-at-a-time)</td><td>Stream (record-at-a-time)</td><td>Micro-batch</td><td>Materialized view refresh</td></tr>
+    <tr><td>CEP (pattern detection)</td><td>Built-in CEP library</td><td>Manual implementation</td><td>Manual implementation</td><td>Not supported</td></tr>
+    <tr><td>Exactly-once</td><td>Yes (checkpointing)</td><td>Yes (transactions)</td><td>Yes (checkpointing)</td><td>N/A (database ACID)</td></tr>
+    <tr><td>Late event handling</td><td>Watermarks + allowed lateness</td><td>Limited</td><td>Watermarks</td><td>N/A</td></tr>
+    <tr><td>State management</td><td>RocksDB (TB-scale)</td><td>RocksDB (embedded)</td><td>In-memory</td><td>PostgreSQL tables</td></tr>
+    <tr><td>SQL support</td><td>Flink SQL (full streaming)</td><td>No SQL</td><td>Spark SQL (batch-oriented)</td><td>PostgreSQL SQL</td></tr>
+    <tr><td>Dynamic rules</td><td>Submit jobs via REST API</td><td>Requires app restart</td><td>Requires app restart</td><td>ALTER MATERIALIZED VIEW</td></tr>
+    <tr><td>Best for</td><td>Complex real-time event processing</td><td>Simple stream transformations</td><td>Batch + micro-batch analytics</td><td>Time-series aggregation</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><strong>Why Flink for this platform:</strong> CEP is the killer feature. Detecting &ldquo;bad deploy&rdquo; requires correlating deploy events with error rate spikes and latency increases across a time window &mdash; this is exactly what Flink CEP is built for. With Kafka Streams, you&rsquo;d have to build a CEP engine from scratch. Flink SQL also lets engineers write detection rules in SQL that are hot-deployed without cluster restarts, which is essential for a multi-tenant platform where each org defines their own rules.</p>
+</div>
+
+<!-- ─── 5.2 TELEMETRY INGESTION PIPELINE ─────────────────────── -->
+
+<div class="dd-section" id="dd-ingest">
+<h3>5.2 Telemetry Ingestion Pipeline</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Telemetry Ingestion &amp; Stream Processing &mdash; collectors normalize events into unified schema</li>
+    <li><span class="tag-nfr">NFR</span> Scalability &mdash; Kafka partitions scale ingestion to 500K events/sec</li>
+  </ul>
+</div>
+
+<h4>Integration Collectors</h4>
+<p>Each integration type has a dedicated Go worker that connects to the external system, normalizes events into the unified telemetry schema, and publishes them to the appropriate Kafka topic.</p>
+
+<pre>// Unified telemetry event schema
+type TelemetryEvent struct {
+    Timestamp time.Time              `json:"timestamp"`
+    OrgID     uuid.UUID              `json:"org_id"`
+    ServiceID uuid.UUID              `json:"service_id"`
+    Source    string                  `json:"source"` // log|metric|k8s_event|deploy
+    Payload   map[string]interface{} `json:"payload"`
+    Tags      []string               `json:"tags"`
+}
+
+// Kubernetes Collector: watches API server for events
+func (c *K8sCollector) Run(ctx context.Context) error {
+    watcher, err := c.clientset.CoreV1().Events("").
+        Watch(ctx, metav1.ListOptions{})
+    if err != nil {
+        return err
+    }
+    for event := range watcher.ResultChan() {
+        k8sEvent := event.Object.(*v1.Event)
+        telemetry := &TelemetryEvent{
+            Timestamp: k8sEvent.LastTimestamp.Time,
+            OrgID:     c.orgID,
+            ServiceID: c.resolveService(k8sEvent.InvolvedObject),
+            Source:    "k8s_event",
+            Payload: map[string]interface{}{
+                "type":    k8sEvent.Type,
+                "reason":  k8sEvent.Reason,
+                "message": k8sEvent.Message,
+                "object":  k8sEvent.InvolvedObject.Name,
+                "kind":    k8sEvent.InvolvedObject.Kind,
+            },
+            Tags: []string{k8sEvent.Type, k8sEvent.Reason},
+        }
+        c.producer.Publish("telemetry.k8s_events", telemetry)
+    }
+    return nil
+}</pre>
+
+<h4>Collector Types</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Collector</th><th>Source</th><th>Kafka Topic</th><th>Mechanism</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>K8s Collector</strong></td><td>Kubernetes API Server</td><td><code>telemetry.k8s_events</code></td><td>Watch API: pod events, deployments, node conditions, OOM kills</td></tr>
+    <tr><td><strong>Metrics Collector</strong></td><td>Prometheus</td><td><code>telemetry.metrics</code></td><td>Scrapes <code>/api/v1/query_range</code> every 15s for key metrics</td></tr>
+    <tr><td><strong>Webhook Receiver</strong></td><td>GitHub</td><td><code>telemetry.deploys</code></td><td>HTTP webhook for push, deployment, PR merge events</td></tr>
+    <tr><td><strong>Log Receiver</strong></td><td>Fluentd / Vector</td><td><code>telemetry.logs</code></td><td>HTTP receiver for structured JSON log lines</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Kafka Topic Design</h4>
+<pre>Topics:
+  telemetry.logs          — 32 partitions (highest volume)
+  telemetry.metrics       — 16 partitions
+  telemetry.k8s_events    — 8 partitions
+  telemetry.deploys       — 4 partitions (lowest volume)
+  anomaly.detected        — 8 partitions
+
+Partition key: org_id + service_id
+  → Guarantees ordering per service within each org
+  → Flink can process events for the same service in order
+
+Retention:
+  telemetry.*    — 24 hours (Flink processes in real-time)
+  anomaly.*      — 7 days (investigation may need replay)</pre>
+
+<h4>Elasticsearch Sink</h4>
+<p>Flink writes enriched telemetry to Elasticsearch asynchronously for the search/replay use case. This is NOT on the critical detection path &mdash; Flink processes events for anomaly detection first, then sinks a copy to ES in the background.</p>
+
+<pre>// Flink ES sink configuration
+Elasticsearch Index: telemetry-{org_id}-{yyyy.MM.dd}
+  → Daily indices for lifecycle management
+  → ILM policy: hot (7 days) → warm (30 days) → delete (90 days)
+
+Bulk settings:
+  Flush interval: 5 seconds
+  Batch size: 1000 documents
+  Max concurrent requests: 4
+
+Index mapping:
+  timestamp:   date
+  org_id:      keyword
+  service_id:  keyword
+  source:      keyword
+  payload:     object (dynamic mapping)
+  tags:        keyword[]</pre>
+
+<h4>Backpressure Handling</h4>
+<p>When Flink processing falls behind (e.g., during a telemetry burst), Kafka absorbs the backlog. Flink applies backpressure upstream &mdash; it slows its Kafka consumer, which causes messages to accumulate in Kafka. As long as Kafka has sufficient retention (24h), no events are lost. When Flink catches up, the backlog drains naturally.</p>
+</div>
+
+<!-- ─── 5.3 AI INVESTIGATION ENGINE ────────────────────────────── -->
+
+<div class="dd-section" id="dd-ai">
+<h3>5.3 AI Investigation Engine</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> AI Investigation &amp; Diagnosis &mdash; LLM-powered root cause analysis with tool use</li>
+    <li><span class="tag-fr">FR</span> Remediation &amp; Automation &mdash; proposes actions based on investigation findings</li>
+  </ul>
+</div>
+
+<h4>Investigation Flow</h4>
+<p>When Flink detects an anomaly and publishes to <code>anomaly.detected</code>, the AI Investigation Agent consumes the event and orchestrates a multi-step investigation:</p>
+
+<pre>Investigation Pipeline:
+─────────────────────────
+1. CONTEXT GATHERING (PostgreSQL)
+   ├── Service metadata: name, namespace, criticality, team
+   ├── Integration config: which monitoring tools connected
+   ├── Runbooks: relevant to this service and anomaly type
+   └── Past incidents: similar anomalies for this service
+
+2. EVIDENCE COLLECTION (parallel, 30-second timeout each)
+   ├── Elasticsearch: error logs from last 1 hour
+   ├── Prometheus: metric trends from last 6 hours
+   ├── GitHub: recent deployments and PR merges
+   ├── Kubernetes: pod status, events, restart counts
+   └── Redis: recent anomalies for correlated services
+
+3. LLM ROOT CAUSE ANALYSIS
+   ├── Structured prompt with all gathered evidence
+   ├── Reference to relevant runbook sections
+   ├── Past incident similarity for pattern matching
+   └── Output: root cause, confidence, recommended actions
+
+4. STORE INVESTIGATION
+   ├── Save full reasoning chain to PostgreSQL
+   ├── Update incident status to "investigating → mitigating"
+   └── WebSocket push: investigation timeline to dashboard
+
+5. PROPOSE REMEDIATION
+   ├── Map LLM recommendations to executable actions
+   ├── Evaluate against org remediation policies
+   └── Auto-execute or queue for human approval</pre>
+
+<h4>LLM Prompt Structure</h4>
+<pre>System: You are an SRE agent investigating a production incident.
+Analyze the evidence below and provide:
+1. Root cause analysis (what happened and why)
+2. Confidence level (high/medium/low) with reasoning
+3. Recommended remediation actions (specific, actionable)
+4. Risk assessment for each recommended action
+
+Format your response as structured JSON.
+
+─────────────────────────────────────────────────
+
+Context:
+  Service: payment-service (criticality: critical)
+  Namespace: production / cluster: us-east-1
+  Team: payments-team (oncall: @alice)
+  Anomaly: Error rate spike
+    - 450 errors/min (baseline: 20/min, 22.5× increase)
+    - Detected at: 2024-12-09T14:32:00Z
+    - Detection rule: "Error rate > 100/min" (Flink SQL)
+
+Evidence:
+  [Deploy History — GitHub]
+  - v2.3.1 → v2.3.2 deployed 15 minutes ago
+  - PR #456: "Migrate to new payment provider SDK"
+  - Author: @bob, merged by: @carol
+  - Changed files: internal/provider/client.go (+142/-89)
+
+  [Error Logs — Elasticsearch, last 1 hour]
+  - "connection timeout to payment-provider.com:443"
+    (repeated 412 times since 14:17:00Z)
+  - "context deadline exceeded" (87 times)
+  - "TLS handshake timeout" (23 times)
+  - No errors before 14:17:00Z
+
+  [Metrics — Prometheus, last 6 hours]
+  - upstream_request_duration_seconds P99:
+    200ms → 30,000ms (jump at 14:17:00Z)
+  - http_requests_total{status="5xx"}:
+    0.3/sec → 7.5/sec (jump at 14:17:00Z)
+  - container_memory_percent: stable at 45%
+  - container_cpu_percent: 25% → 35% (slight increase)
+
+  [Kubernetes — pod status]
+  - 5/5 pods running, 0 restarts
+  - No OOMKilled events
+  - Readiness probe: all passing
+
+  [Past Incidents — similar]
+  - 2024-11-15: "Payment provider DNS resolution failure"
+    Root cause: provider outage
+    Resolution: switched to backup provider endpoint
+    MTTR: 23 minutes
+
+  [Runbook — "Payment Service Troubleshooting"]
+  Section 3: "If upstream timeout, check provider status
+  page and consider rollback to previous version"</pre>
+
+<h4>Investigation Agent Go Implementation</h4>
+<pre>// InvestigationAgent orchestrates AI-powered incident investigation
+type InvestigationAgent struct {
+    llm        LLMClient
+    esClient   *elasticsearch.Client
+    pgRepo     *repository.InvestigationRepo
+    k8sClient  kubernetes.Interface
+    runbookSvc *service.RunbookService
+}
+
+func (a *InvestigationAgent) Investigate(
+    ctx context.Context, anomaly *domain.Anomaly,
+) (*domain.Investigation, error) {
+    inv := &domain.Investigation{
+        ID:         uuid.New(),
+        IncidentID: anomaly.IncidentID,
+        AgentModel: a.llm.Model(),
+        Steps:      []domain.InvestigationStep{},
+        StartedAt:  time.Now(),
+    }
+
+    // 1. Context gathering (sequential — fast PG queries)
+    svc, _ := a.pgRepo.GetService(ctx, anomaly.ServiceID)
+    runbooks, _ := a.runbookSvc.FindRelevant(ctx, svc.ID, anomaly.Description)
+    pastIncidents, _ := a.pgRepo.FindSimilarIncidents(ctx, svc.ID, anomaly.Description, 5)
+
+    inv.AddStep("context", "Gathered service metadata, runbooks, past incidents",
+        map[string]any{"service": svc.Name, "runbooks": len(runbooks), "past_incidents": len(pastIncidents)})
+
+    // 2. Evidence collection (parallel — 30s timeout each)
+    g, gctx := errgroup.WithContext(ctx)
+    var logs, metrics, deploys, k8sStatus any
+
+    g.Go(func() error {
+        logs, _ = a.esClient.SearchLogs(gctx, svc.ID, time.Hour)
+        return nil
+    })
+    g.Go(func() error {
+        metrics, _ = a.queryPrometheus(gctx, svc)
+        return nil
+    })
+    g.Go(func() error {
+        deploys, _ = a.queryGitHub(gctx, svc)
+        return nil
+    })
+    g.Go(func() error {
+        k8sStatus, _ = a.queryK8s(gctx, svc)
+        return nil
+    })
+    g.Wait()
+
+    inv.AddStep("evidence", "Collected evidence from ES, Prometheus, GitHub, K8s",
+        map[string]any{"logs": logs, "metrics": metrics, "deploys": deploys, "k8s": k8sStatus})
+
+    // 3. LLM root cause analysis
+    prompt := buildInvestigationPrompt(svc, anomaly, logs, metrics, deploys, k8sStatus, runbooks, pastIncidents)
+    result, err := a.llm.Analyze(ctx, prompt)
+    if err != nil {
+        return nil, fmt.Errorf("llm analysis: %w", err)
+    }
+
+    inv.RootCause = result.RootCause
+    inv.Confidence = result.Confidence
+    inv.AddStep("analysis", "LLM root cause analysis",
+        map[string]any{"root_cause": result.RootCause, "confidence": result.Confidence})
+
+    // 4. Propose remediation
+    for _, rec := range result.Recommendations {
+        action := &domain.RemediationAction{
+            ID:              uuid.New(),
+            IncidentID:      anomaly.IncidentID,
+            InvestigationID: inv.ID,
+            Type:            rec.ActionType,
+            Target:          rec.Target,
+            Status:          "proposed",
+        }
+        a.pgRepo.CreateAction(ctx, action)
+        inv.AddStep("propose", fmt.Sprintf("Proposed: %s %s", rec.ActionType, rec.Target),
+            map[string]any{"action_id": action.ID})
+    }
+
+    inv.CompletedAt = timePtr(time.Now())
+    a.pgRepo.SaveInvestigation(ctx, inv)
+    return inv, nil
+}</pre>
+
+<h4>Cost Management</h4>
+<p>LLM calls are expensive. The investigation agent manages costs with:</p>
+<ul>
+  <li><strong>Rate limiting:</strong> 50 LLM calls/min per org (Redis counter)</li>
+  <li><strong>Deduplication:</strong> anomalies for the same service within the cooldown window don&rsquo;t trigger new investigations</li>
+  <li><strong>Context truncation:</strong> log entries are summarized (top error patterns with counts, not raw lines) to reduce token usage</li>
+  <li><strong>Model selection:</strong> <code>info</code> severity uses a faster/cheaper model; <code>critical</code> uses the most capable model</li>
+  <li><strong>Cost tracking:</strong> each investigation records token usage and cost from the <code>ModelPricing</code> table</li>
+</ul>
+</div>
+
+<!-- ─── 5.4 REMEDIATION & AUTOMATION ───────────────────────────── -->
+
+<div class="dd-section" id="dd-remediation">
+<h3>5.4 Remediation &amp; Automation</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Remediation &amp; Automation &mdash; policy-based action execution with approval flow</li>
+    <li><span class="tag-nfr">NFR</span> Reliability &mdash; idempotent actions, progressive trust model</li>
+  </ul>
+</div>
+
+<h4>Remediation Action Types</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Action</th><th>Target JSONB</th><th>Execution</th><th>Idempotent</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>rollback</strong></td><td><code>{service, deployment, revision}</code></td><td>K8s: <code>kubectl rollout undo deployment/X --to-revision=N</code></td><td>Yes &mdash; rolling back to same revision is a no-op</td></tr>
+    <tr><td><strong>scale</strong></td><td><code>{service, deployment, replicas}</code></td><td>K8s: <code>kubectl scale deployment/X --replicas=N</code></td><td>Yes &mdash; setting same replica count is a no-op</td></tr>
+    <tr><td><strong>restart</strong></td><td><code>{service, deployment}</code></td><td>K8s: <code>kubectl rollout restart deployment/X</code></td><td>Yes &mdash; triggers rolling restart</td></tr>
+    <tr><td><strong>drain</strong></td><td><code>{node}</code></td><td>K8s: <code>kubectl cordon + drain node/X</code></td><td>Yes &mdash; draining a drained node is safe</td></tr>
+    <tr><td><strong>toggle_flag</strong></td><td><code>{flag_name, value}</code></td><td>Integration API (LaunchDarkly, etc.)</td><td>Yes &mdash; setting same value is a no-op</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Policy Engine</h4>
+<pre>// Policy evaluation flow
+func (w *RemediationWorker) Evaluate(
+    ctx context.Context, action *domain.RemediationAction,
+) (string, error) {
+    // Load org policies
+    policies, _ := w.policyRepo.ListByOrg(ctx, action.OrgID)
+
+    for _, policy := range policies {
+        if policy.ActionType != action.Type {
+            continue
+        }
+
+        // Check conditions
+        if !matchesConditions(policy.Conditions, action) {
+            continue
+        }
+
+        if policy.AutoApprove {
+            return "auto_approved", nil
+        }
+
+        return "pending_approval", nil
+    }
+
+    // Default: require approval from admin
+    return "pending_approval", nil
+}
+
+// Policy conditions JSONB example:
+// {
+//   "severity": ["critical", "warning"],
+//   "service_criticality": ["medium", "low"],
+//   "time_window": {"start": "09:00", "end": "17:00", "timezone": "UTC"},
+//   "max_blast_radius": 5  // max pods affected
+// }</pre>
+
+<h4>Execution with Progress Streaming</h4>
+<pre>func (w *RemediationWorker) Execute(
+    ctx context.Context, action *domain.RemediationAction,
+) error {
+    action.Status = "executing"
+    action.ExecutedAt = timePtr(time.Now())
+    w.repo.Update(ctx, action)
+    w.ws.Broadcast(action.IncidentID, "remediation_started", action)
+
+    var result map[string]any
+    var err error
+
+    switch action.Type {
+    case "rollback":
+        result, err = w.k8s.RollbackDeployment(ctx,
+            action.Target["deployment"].(string),
+            action.Target["revision"].(int64),
+        )
+        w.ws.Broadcast(action.IncidentID, "rollback_progress",
+            map[string]any{"status": "rolling back", "deployment": action.Target["deployment"]})
+
+    case "scale":
+        result, err = w.k8s.ScaleDeployment(ctx,
+            action.Target["deployment"].(string),
+            int32(action.Target["replicas"].(float64)),
+        )
+
+    case "restart":
+        result, err = w.k8s.RestartDeployment(ctx,
+            action.Target["deployment"].(string),
+        )
+    }
+
+    if err != nil {
+        action.Status = "failed"
+        action.Result = map[string]any{"error": err.Error()}
+    } else {
+        action.Status = "completed"
+        action.Result = result
+    }
+
+    w.repo.Update(ctx, action)
+    w.ws.Broadcast(action.IncidentID, "remediation_completed", action)
+    return err
+}</pre>
+
+<h4>Progressive Trust Model</h4>
+<p>Teams start with all remediation actions requiring human approval. As confidence in the AI agent builds, they gradually enable auto-approve for safe actions:</p>
+<ol>
+  <li><strong>Week 1:</strong> All actions require approval &mdash; team validates investigation quality</li>
+  <li><strong>Week 2:</strong> Auto-approve <code>restart</code> for <code>low</code> criticality services during business hours</li>
+  <li><strong>Month 1:</strong> Auto-approve <code>restart</code> and <code>scale</code> for <code>medium</code> criticality services</li>
+  <li><strong>Month 3:</strong> Auto-approve <code>rollback</code> for non-critical services when confidence is HIGH</li>
+  <li><strong>Never auto-approve:</strong> <code>drain</code> nodes, <code>rollback</code> critical services, actions during maintenance windows</li>
+</ol>
+</div>
+
+<!-- ─── 5.5 SERVICE ARCHITECTURE ───────────────────────────────── -->
+
+<div class="dd-section" id="dd-architecture">
+<h3>5.5 Service Architecture</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> All &mdash; hexagonal architecture with clean separation of concerns</li>
+  </ul>
+</div>
+
+<h4>Project Layout</h4>
+<div class="file-tree"><span class="dir">cleric/</span>
+├── <span class="dir">cmd/</span>
+│   └── <span class="dir">server/</span>
+│       └── main.go                  <span class="comment"># Entry point: API + collectors + workers</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go                <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── organization.go          <span class="comment"># Organization, User entities</span>
+│   │   ├── service.go               <span class="comment"># Service, Integration entities</span>
+│   │   ├── detection.go             <span class="comment"># DetectionRule, Anomaly entities</span>
+│   │   ├── incident.go              <span class="comment"># Incident, Investigation entities</span>
+│   │   ├── remediation.go           <span class="comment"># RemediationAction, Policy entities</span>
+│   │   └── runbook.go               <span class="comment"># Runbook entity</span>
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">postgres/</span>
+│   │       ├── organization.go
+│   │       ├── service.go
+│   │       ├── detection.go
+│   │       ├── incident.go
+│   │       ├── remediation.go
+│   │       └── runbook.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go                  <span class="comment"># JWT + bcrypt</span>
+│   │   ├── organization.go
+│   │   ├── service_registry.go
+│   │   ├── integration.go
+│   │   ├── detection_rule.go        <span class="comment"># CRUD + Flink deploy</span>
+│   │   ├── incident.go
+│   │   ├── investigation.go         <span class="comment"># AI agent orchestrator</span>
+│   │   ├── remediation.go           <span class="comment"># Policy engine + execution</span>
+│   │   ├── runbook.go
+│   │   ├── telemetry_search.go      <span class="comment"># ES query builder</span>
+│   │   └── analytics.go             <span class="comment"># MTTR, MTTD calculations</span>
+│   ├── <span class="dir">collector/</span>
+│   │   ├── kubernetes.go            <span class="comment"># K8s API watch</span>
+│   │   ├── prometheus.go            <span class="comment"># Prometheus scraper</span>
+│   │   ├── github.go                <span class="comment"># Webhook receiver</span>
+│   │   └── log_receiver.go          <span class="comment"># HTTP log receiver</span>
+│   ├── <span class="dir">flink/</span>
+│   │   └── client.go                <span class="comment"># Flink REST API client</span>
+│   ├── <span class="dir">llm/</span>
+│   │   └── client.go                <span class="comment"># LLM API client (Claude/GPT)</span>
+│   ├── <span class="dir">cache/</span>
+│   │   └── redis.go                 <span class="comment"># Redis client + helpers</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── helpers.go               <span class="comment"># Response helpers</span>
+│   │   ├── auth.go
+│   │   ├── organization.go
+│   │   ├── service.go
+│   │   ├── integration.go
+│   │   ├── detection.go
+│   │   ├── incident.go
+│   │   ├── investigation.go
+│   │   ├── remediation.go
+│   │   ├── runbook.go
+│   │   ├── telemetry.go
+│   │   ├── analytics.go
+│   │   └── websocket.go             <span class="comment"># WebSocket hub + handlers</span>
+│   └── <span class="dir">middleware/</span>
+│       ├── auth.go                  <span class="comment"># JWT validation</span>
+│       ├── ratelimit.go             <span class="comment"># Redis sliding window</span>
+│       └── rbac.go                  <span class="comment"># Role-based access control</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql
+│   └── 002_seed.sql
+├── <span class="dir">flink-jobs/</span>
+│   └── default_rules.sql            <span class="comment"># Default detection rules</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf
+├── docker-compose.yml
+├── Dockerfile.api
+├── Makefile
+├── go.mod
+└── .gitignore</div>
+
+<h4>Key Dependencies</h4>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>github.com/go-chi/chi/v5</code></td><td>HTTP router with middleware chain</td></tr>
+    <tr><td><code>github.com/jackc/pgx/v5</code></td><td>PostgreSQL driver with connection pooling</td></tr>
+    <tr><td><code>github.com/segmentio/kafka-go</code></td><td>Kafka producer/consumer</td></tr>
+    <tr><td><code>github.com/redis/go-redis/v9</code></td><td>Redis client for caching and rate limiting</td></tr>
+    <tr><td><code>github.com/olivere/elastic/v7</code></td><td>Elasticsearch client for telemetry search</td></tr>
+    <tr><td><code>github.com/gorilla/websocket</code></td><td>WebSocket for real-time dashboard and incident updates</td></tr>
+    <tr><td><code>k8s.io/client-go</code></td><td>Kubernetes API client for collectors and remediation</td></tr>
+    <tr><td><code>github.com/sashabaranov/go-openai</code></td><td>LLM API client for investigation agent</td></tr>
+    <tr><td><code>github.com/golang-jwt/jwt/v5</code></td><td>JWT token creation and validation</td></tr>
+    <tr><td><code>github.com/google/uuid</code></td><td>UUID generation for all entities</td></tr>
+    <tr><td><code>golang.org/x/sync/errgroup</code></td><td>Parallel evidence collection in investigation agent</td></tr>
+  </tbody>
+</table>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6: NFR DEEP DIVES                                    -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Target</th><th>Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Anomaly detection</td><td>&lt; 30s</td><td>Flink event-time processing with 30s watermark; events processed as they arrive, not batched</td></tr>
+    <tr><td>AI investigation</td><td>&lt; 2 min</td><td>Parallel evidence collection (errgroup with 30s timeout each); single LLM call for root cause</td></tr>
+    <tr><td>Remediation execution</td><td>&lt; 30s</td><td>K8s API calls are fast; rollout undo typically completes in 10-20s for small deployments</td></tr>
+    <tr><td>Dashboard load</td><td>&lt; 500ms</td><td>Redis cache for service health overview; PostgreSQL indexed queries for incident list</td></tr>
+    <tr><td>Telemetry search</td><td>&lt; 2s</td><td>Elasticsearch with time-scoped queries; daily index rotation keeps index sizes manageable</td></tr>
+    <tr><td>WebSocket updates</td><td>&lt; 100ms</td><td>Redis pub/sub for cross-instance message distribution; direct goroutine push to connected clients</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><strong>Flink performance tuning:</strong> Checkpointing every 60 seconds adds ~5% throughput overhead. RocksDB state backend allows TB-scale window state without memory pressure. Kafka consumer prefetch and Flink source parallelism are tuned to match the ingestion rate. At 500K events/sec, each Flink TaskManager slot handles ~125K events/sec with 4 slots.</p>
+
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<pre>Rate Limit Tiers:
+─────────────────
+Telemetry Ingestion (per org, per topic):
+  Free:       10K events/sec
+  Pro:        50K events/sec
+  Enterprise: 100K events/sec (soft limit, burstable)
+
+Dashboard API (per user):
+  All tiers:  200 requests/min
+
+LLM Investigation (per org):
+  Free:       10 calls/min  (5 investigations)
+  Pro:        30 calls/min  (15 investigations)
+  Enterprise: 50 calls/min  (25 investigations)
+
+Implementation: Redis sliding window counter
+  Key: ratelimit:{org_id}:{resource}:{window}
+  TTL: 2× window duration
+  Returns: X-RateLimit-Limit, X-RateLimit-Remaining,
+           X-RateLimit-Reset headers
+  Exceeds: HTTP 429 with Retry-After header</pre>
+
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current</th><th>10× Scale</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Kafka</td><td>5 topics, 68 partitions</td><td>680 partitions, multi-broker</td><td>Add brokers + partitions; consumer groups rebalance automatically</td></tr>
+    <tr><td>Flink</td><td>1 JobManager, 1 TaskManager (4 slots)</td><td>1 JM, 10 TMs (40 slots)</td><td>Increase parallelism; RocksDB state backend scales with disk</td></tr>
+    <tr><td>Elasticsearch</td><td>Single node, daily indices</td><td>3-node cluster, 5 shards/index</td><td>Add nodes + shards; ILM manages index lifecycle</td></tr>
+    <tr><td>PostgreSQL</td><td>Single instance</td><td>Primary + read replicas</td><td>Read replicas for dashboard queries; writes stay on primary</td></tr>
+    <tr><td>Redis</td><td>Single instance</td><td>Redis Cluster (3 masters)</td><td>Hash-slot distribution; rate limit keys shard by org_id</td></tr>
+    <tr><td>Go API</td><td>1 instance</td><td>4-8 instances behind Nginx</td><td>Stateless; horizontal scaling with connection pooling</td></tr>
+    <tr><td>Investigation Agent</td><td>1 consumer</td><td>4-8 consumers</td><td>Kafka consumer group; each consumer handles different orgs</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="nfr-reliability">6.4 Reliability &amp; Data Integrity</h3>
+
+<ul>
+  <li><strong>Flink exactly-once:</strong> Checkpointing with RocksDB state backend guarantees that every telemetry event is processed exactly once. No duplicate alerts, no missed events. On TaskManager failure, Flink restores from the last checkpoint and replays from Kafka.</li>
+  <li><strong>Kafka durability:</strong> Replication factor 3 for all topics. <code>acks=all</code> for producers. Consumer committed offsets ensure no event loss on restart. 24-hour retention means events survive even extended Flink downtime.</li>
+  <li><strong>Investigation retries:</strong> If the LLM API call fails, the investigation agent retries with exponential backoff (1s, 2s, 4s, max 30s). After 3 failures, the incident is marked &ldquo;investigation_failed&rdquo; and the oncall is notified to investigate manually.</li>
+  <li><strong>Remediation safety:</strong> All actions are idempotent. A rollback to the same revision is a no-op. Scaling to the same replica count is a no-op. The policy engine provides a safety net: even if the AI proposes something risky, the policy blocks it unless explicitly allowed.</li>
+  <li><strong>Integration credential encryption:</strong> AES-256-GCM at the application layer. Encryption key from environment variables, never stored in the database. Even if the database is compromised, credentials remain encrypted.</li>
+</ul>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 7: DOCKER COMPOSE                                    -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose &mdash; Local Dev Environment</h2>
+
+<pre>version: "3.9"
+
+services:
+  # ── PostgreSQL ──────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cleric
+      POSTGRES_USER: cleric
+      POSTGRES_PASSWORD: cleric_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cleric"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Apache Kafka (KRaft) ────────────────────────
+  kafka:
+    image: bitnami/kafka:3.7
+    environment:
+      KAFKA_CFG_NODE_ID: 0
+      KAFKA_CFG_PROCESS_ROLES: controller,broker
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 0@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CFG_NUM_PARTITIONS: 8
+    ports:
+      - "9092:9092"
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Apache Flink JobManager ─────────────────────
+  flink-jobmanager:
+    image: flink:1.18-java17
+    command: jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        state.backend: rocksdb
+        state.checkpoints.dir: file:///opt/flink/checkpoints
+        execution.checkpointing.interval: 60000
+        execution.checkpointing.min-pause: 30000
+        rest.address: 0.0.0.0
+    ports:
+      - "8081:8081"
+    volumes:
+      - flink-checkpoints:/opt/flink/checkpoints
+      - ./flink-jobs:/opt/flink/jobs
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/overview"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Apache Flink TaskManager ────────────────────
+  flink-taskmanager:
+    image: flink:1.18-java17
+    command: taskmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        state.backend: rocksdb
+        state.checkpoints.dir: file:///opt/flink/checkpoints
+        taskmanager.numberOfTaskSlots: 4
+    volumes:
+      - flink-checkpoints:/opt/flink/checkpoints
+    depends_on:
+      flink-jobmanager:
+        condition: service_healthy
+
+  # ── Elasticsearch ───────────────────────────────
+  elasticsearch:
+    image: elasticsearch:8.13.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis ───────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Go API + Collectors + Workers ───────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      DATABASE_URL: postgres://cleric:cleric_dev@postgres:5432/cleric?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      FLINK_REST_URL: http://flink-jobmanager:8081
+      JWT_SECRET: dev-secret-change-in-production
+      LLM_API_KEY: ${LLM_API_KEY:-sk-dev-placeholder}
+      LLM_MODEL: claude-sonnet-4-20250514
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      flink-jobmanager:
+        condition: service_healthy
+
+  # ── Nginx ───────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  esdata:
+  flink-checkpoints:</pre>
+
+<h3>Makefile Targets</h3>
+<pre>up:          docker compose up -d
+down:        docker compose down
+logs:        docker compose logs -f api
+reset:       docker compose down -v &amp;&amp; docker compose up -d
+migrate:     docker compose exec postgres psql -U cleric -f /docker-entrypoint-initdb.d/001_schema.sql
+seed:        docker compose exec postgres psql -U cleric -f /docker-entrypoint-initdb.d/002_seed.sql
+flink-ui:    open http://localhost:8081
+test:        go test ./...</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 8: IMPLEMENTATION PHASES                             -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> &mdash; Docker Compose + Core Backend</h4>
+  <p>Foundation: PostgreSQL schema, Go API skeleton, auth, organizations, users, services.</p>
+  <ol>
+    <li>Docker Compose with PostgreSQL, Redis, Nginx</li>
+    <li>Domain types: Organization, User, Service, Integration</li>
+    <li>PostgreSQL repositories with pgx</li>
+    <li>Auth service (bcrypt + JWT) and middleware</li>
+    <li>CRUD handlers for organizations, users, services</li>
+    <li>Rate limiting middleware (Redis sliding window)</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> &mdash; Telemetry Ingestion</h4>
+  <p>Kafka topics, integration collectors, and Elasticsearch sink.</p>
+  <ol>
+    <li>Add Kafka to Docker Compose (KRaft mode)</li>
+    <li>Integration CRUD with encrypted config storage</li>
+    <li>Kubernetes collector: API server watch → Kafka</li>
+    <li>Metrics collector: Prometheus scrape → Kafka</li>
+    <li>GitHub webhook receiver → Kafka</li>
+    <li>Log receiver HTTP endpoint → Kafka</li>
+    <li>Add Elasticsearch to Docker Compose</li>
+    <li>ES sink: Kafka consumer → bulk index with daily rotation</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> &mdash; Flink Stream Processing</h4>
+  <p>Apache Flink cluster with CEP patterns and Flink SQL rules.</p>
+  <ol>
+    <li>Add Flink JobManager + TaskManager to Docker Compose</li>
+    <li>Flink REST API client in Go</li>
+    <li>DetectionRule CRUD with Flink SQL storage</li>
+    <li>Rule deployment: submit SQL jobs via Flink REST API</li>
+    <li>Default detection rules: error rate, latency P99, memory pressure</li>
+    <li>CEP patterns: Bad Deploy, Memory Leak, Cascading Failure</li>
+    <li>Watermark configuration for each telemetry source</li>
+    <li>Checkpoint configuration with RocksDB state backend</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> &mdash; Anomaly Detection Pipeline</h4>
+  <p>Flink outputs → anomaly events → dedup → incident creation.</p>
+  <ol>
+    <li>Anomaly event schema and Kafka topic</li>
+    <li>Anomaly consumer: Kafka → Redis dedup → PostgreSQL</li>
+    <li>Cooldown window: Redis SET NX with TTL per rule+service</li>
+    <li>Incident auto-creation from critical anomalies</li>
+    <li>WebSocket push: new anomalies and incidents to dashboard</li>
+    <li>Incident lifecycle: detected → investigating → mitigating → resolved</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> &mdash; AI Investigation Engine</h4>
+  <p>LLM-powered root cause analysis with evidence collection.</p>
+  <ol>
+    <li>LLM API client (Claude/GPT-4 support)</li>
+    <li>Investigation agent: anomaly consumer → orchestrator</li>
+    <li>Context gathering: service metadata, runbooks, past incidents</li>
+    <li>Parallel evidence collection: ES logs, Prometheus, GitHub, K8s</li>
+    <li>Structured LLM prompt with evidence and runbook references</li>
+    <li>Investigation timeline storage (JSONB steps array)</li>
+    <li>Cost tracking per investigation (token usage × model pricing)</li>
+    <li>Rate limiting: LLM calls per org per minute</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> &mdash; Remediation System</h4>
+  <p>Policy engine, approval flow, and action execution.</p>
+  <ol>
+    <li>RemediationAction and RemediationPolicy CRUD</li>
+    <li>Policy engine: evaluate action against org policies</li>
+    <li>Auto-approve flow: execute immediately via K8s client-go</li>
+    <li>Approval flow: WebSocket push + PagerDuty notification</li>
+    <li>Execution progress streaming via WebSocket</li>
+    <li>Idempotent action handlers: rollback, scale, restart, drain</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> &mdash; Runbooks &amp; Analytics</h4>
+  <p>Knowledge base for AI agent and incident analytics dashboard.</p>
+  <ol>
+    <li>Runbook CRUD with Markdown content</li>
+    <li>Runbook search: match runbooks to anomaly type and service</li>
+    <li>MTTR and MTTD calculations from incident timestamps</li>
+    <li>Incident frequency aggregation by service, severity, time period</li>
+    <li>Top root causes extraction from investigation results</li>
+    <li>Analytics API endpoints</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> &mdash; Telemetry Search &amp; Chat</h4>
+  <p>Elasticsearch search UI and conversational incident chat.</p>
+  <ol>
+    <li>Telemetry search API with ES query builder</li>
+    <li>Filters: service, source, time range, keyword</li>
+    <li>Incident chat endpoint: user asks follow-up → LLM responds with investigation context</li>
+    <li>Chat history stored per incident</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 9</span> &mdash; Frontend</h4>
+  <p>React dashboard with real-time updates.</p>
+  <ol>
+    <li>Service health overview (card grid with status indicators)</li>
+    <li>Incident list with status, severity, assigned filters</li>
+    <li>Investigation timeline viewer (step-by-step reasoning chain)</li>
+    <li>Remediation approval UI with action details and risk assessment</li>
+    <li>Detection rule builder (Flink SQL editor with syntax highlighting)</li>
+    <li>Telemetry search with log viewer</li>
+    <li>Analytics dashboard with MTTR/MTTD charts</li>
+    <li>WebSocket integration for real-time updates</li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 9: KEY ARCHITECTURE DECISIONS                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap">
+<table class="decision-table">
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Alternatives Considered</th><th>Tradeoff</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Stream processing engine</td>
+      <td>Apache Flink</td>
+      <td>Kafka Streams, Spark Streaming</td>
+      <td>Flink has built-in CEP for multi-signal pattern detection, Flink SQL for dynamic rules hot-deployed via REST API, and RocksDB state for TB-scale windows. Kafka Streams lacks CEP (you&rsquo;d build it from scratch) and requires app restarts for new rules. Spark&rsquo;s micro-batch adds latency unacceptable for &lt; 30s detection. Tradeoff: Flink requires a separate cluster (JobManager + TaskManagers) with its own operational overhead.</td>
+    </tr>
+    <tr>
+      <td>Investigation engine</td>
+      <td>LLM-powered AI agent</td>
+      <td>Rule-based decision tree</td>
+      <td>Infrastructure failures are combinatorial &mdash; the same symptoms can have dozens of root causes depending on context (recent deploys, traffic patterns, config changes). Rule-based systems work for known patterns but miss novel failures. LLMs reason over unstructured evidence (error messages, deploy diffs, metric patterns) and produce explanations. Tradeoff: LLM calls add latency (~10-30s) and cost (~$0.05-0.50 per investigation); cache similar investigations to reduce redundant calls.</td>
+    </tr>
+    <tr>
+      <td>Kafka between Flink and investigation</td>
+      <td>Kafka anomaly.detected topic</td>
+      <td>Direct gRPC from Flink to agent</td>
+      <td>Flink detects anomalies at high throughput; investigation is expensive (LLM calls, multiple queries). Kafka decouples detection from investigation &mdash; during incident storms, anomalies queue in Kafka rather than overwhelming the LLM. Multiple investigation agents can consume in parallel with consumer groups. Direct coupling would require Flink to handle backpressure from slow LLM calls.</td>
+    </tr>
+    <tr>
+      <td>Remediation approach</td>
+      <td>Policy-based with progressive trust</td>
+      <td>Fully autonomous, fully manual</td>
+      <td>Fully autonomous is dangerous &mdash; a bad auto-rollback during a database migration could cause data loss. Fully manual defeats the purpose of automation. Policies let teams control blast radius: auto-approve safe actions (restart non-critical) while requiring human approval for risky actions (rollback critical). Progressive trust: start conservative, enable more automation as confidence builds.</td>
+    </tr>
+    <tr>
+      <td>Telemetry storage</td>
+      <td>Elasticsearch</td>
+      <td>Store only in Flink state</td>
+      <td>Flink processes events in real-time and discards them after window expiry. The AI investigation agent needs to query historical logs during diagnosis (&ldquo;show me error logs from the last hour&rdquo;). Elasticsearch provides the searchable archive. Flink writes to ES asynchronously, so it doesn&rsquo;t add latency to the detection path. Tradeoff: storage cost (~5TB/month), mitigated by ILM policies (hot → warm → delete).</td>
+    </tr>
+    <tr>
+      <td>Detection rule format</td>
+      <td>Flink SQL stored in PostgreSQL</td>
+      <td>Custom DSL, YAML config</td>
+      <td>SQL is universally understood by engineers. Flink SQL is a standard streaming SQL dialect with window functions, aggregations, and JSON accessors. Custom DSL requires learning a new language; YAML is too limited for complex detection logic. Storing SQL in PostgreSQL separates rule management (CRUD) from execution (Flink), allowing hot-deploy without cluster restarts via the Flink REST API.</td>
+    </tr>
+    <tr>
+      <td>Investigation chain storage</td>
+      <td>JSONB array in PostgreSQL</td>
+      <td>Separate steps table, document DB</td>
+      <td>The investigation timeline is the key UX &mdash; showing what the agent did, found, and reasoned. JSONB array keeps the full chain in one row for atomic reads. A separate table would require JOINs for every timeline render. Document DB (MongoDB) adds operational complexity for a single use case. JSONB also allows flexible schema evolution as new tool types are added to the investigation agent.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
