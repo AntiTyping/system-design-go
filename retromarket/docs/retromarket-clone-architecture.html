@@ -1,0 +1,2613 @@
+<meta charset="utf-8">
+<title>RetroMarket Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #15803d;
+  --accent-soft: #dcfce7;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #4ade80;
+    --accent-soft: #052e16;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #4ade80;
+  --accent-soft: #052e16;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol, .phase-card ul {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+
+.store-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.store-badge.pg { background: #dbeafe; color: #1e40af; }
+.store-badge.es { background: #fef9c3; color: #854d0e; }
+.store-badge.redis { background: #fee2e2; color: #991b1b; }
+.store-badge.minio { background: #f3e8ff; color: #6b21a8; }
+.store-badge.vector { background: #dcfce7; color: #15803d; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .store-badge.pg { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .store-badge.es { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .store-badge.redis { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .store-badge.minio { background: #3b0764; color: #d8b4fe; }
+  :root:not([data-theme="light"]) .store-badge.vector { background: #052e16; color: #86efac; }
+}
+:root[data-theme="dark"] .store-badge.pg { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .store-badge.es { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .store-badge.redis { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .store-badge.minio { background: #3b0764; color: #d8b4fe; }
+:root[data-theme="dark"] .store-badge.vector { background: #052e16; color: #86efac; }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>RetroMarket Architecture</h1>
+<p class="subtitle">Vintage computer marketplace — PostgreSQL + pgvector, Elasticsearch, Redis, MinIO, WebSocket</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL + pgvector</span>
+  <span class="tag">Elasticsearch</span>
+  <span class="tag">Redis</span>
+  <span class="tag">MinIO</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-search"><span class="num">4.1</span> Search &amp; Discovery</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-listings"><span class="num">4.2</span> Listings &amp; Media</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-offers"><span class="num">4.3</span> Offers &amp; Transactions</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-messaging"><span class="num">4.4</span> Messaging &amp; Notifications</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-vector"><span class="num">5.1</span> Vector Similarity Search</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-faceted"><span class="num">5.2</span> Faceted Search</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-offers"><span class="num">5.3</span> Offers &amp; Transactions</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-listings"><span class="num">5.4</span> Listings &amp; Media</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose &mdash; Local Dev Environment</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 1. REQUIREMENTS                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can browse and search vintage computer listings by brand, era, and category.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view a listing's photos, specs, condition grading, and seller reputation.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register as a buyer or seller.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can search with faceted filters: brand, era, condition, price range, and distance.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can find listings similar to one I'm viewing using vector similarity (pgvector).</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can use semantic search like "old Apple with green screen" and find matching listings.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can make an offer on a listing or buy instantly at the buy-it-now price.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can message a seller to ask questions about condition or shipping.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can save searches and get alerts when matching listings appear.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a buyer,</span>
+  <span class="action">I can confirm delivery receipt and leave a review for the seller.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a seller,</span>
+  <span class="action">I can create listings with photos, detailed specs, and condition grading.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a seller,</span>
+  <span class="action">I can accept, decline, or counter buyer offers.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a seller,</span>
+  <span class="action">I can mark items as shipped with tracking information.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a seller,</span>
+  <span class="action">I can view my sales history, earnings, and seller rating.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Search &amp; Discovery</h4>
+    <ul>
+      <li>Full-text search across listing titles, descriptions, brands, and models</li>
+      <li>Faceted filters: brand, era (1970s–2000s), category, condition, price range, location radius</li>
+      <li>Aggregation counts per facet ("Apple: 42, Commodore: 38")</li>
+      <li>Vector similarity: "Find similar listings" using pgvector cosine distance</li>
+      <li>Semantic search: natural language queries matched via embedding vectors</li>
+      <li>Sort by relevance, price, newest, or closest</li>
+      <li>Saved searches with notifications when new matches appear</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Listings &amp; Media</h4>
+    <ul>
+      <li>Up to 10 photos per listing stored in MinIO with thumbnails</li>
+      <li>Category-specific attributes as JSONB (desktops: CPU, RAM; software: media type)</li>
+      <li>Standardized condition grading: mint, excellent, good, fair, for_parts</li>
+      <li>Asking price and optional buy-it-now price</li>
+      <li>Listing statuses: active, sold, expired, removed</li>
+      <li>Embedding vector auto-generated on creation for similarity search</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Offers &amp; Transactions</h4>
+    <ul>
+      <li>Buyers make offers below or at asking price</li>
+      <li>Sellers accept, decline, or counter-offer (creates negotiation chain)</li>
+      <li>Buy-it-now skips negotiation, creates transaction immediately</li>
+      <li>Escrow: payment held until buyer confirms delivery</li>
+      <li>Seller provides tracking number on shipment</li>
+      <li>Auto-complete after 7 days if buyer doesn't confirm</li>
+      <li>Dispute resolution flow for problems</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Messaging &amp; Notifications</h4>
+    <ul>
+      <li>Real-time WebSocket messaging between buyer and seller per listing</li>
+      <li>Offer and counter-offer notifications via WebSocket</li>
+      <li>Saved search alerts when new matching listings are created</li>
+      <li>Transaction status updates (shipped, delivered)</li>
+      <li>Seller rating and review notifications</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Faceted search &lt; 100ms (Elasticsearch)</li>
+      <li>Similarity search &lt; 50ms (pgvector HNSW)</li>
+      <li>Listing detail &lt; 50ms (PostgreSQL + Redis cache)</li>
+      <li>Image serve &lt; 20ms (Nginx proxy cache)</li>
+      <li>Message delivery &lt; 100ms (WebSocket)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Search: 60/min per user</li>
+      <li>Offers: 20/min per user</li>
+      <li>Messages: 100/min per user</li>
+      <li>Listing creation: 20/day per seller</li>
+      <li>Sliding window counter (Redis-backed)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>pgvector HNSW handles 1M+ vectors with sub-50ms queries</li>
+      <li>Elasticsearch scales horizontally for faceted search</li>
+      <li>Stateless API servers behind Nginx</li>
+      <li>MinIO scales horizontally for image storage</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL ACID for transactions and offer state machine</li>
+      <li>Elasticsearch rebuilt from PostgreSQL via CDC</li>
+      <li>Embeddings stored in PostgreSQL (no separate vector DB to fail)</li>
+      <li>Offer expiry handled by idempotent background worker</li>
+      <li>MinIO replication for image durability</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Users</td><td>~100K</td><td>JWT stateless auth, no session store needed</td></tr>
+        <tr><td>Listings (total)</td><td>~500K</td><td>pgvector HNSW handles 1M+ vectors easily</td></tr>
+        <tr><td>Active listings</td><td>~200K</td><td>Elasticsearch index size ~2 GB</td></tr>
+        <tr><td>Photos</td><td>~2.5M</td><td>Avg 5 per listing; MinIO stores originals + thumbnails</td></tr>
+        <tr><td>Saved searches</td><td>~50K</td><td>ES percolate queries, evaluated on new listing creation</td></tr>
+        <tr><td>Peak search queries</td><td>~10K/min</td><td>Elasticsearch handles this on a single node</td></tr>
+        <tr><td>Similarity queries</td><td>~2K/min</td><td>pgvector HNSW: ~0.5ms per query at 500K vectors</td></tr>
+        <tr><td>Peak messages</td><td>~20K/min</td><td>WebSocket with Redis Pub/Sub for multi-instance</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 2. ENTITIES                                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">username</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">display_name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">bio</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">location_city</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">location_lat</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">location_lng</span> <span class="field-type">DOUBLE</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">seller_rating</span> <span class="field-type">NUMERIC (denorm)</span></div>
+      <div class="field"><span class="field-name">buyer_rating</span> <span class="field-type">NUMERIC (denorm)</span></div>
+      <div class="field"><span class="field-name">transaction_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (username), (email)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Listing <span class="store-badge pg">PostgreSQL</span> <span class="store-badge vector">pgvector</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">seller_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">title</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">category</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">brand</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">model</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">year</span> <span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">condition</span> <span class="field-type">ENUM</span></div>
+      <div class="field"><span class="field-name">attributes</span> <span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">asking_price_cents</span> <span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">buy_now_price_cents</span> <span class="field-type">INT (nullable)</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">location_lat</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">location_lng</span> <span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">location_city</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">photo_keys</span> <span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name">embedding</span> <span class="field-type">vector(384)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">view_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">offer_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: HNSW(embedding vector_cosine_ops), (seller_id, created_at DESC), (status)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Offer <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">listing_id</span> <span class="field-type">UUID FK → listings</span></div>
+      <div class="field"><span class="field-name fk">buyer_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">amount_cents</span> <span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">message</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name fk">counter_to_offer_id</span> <span class="field-type">UUID FK (nullable)</span></div>
+      <div class="field"><span class="field-name">expires_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (listing_id, created_at DESC), (buyer_id). Status: pending/accepted/declined/countered/expired/withdrawn</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Transaction <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">listing_id</span> <span class="field-type">UUID FK → listings</span></div>
+      <div class="field"><span class="field-name fk">buyer_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name fk">seller_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name fk">offer_id</span> <span class="field-type">UUID FK (nullable)</span></div>
+      <div class="field"><span class="field-name">amount_cents</span> <span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">tracking_number</span> <span class="field-type">VARCHAR (nullable)</span></div>
+      <div class="field"><span class="field-name">shipped_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">delivered_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">completed_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Status: payment_held/shipped/delivered/completed/disputed/refunded/cancelled</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Review <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">transaction_id</span> <span class="field-type">UUID FK UNIQUE</span></div>
+      <div class="field"><span class="field-name fk">reviewer_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name fk">reviewee_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">role</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">rating</span> <span class="field-type">INT (1–5)</span></div>
+      <div class="field"><span class="field-name">body</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Role: buyer_reviewing_seller / seller_reviewing_buyer. One review per transaction per role.</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Message <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">listing_id</span> <span class="field-type">UUID FK → listings</span></div>
+      <div class="field"><span class="field-name fk">sender_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name fk">recipient_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">body</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">is_read</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (listing_id, sender_id, recipient_id, created_at DESC)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>SavedSearch <span class="store-badge pg">PostgreSQL</span> <span class="store-badge es">ES Percolate</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">query_json</span> <span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">label</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">is_active</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">last_notified_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Also registered as ES percolate query for real-time matching</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+┌──────────┐     ┌───────────┐     ┌─────────────┐     ┌────────────┐
+│   User   │────▶│  Listing  │────▶│    Offer     │────▶│Transaction │
+│          │     │           │     │              │     │            │
+│ id       │     │ id        │     │ id           │     │ id         │
+│ username │     │ seller_id │     │ listing_id   │     │ listing_id │
+│ email    │     │ title     │     │ buyer_id     │     │ buyer_id   │
+│ rating   │     │ embedding │     │ amount       │     │ seller_id  │
+│          │     │ attributes│     │ counter_to   │     │ status     │
+│          │     │ condition │     │ status       │     │ tracking   │
+└──────────┘     │ photo_keys│     └──────────────┘     └────────────┘
+     │           └───────────┘                                │
+     │                │                                       │
+     │                ▼                                       ▼
+     │        ┌──────────────┐                        ┌────────────┐
+     │        │   Message    │                        │   Review   │
+     │        │              │                        │            │
+     └───────▶│ listing_id   │                        │ trans_id   │
+              │ sender_id    │                        │ reviewer   │
+              │ recipient_id │                        │ rating 1-5 │
+              │ body         │                        │ body       │
+              └──────────────┘                        └────────────┘
+
+Storage: PostgreSQL (all entities) + pgvector (listing.embedding) + ES (listing search index + percolate) + MinIO (photos) + Redis (cache, alerts)
+</div>
+
+<h4>Key Design Decisions</h4>
+<ul>
+  <li><strong><code>embedding vector(384)</code> on listings</strong> — pgvector column enables HNSW-indexed similarity search. Embedding generated on listing creation/update.</li>
+  <li><strong>Attributes as JSONB</strong> — different categories have different specs. Desktops have CPU/RAM, software has media_type/platform. JSONB avoids ALTER TABLE per category. Indexed in Elasticsearch for faceted filtering.</li>
+  <li><strong>Offer chain via <code>counter_to_offer_id</code></strong> — counter-offers reference the previous offer, building a negotiation thread. Each offer expires after 48 hours.</li>
+  <li><strong>Transaction as separate entity</strong> — created on accepted offer or buy-it-now. Tracks the escrow fulfillment pipeline independently of the offer.</li>
+</ul>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 3. API DESIGN                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="api">3. API Design</h2>
+
+<p>REST API with JWT authentication. All authenticated endpoints require <code>Authorization: Bearer &lt;token&gt;</code>. Responses are JSON. Pagination uses cursor-based approach. WebSocket for real-time messaging and notifications.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/register</span>
+    <span class="endpoint-desc">— Register new user</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/login</span>
+    <span class="endpoint-desc">— Login, returns JWT</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Listings</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/listings</span>
+    <span class="endpoint-desc">— Create listing (multipart: photos + JSON)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/listings/:id</span>
+    <span class="endpoint-desc">— Listing detail with photos, seller info</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/listings/:id</span>
+    <span class="endpoint-desc">— Update listing (re-generates embedding)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/listings/:id</span>
+    <span class="endpoint-desc">— Remove listing</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/listings/:id/similar</span>
+    <span class="endpoint-desc">— Similar listings via pgvector cosine distance</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Search</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/search?q=&amp;brand=&amp;era=&amp;condition=&amp;min_price=&amp;max_price=&amp;lat=&amp;lng=&amp;radius=&amp;sort=&amp;cursor=</span>
+    <span class="endpoint-desc">— Faceted search (ES)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/search/semantic?q=</span>
+    <span class="endpoint-desc">— Semantic search (pgvector embedding)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/search/facets?q=</span>
+    <span class="endpoint-desc">— Facet counts only (ES aggregations)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Offers</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/listings/:id/offers</span>
+    <span class="endpoint-desc">— Make offer on listing</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/offers/:id/accept</span>
+    <span class="endpoint-desc">— Accept offer (creates transaction)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/offers/:id/decline</span>
+    <span class="endpoint-desc">— Decline offer</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/offers/:id/counter</span>
+    <span class="endpoint-desc">— Counter-offer (new offer referencing original)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/listings/:id/buy-now</span>
+    <span class="endpoint-desc">— Buy at buy-it-now price (creates transaction)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Transactions</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/transactions/:id</span>
+    <span class="endpoint-desc">— Transaction details and status</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/transactions/:id/ship</span>
+    <span class="endpoint-desc">— Mark shipped with tracking number</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/transactions/:id/confirm-delivery</span>
+    <span class="endpoint-desc">— Buyer confirms receipt (releases payment)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/transactions/:id/dispute</span>
+    <span class="endpoint-desc">— Open dispute</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/transactions/:id/review</span>
+    <span class="endpoint-desc">— Leave review after completion</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Messages</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/messages/conversations</span>
+    <span class="endpoint-desc">— List all conversations</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/messages/:listingId/:userId</span>
+    <span class="endpoint-desc">— Message history for a listing+user pair</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/messages/:listingId/:userId</span>
+    <span class="endpoint-desc">— Send message</span>
+  </div>
+  <div class="endpoint">
+    <span class="method ws">WS</span>
+    <span class="endpoint-path">/ws</span>
+    <span class="endpoint-desc">— WebSocket: real-time messages, offer alerts, notifications</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Saved Searches</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/saved-searches</span>
+    <span class="endpoint-desc">— Create saved search (registers ES percolate query)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/saved-searches</span>
+    <span class="endpoint-desc">— List my saved searches</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/saved-searches/:id</span>
+    <span class="endpoint-desc">— Delete saved search</span>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 4. HIGH-LEVEL DESIGN                                            -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="hld">4. High-Level Design</h2>
+
+<h3>System Architecture</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 800 580" xmlns="http://www.w3.org/2000/svg" style="max-width: 800px; width: 100%; height: auto;">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .label-sm { font-family: 'Inter', sans-serif; font-size: 9px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'JetBrains Mono', monospace; font-size: 8px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); }
+    .zone-label { font-family: 'Inter', sans-serif; font-size: 9px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <!-- Client -->
+  <text x="400" y="20" class="zone-label" text-anchor="middle">Client</text>
+  <rect x="300" y="28" width="200" height="38" class="box"/>
+  <text x="400" y="52" class="label">React SPA</text>
+  <text x="400" y="62" class="label-xs">Buyer · Seller · Search</text>
+
+  <!-- Nginx -->
+  <text x="400" y="98" class="zone-label" text-anchor="middle">Edge</text>
+  <rect x="320" y="106" width="160" height="34" class="box"/>
+  <text x="400" y="128" class="label">Nginx</text>
+
+  <!-- API + WS -->
+  <text x="400" y="170" class="zone-label" text-anchor="middle">Application</text>
+  <rect x="210" y="178" width="170" height="38" class="box"/>
+  <text x="295" y="200" class="label">Go API Server</text>
+  <rect x="420" y="178" width="170" height="38" class="box"/>
+  <text x="505" y="200" class="label">Go WebSocket Server</text>
+
+  <!-- Services -->
+  <text x="400" y="248" class="zone-label" text-anchor="middle">Services</text>
+  <rect x="30" y="256" width="110" height="34" class="box"/>
+  <text x="85" y="278" class="label-sm">Listing Svc</text>
+  <rect x="160" y="256" width="110" height="34" class="box"/>
+  <text x="215" y="278" class="label-sm">Search Svc</text>
+  <rect x="290" y="256" width="110" height="34" class="box"/>
+  <text x="345" y="278" class="label-sm">Offer Svc</text>
+  <rect x="420" y="256" width="110" height="34" class="box"/>
+  <text x="475" y="278" class="label-sm">Transaction Svc</text>
+  <rect x="550" y="256" width="110" height="34" class="box"/>
+  <text x="605" y="278" class="label-sm">Message Svc</text>
+  <rect x="680" y="256" width="90" height="34" class="box"/>
+  <text x="725" y="278" class="label-sm">Auth Svc</text>
+
+  <!-- Data stores -->
+  <text x="400" y="330" class="zone-label" text-anchor="middle">Data Stores</text>
+
+  <!-- pgvector (prominent) -->
+  <rect x="30" y="340" width="200" height="55" class="box-accent"/>
+  <text x="130" y="362" class="label">PostgreSQL + pgvector</text>
+  <text x="130" y="378" class="label-xs">Listings · Users · Offers · Transactions</text>
+  <text x="130" y="388" class="label-xs">embedding vector(384) · HNSW index</text>
+
+  <!-- Elasticsearch -->
+  <rect x="250" y="340" width="160" height="55" class="box"/>
+  <text x="330" y="362" class="label">Elasticsearch</text>
+  <text x="330" y="378" class="label-xs">Faceted search · Aggregations</text>
+  <text x="330" y="388" class="label-xs">Percolate (saved searches)</text>
+
+  <!-- Redis -->
+  <rect x="430" y="340" width="140" height="55" class="box"/>
+  <text x="500" y="362" class="label">Redis</text>
+  <text x="500" y="378" class="label-xs">Cache · Alerts · Pub/Sub</text>
+  <text x="500" y="388" class="label-xs">Rate limiting · Sessions</text>
+
+  <!-- MinIO -->
+  <rect x="590" y="340" width="140" height="55" class="box"/>
+  <text x="660" y="362" class="label">MinIO</text>
+  <text x="660" y="378" class="label-xs">Listing photos</text>
+  <text x="660" y="388" class="label-xs">Originals + thumbnails</text>
+
+  <!-- Workers -->
+  <text x="400" y="430" class="zone-label" text-anchor="middle">Background Workers</text>
+  <rect x="60" y="438" width="145" height="34" class="box"/>
+  <text x="132" y="460" class="label-sm">Embedding Generator</text>
+  <rect x="225" y="438" width="120" height="34" class="box"/>
+  <text x="285" y="460" class="label-sm">ES Syncer (CDC)</text>
+  <rect x="365" y="438" width="145" height="34" class="box"/>
+  <text x="437" y="460" class="label-sm">Offer Expiry Worker</text>
+  <rect x="530" y="438" width="160" height="34" class="box"/>
+  <text x="610" y="460" class="label-sm">Saved Search Matcher</text>
+
+  <!-- Arrows -->
+  <line x1="400" y1="66" x2="400" y2="106" class="arrow"/>
+  <line x1="350" y1="140" x2="295" y2="178" class="arrow"/>
+  <line x1="450" y1="140" x2="505" y2="178" class="arrow"/>
+  <line x1="295" y1="216" x2="295" y2="256" class="arrow"/>
+  <line x1="505" y1="216" x2="505" y2="256" class="arrow"/>
+
+  <!-- Dual search arrows -->
+  <line x1="215" y1="290" x2="130" y2="340" class="arrow-accent"/>
+  <text x="155" y="318" class="label-xs" style="fill: var(--accent);">pgvector similarity</text>
+  <line x1="215" y1="290" x2="330" y2="340" class="arrow"/>
+  <text x="290" y="318" class="label-xs">faceted search</text>
+</svg>
+</div>
+
+<p><strong>Dual search architecture</strong>: keyword search with faceted filters routes to <strong>Elasticsearch</strong>; "find similar" and semantic search routes to <strong>pgvector</strong> inside PostgreSQL. Each engine handles the query type it's optimized for.</p>
+
+<h4>Request Flows</h4>
+
+<p><strong>Faceted search</strong>: Client → Nginx → Go API → Search Svc → Elasticsearch (bool query + aggregations) → response with results + facet counts.</p>
+
+<p><strong>Similarity search</strong>: Client views listing → Go API → Listing Svc → <code>SELECT ... ORDER BY embedding &lt;=&gt; target.embedding LIMIT 10</code> → PostgreSQL pgvector HNSW scan → 10 similar listings.</p>
+
+<p><strong>Semantic search</strong>: Client types natural query → Go API → Embedding Svc generates query vector → <code>SELECT ... ORDER BY embedding &lt;=&gt; $queryVector LIMIT 20</code> → PostgreSQL pgvector → semantically matched results.</p>
+
+<p><strong>Offer flow</strong>: Buyer makes offer → Go API → PG INSERT offer → WebSocket push to seller → Seller accepts → PG INSERT transaction (payment_held) → listing.status = sold → WebSocket push to buyer.</p>
+
+<p><strong>Listing creation</strong>: Seller uploads photos + data → Go API → MinIO upload photos → PG INSERT listing → Background: Embedding Generator creates vector → PG UPDATE embedding → ES Syncer indexes in ES → Saved Search Matcher checks percolate → notify matching users.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Responsibility</th><th>Why This Technology</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>PostgreSQL + pgvector</strong></td><td>Source of truth for all entities; vector similarity search via HNSW index</td><td>ACID transactions for offers/payments; pgvector co-locates embeddings with listing data — no cross-database joins</td></tr>
+    <tr><td><strong>Elasticsearch</strong></td><td>Full-text search with faceted filtering and aggregations; percolate for saved searches</td><td>Purpose-built for text relevance scoring, faceted counts, and geo-distance sorting</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Cache, rate limiting, Pub/Sub for WebSocket multi-instance, recently viewed, saved search alerts</td><td>Sub-millisecond reads for hot data; Pub/Sub enables horizontal WebSocket scaling</td></tr>
+    <tr><td><strong>MinIO</strong></td><td>Listing photos: originals and auto-generated thumbnails</td><td>S3-compatible object storage; Nginx proxy_cache for CDN-like serving</td></tr>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, image cache, TLS termination, static asset serving</td><td>proxy_cache for immutable image URLs; routes /api to Go, /media to MinIO</td></tr>
+  </tbody>
+</table>
+</div>
+
+
+<!-- 4.1 Search & Discovery Component View -->
+<h3 id="hld-search">4.1 Search &amp; Discovery — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 760 260" xmlns="http://www.w3.org/2000/svg" style="max-width: 760px; width: 100%; height: auto;">
+  <style>
+    .s-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .s-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .s-label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .s-sub { font-family: 'JetBrains Mono', monospace; font-size: 8px; fill: var(--fg-muted); text-anchor: middle; }
+    .s-arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah2); }
+    .s-arrow-g { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#ah2g); }
+  </style>
+  <defs>
+    <marker id="ah2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="ah2g" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <rect x="310" y="10" width="140" height="36" class="s-box"/>
+  <text x="380" y="33" class="s-label">Search Query</text>
+
+  <!-- Branch -->
+  <text x="195" y="78" class="s-sub">keyword + filters</text>
+  <line x1="350" y1="46" x2="195" y2="90" class="s-arrow"/>
+  <text x="560" y="78" class="s-sub">similarity / semantic</text>
+  <line x1="410" y1="46" x2="560" y2="90" class="s-arrow-g"/>
+
+  <!-- ES path -->
+  <rect x="100" y="92" width="190" height="44" class="s-box"/>
+  <text x="195" y="112" class="s-label">Elasticsearch</text>
+  <text x="195" y="127" class="s-sub">bool query + aggs + geo_distance</text>
+
+  <!-- pgvector path -->
+  <rect x="460" y="92" width="200" height="44" class="s-box-accent"/>
+  <text x="560" y="112" class="s-label">PostgreSQL + pgvector</text>
+  <text x="560" y="127" class="s-sub">HNSW index · cosine distance &lt;=&gt;</text>
+
+  <!-- Results -->
+  <line x1="195" y1="136" x2="195" y2="170" class="s-arrow"/>
+  <line x1="560" y1="136" x2="560" y2="170" class="s-arrow-g"/>
+
+  <rect x="90" y="172" width="210" height="36" class="s-box"/>
+  <text x="195" y="195" class="s-label">Results + Facet Counts</text>
+
+  <rect x="455" y="172" width="210" height="36" class="s-box-accent"/>
+  <text x="560" y="195" class="s-label">Similar Listings (top 10)</text>
+
+  <!-- Saved search -->
+  <rect x="100" y="225" width="190" height="28" class="s-box"/>
+  <text x="195" y="244" class="s-sub">Percolate: saved search matching on new listings</text>
+</svg>
+</div>
+
+
+<!-- 4.2 Listings & Media Component View -->
+<h3 id="hld-listings">4.2 Listings &amp; Media — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 760 240" xmlns="http://www.w3.org/2000/svg" style="max-width: 760px; width: 100%; height: auto;">
+  <style>
+    .l-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .l-label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .l-sub { font-family: 'JetBrains Mono', monospace; font-size: 8px; fill: var(--fg-muted); text-anchor: middle; }
+    .l-arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah3); }
+  </style>
+  <defs>
+    <marker id="ah3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+  </defs>
+
+  <rect x="30" y="20" width="130" height="36" class="l-box"/>
+  <text x="95" y="43" class="l-label">Seller Upload</text>
+  <text x="95" y="12" class="l-sub">multipart: photos + JSON</text>
+
+  <line x1="160" y1="38" x2="210" y2="38" class="l-arrow"/>
+
+  <rect x="210" y="20" width="130" height="36" class="l-box"/>
+  <text x="275" y="43" class="l-label">Go API</text>
+
+  <!-- Branches -->
+  <line x1="275" y1="56" x2="120" y2="100" class="l-arrow"/>
+  <line x1="275" y1="56" x2="275" y2="100" class="l-arrow"/>
+  <line x1="275" y1="56" x2="440" y2="100" class="l-arrow"/>
+
+  <rect x="40" y="100" width="160" height="40" class="l-box"/>
+  <text x="120" y="118" class="l-label">MinIO</text>
+  <text x="120" y="132" class="l-sub">originals/ + processed/thumb</text>
+
+  <rect x="210" y="100" width="130" height="40" class="l-box"/>
+  <text x="275" y="118" class="l-label">PostgreSQL</text>
+  <text x="275" y="132" class="l-sub">INSERT listing + JSONB attrs</text>
+
+  <rect x="370" y="100" width="150" height="40" class="l-box"/>
+  <text x="445" y="118" class="l-label">Background Workers</text>
+  <text x="445" y="132" class="l-sub">embedding + ES sync</text>
+
+  <!-- Background detail -->
+  <line x1="445" y1="140" x2="380" y2="175" class="l-arrow"/>
+  <line x1="445" y1="140" x2="510" y2="175" class="l-arrow"/>
+
+  <rect x="310" y="175" width="140" height="30" class="l-box"/>
+  <text x="380" y="195" class="l-sub">Embedding Generator → pgvector</text>
+
+  <rect x="460" y="175" width="140" height="30" class="l-box"/>
+  <text x="530" y="195" class="l-sub">ES Syncer → Elasticsearch</text>
+
+  <rect x="590" y="175" width="140" height="30" class="l-box"/>
+  <text x="660" y="195" class="l-sub">Percolate Match → Notify</text>
+  <line x1="530" y1="175" x2="660" y2="175" class="l-arrow"/>
+</svg>
+</div>
+
+
+<!-- 4.3 Offers & Transactions Component View -->
+<h3 id="hld-offers">4.3 Offers &amp; Transactions — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg" style="max-width: 760px; width: 100%; height: auto;">
+  <style>
+    .o-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .o-label { font-family: 'Inter', sans-serif; font-size: 10px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .o-sub { font-family: 'JetBrains Mono', monospace; font-size: 8px; fill: var(--fg-muted); text-anchor: middle; }
+    .o-arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah4); }
+  </style>
+  <defs>
+    <marker id="ah4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+  </defs>
+
+  <rect x="20" y="30" width="90" height="30" class="o-box"/>
+  <text x="65" y="49" class="o-label">Make Offer</text>
+  <line x1="110" y1="45" x2="140" y2="45" class="o-arrow"/>
+
+  <rect x="140" y="30" width="100" height="30" class="o-box"/>
+  <text x="190" y="49" class="o-label">Offer Pending</text>
+  <line x1="240" y1="45" x2="270" y2="45" class="o-arrow"/>
+
+  <rect x="270" y="15" width="90" height="28" class="o-box"/>
+  <text x="315" y="33" class="o-label">Accept</text>
+  <rect x="270" y="48" width="90" height="28" class="o-box"/>
+  <text x="315" y="66" class="o-label">Counter</text>
+
+  <line x1="360" y1="29" x2="400" y2="29" class="o-arrow"/>
+
+  <rect x="400" y="15" width="120" height="30" class="o-box"/>
+  <text x="460" y="34" class="o-label">Transaction Created</text>
+  <text x="460" y="12" class="o-sub">payment_held</text>
+
+  <line x1="520" y1="30" x2="555" y2="30" class="o-arrow"/>
+
+  <rect x="555" y="15" width="80" height="30" class="o-box"/>
+  <text x="595" y="34" class="o-label">Shipped</text>
+  <line x1="635" y1="30" x2="660" y2="30" class="o-arrow"/>
+
+  <rect x="660" y="15" width="80" height="30" class="o-box"/>
+  <text x="700" y="34" class="o-label">Delivered</text>
+
+  <line x1="700" y1="45" x2="700" y2="75" class="o-arrow"/>
+
+  <rect x="650" y="75" width="100" height="30" class="o-box"/>
+  <text x="700" y="94" class="o-label">Completed</text>
+  <text x="700" y="118" class="o-sub">payment released</text>
+
+  <!-- Counter loop -->
+  <path d="M 315 76 L 315 110 L 190 110 L 190 60" class="o-arrow" style="marker-end: url(#ah4);"/>
+  <text x="250" y="125" class="o-sub">counter-offer chain</text>
+
+  <!-- State labels -->
+  <text x="400" y="170" class="o-sub" style="font-size: 9px; fill: var(--fg);">Offer: pending → accepted/declined/countered/expired | Transaction: payment_held → shipped → delivered → completed/disputed</text>
+</svg>
+</div>
+
+
+<!-- 4.4 Messaging & Notifications Component View -->
+<h3 id="hld-messaging">4.4 Messaging &amp; Notifications — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" style="max-width: 700px; width: 100%; height: auto;">
+  <style>
+    .m-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .m-label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .m-sub { font-family: 'JetBrains Mono', monospace; font-size: 8px; fill: var(--fg-muted); text-anchor: middle; }
+    .m-arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah5); }
+  </style>
+  <defs>
+    <marker id="ah5" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+  </defs>
+
+  <rect x="20" y="40" width="110" height="36" class="m-box"/>
+  <text x="75" y="63" class="m-label">Buyer/Seller</text>
+
+  <line x1="130" y1="58" x2="180" y2="58" class="m-arrow"/>
+
+  <rect x="180" y="40" width="130" height="36" class="m-box"/>
+  <text x="245" y="58" class="m-label">WebSocket Server</text>
+  <text x="245" y="68" class="m-sub">persistent connections</text>
+
+  <line x1="310" y1="58" x2="370" y2="38" class="m-arrow"/>
+  <line x1="310" y1="58" x2="370" y2="78" class="m-arrow"/>
+
+  <rect x="370" y="20" width="130" height="36" class="m-box"/>
+  <text x="435" y="43" class="m-label">PostgreSQL</text>
+  <text x="435" y="52" class="m-sub">persist messages</text>
+
+  <rect x="370" y="62" width="130" height="36" class="m-box"/>
+  <text x="435" y="82" class="m-label">Redis Pub/Sub</text>
+  <text x="435" y="92" class="m-sub">cross-instance broadcast</text>
+
+  <line x1="500" y1="80" x2="560" y2="80" class="m-arrow"/>
+
+  <rect x="560" y="62" width="120" height="36" class="m-box"/>
+  <text x="620" y="82" class="m-label">Other WS Instance</text>
+  <text x="620" y="92" class="m-sub">push to recipient</text>
+
+  <!-- Notifications -->
+  <rect x="180" y="130" width="260" height="36" class="m-box"/>
+  <text x="310" y="148" class="m-label">Notifications: offers, shipping, alerts, reviews</text>
+  <text x="310" y="160" class="m-sub">Redis LPUSH notifications:{user_id} → WebSocket push</text>
+</svg>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5. DEEP DIVES                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<div class="deep-dive-intro">
+  <a href="#dd-vector" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Vector Similarity Search</span><br><span class="dd-desc">pgvector, HNSW, embeddings, semantic search</span></span>
+  </a>
+  <a href="#dd-faceted" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Faceted Search</span><br><span class="dd-desc">Elasticsearch, aggregations, percolate</span></span>
+  </a>
+  <a href="#dd-offers" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Offers &amp; Transactions</span><br><span class="dd-desc">State machines, escrow, counter-offers</span></span>
+  </a>
+  <a href="#dd-listings" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Listings &amp; Media</span><br><span class="dd-desc">JSONB attributes, MinIO photos, conditions</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Hexagonal layers, file tree, dependencies</span></span>
+  </a>
+</div>
+
+
+<!-- ─── 5.1 Vector Similarity Search ─── -->
+<div class="dd-section" id="dd-vector">
+<h3>5.1 Vector Similarity Search with pgvector</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Search &amp; Discovery</b> — "Find similar listings" and semantic natural-language queries</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Similarity queries &lt; 50ms with HNSW index</li>
+  </ul>
+</div>
+
+<p>This is the core system design lesson of RetroMarket: using <strong>pgvector</strong> to add vector similarity search directly inside PostgreSQL. Each listing has an <code>embedding vector(384)</code> column that captures the semantic meaning of its title, description, brand, model, and category. Similar listings are found by computing cosine distance between embedding vectors.</p>
+
+<h4>pgvector Setup</h4>
+
+<pre>
+-- Enable the extension
+CREATE EXTENSION vector;
+
+-- Add embedding column to listings table
+ALTER TABLE listings ADD COLUMN embedding vector(384);
+
+-- Create HNSW index for fast approximate nearest neighbor search
+CREATE INDEX listings_embedding_hnsw_idx
+  ON listings USING hnsw (embedding vector_cosine_ops)
+  WITH (m = 16, ef_construction = 64);
+</pre>
+
+<p>The HNSW (Hierarchical Navigable Small World) index builds a multi-layer graph that enables logarithmic-time approximate nearest neighbor search. Parameters: <code>m = 16</code> (connections per node — higher = more accurate, more memory), <code>ef_construction = 64</code> (build-time search width — higher = better index quality, slower build).</p>
+
+<h4>Similarity Query — "Find Similar Listings"</h4>
+
+<pre>
+-- Find 10 listings most similar to listing $1
+SELECT l.id, l.title, l.brand, l.model, l.condition,
+       l.asking_price_cents, l.photo_keys[1] AS hero_photo,
+       1 - (l.embedding &lt;=&gt; t.embedding) AS similarity
+FROM listings l,
+     (SELECT embedding FROM listings WHERE id = $1) t
+WHERE l.id != $1
+  AND l.status = 'active'
+ORDER BY l.embedding &lt;=&gt; t.embedding
+LIMIT 10;
+</pre>
+
+<p>The <code>&lt;=&gt;</code> operator computes cosine distance (0 = identical, 2 = opposite). The HNSW index makes this query sub-50ms even with 500K listings. The <code>1 - distance</code> converts to a similarity score (1.0 = identical, 0.0 = unrelated).</p>
+
+<h4>Semantic Search — Natural Language Queries</h4>
+
+<pre>
+-- Semantic search: "old Apple computer with green screen"
+-- $1 = embedding vector generated from query text
+SELECT l.id, l.title, l.brand, l.model,
+       l.asking_price_cents,
+       1 - (l.embedding &lt;=&gt; $1::vector) AS similarity
+FROM listings l
+WHERE l.status = 'active'
+ORDER BY l.embedding &lt;=&gt; $1::vector
+LIMIT 20;
+</pre>
+
+<p>The query text "old Apple computer with green screen" is converted to an embedding vector by the Embedding Service. This vector is semantically close to listings for "Apple IIe with monochrome monitor" even though the words don't overlap — because the embedding model learned that "green screen" and "monochrome monitor" are similar concepts in the vintage computing domain.</p>
+
+<h4>Embedding Generation Pipeline</h4>
+
+<ol>
+  <li>Seller creates or updates listing with title, description, brand, model, category, condition</li>
+  <li>API creates the listing in PostgreSQL with <code>embedding = NULL</code></li>
+  <li>Background worker (Embedding Generator) picks up the listing</li>
+  <li>Concatenates: <code>{title} {brand} {model} {category} {condition} {description}</code></li>
+  <li>Generates embedding vector (384 dimensions):
+    <ul>
+      <li><strong>Production</strong>: Call an embedding API (OpenAI <code>text-embedding-3-small</code>, Cohere, or self-hosted sentence-transformers)</li>
+      <li><strong>Development</strong>: Pre-computed TF-IDF vectors or deterministic hash-based vectors for testing</li>
+    </ul>
+  </li>
+  <li>Updates listing: <code>UPDATE listings SET embedding = $vector WHERE id = $id</code></li>
+  <li>HNSW index automatically includes the new vector</li>
+</ol>
+
+<pre>
+// Go: Embedding generation (simplified)
+func (s *EmbeddingService) GenerateForListing(ctx context.Context, listing *domain.Listing) error {
+    text := fmt.Sprintf("%s %s %s %s %s %s",
+        listing.Title, listing.Brand, listing.Model,
+        listing.Category, listing.Condition, listing.Description)
+
+    embedding, err := s.embeddingClient.Embed(ctx, text)
+    if err != nil {
+        return fmt.Errorf("generate embedding: %w", err)
+    }
+
+    return s.listingRepo.UpdateEmbedding(ctx, listing.ID, embedding)
+}
+</pre>
+
+<h4>pgvector Index Types</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Index Type</th><th>Algorithm</th><th>Build Speed</th><th>Query Accuracy</th><th>Best For</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>IVFFlat</strong></td><td>Inverted file with flat quantization</td><td>Fast</td><td>Good (depends on nprobe)</td><td>&lt; 1M vectors, frequent rebuilds</td></tr>
+    <tr><td><strong>HNSW</strong></td><td>Hierarchical navigable small world graph</td><td>Slower</td><td>Excellent</td><td>Production, any scale, best recall</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>We use HNSW because it provides the best query accuracy (recall) with consistent sub-50ms performance. IVFFlat is faster to build but requires tuning <code>nprobe</code> at query time and can miss relevant results if the probe count is too low.</p>
+
+<h4>Distance Operators</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operator</th><th>Distance Metric</th><th>Range</th><th>Use Case</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>&lt;=&gt;</code></td><td>Cosine distance</td><td>0 (identical) to 2 (opposite)</td><td>Text embeddings (normalized) — <strong>our choice</strong></td></tr>
+    <tr><td><code>&lt;-&gt;</code></td><td>L2 (Euclidean) distance</td><td>0 to ∞</td><td>Image embeddings, spatial data</td></tr>
+    <tr><td><code>&lt;#&gt;</code></td><td>Inner product (negative)</td><td>-∞ to 0</td><td>Maximum inner product search</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Cosine distance is the standard choice for text embeddings because it measures the angle between vectors regardless of magnitude. Two descriptions about "Commodore 64" will have high cosine similarity even if one is much longer than the other.</p>
+
+<h4>Combined Search Strategy</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Query Type</th><th>Engine</th><th>Why</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Keyword + filters</td><td><strong>Elasticsearch</strong></td><td>Best at exact token matching, faceted filtering with counts, relevance scoring (BM25)</td></tr>
+    <tr><td>"Find similar"</td><td><strong>pgvector</strong></td><td>Embedding similarity captures semantic meaning, not just shared keywords</td></tr>
+    <tr><td>Natural language</td><td><strong>pgvector</strong></td><td>"old Apple with green screen" → embedding → cosine similarity finds conceptual matches</td></tr>
+    <tr><td>Hybrid (keyword + semantic re-rank)</td><td><strong>ES → pgvector</strong></td><td>ES filters candidates, pgvector re-ranks by semantic relevance. Best of both worlds.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Why pgvector (Not a Dedicated Vector Database)</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Aspect</th><th>pgvector</th><th>Pinecone / Weaviate / Milvus</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Colocation</strong></td><td>Vectors alongside listing data — no cross-DB joins</td><td>Separate DB; must join by ID across network</td></tr>
+    <tr><td><strong>Transactions</strong></td><td>Embedding update in same PG transaction as listing</td><td>Eventual consistency between primary DB and vector DB</td></tr>
+    <tr><td><strong>Filtering</strong></td><td>SQL WHERE + vector ORDER BY in one query</td><td>Metadata filtering varies; some require pre-filtering</td></tr>
+    <tr><td><strong>Operations</strong></td><td>One database, one backup, one driver</td><td>Additional infrastructure, monitoring, backups</td></tr>
+    <tr><td><strong>Scale ceiling</strong></td><td>1–10M vectors (beyond that, consider dedicated)</td><td>100M+ vectors, multi-tenant, global distribution</td></tr>
+    <tr><td><strong>Performance</strong></td><td>~0.5ms at 500K vectors (HNSW)</td><td>~0.1ms at 500K vectors (purpose-optimized)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>For RetroMarket's scale (500K listings), pgvector is the clear winner: simpler architecture, lower operational burden, and the sub-millisecond performance difference doesn't matter when the full request takes 50ms. A dedicated vector DB becomes worth it at 50M+ vectors or when you need advanced features like multi-tenancy, filtered search at billion-scale, or hybrid keyword+vector search built into one engine.</p>
+</div>
+
+
+<!-- ─── 5.2 Faceted Search ─── -->
+<div class="dd-section" id="dd-faceted">
+<h3>5.2 Faceted Search with Elasticsearch</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Search &amp; Discovery</b> — Full-text search with faceted filters and aggregation counts</li>
+    <li><span class="tag-fr">FR</span> <b>Search &amp; Discovery</b> — Saved searches with real-time notifications</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Faceted search &lt; 100ms</li>
+  </ul>
+</div>
+
+<p>Elasticsearch handles keyword-based search with faceted filtering — the classic marketplace browse experience. Users search by text, filter by brand/era/condition/price/location, and see aggregation counts per facet ("Apple: 42 results, Commodore: 38 results").</p>
+
+<h4>ES Index Mapping</h4>
+
+<pre>
+{
+  "mappings": {
+    "properties": {
+      "title":        { "type": "text", "analyzer": "english", "fields": { "keyword": { "type": "keyword" } } },
+      "description":  { "type": "text", "analyzer": "english" },
+      "brand":        { "type": "keyword" },
+      "model":        { "type": "keyword" },
+      "category":     { "type": "keyword" },
+      "era":          { "type": "keyword" },
+      "condition":    { "type": "keyword" },
+      "year":         { "type": "integer" },
+      "asking_price_cents": { "type": "integer" },
+      "location":     { "type": "geo_point" },
+      "location_city": { "type": "keyword" },
+      "status":       { "type": "keyword" },
+      "attributes":   { "type": "object", "dynamic": true },
+      "created_at":   { "type": "date" },
+      "seller_rating": { "type": "float" }
+    }
+  }
+}
+</pre>
+
+<h4>Faceted Search Query</h4>
+
+<pre>
+{
+  "query": {
+    "bool": {
+      "must": [
+        { "multi_match": {
+            "query": "commodore 64",
+            "fields": ["title^3", "brand^2", "model^2", "description"]
+        }}
+      ],
+      "filter": [
+        { "term":  { "status": "active" } },
+        { "term":  { "condition": "excellent" } },
+        { "range": { "asking_price_cents": { "lte": 50000 } } },
+        { "geo_distance": { "distance": "50km", "location": { "lat": 40.7, "lon": -74.0 } } }
+      ]
+    }
+  },
+  "aggs": {
+    "brands":     { "terms": { "field": "brand", "size": 20 } },
+    "eras":       { "terms": { "field": "era" } },
+    "conditions": { "terms": { "field": "condition" } },
+    "categories": { "terms": { "field": "category" } },
+    "price_ranges": {
+      "range": {
+        "field": "asking_price_cents",
+        "ranges": [
+          { "to": 10000 },
+          { "from": 10000, "to": 50000 },
+          { "from": 50000, "to": 100000 },
+          { "from": 100000 }
+        ]
+      }
+    }
+  },
+  "sort": [
+    { "_score": "desc" },
+    { "created_at": "desc" }
+  ],
+  "size": 20
+}
+</pre>
+
+<p>This single query returns: matching listings (sorted by relevance), and aggregation counts for each facet. The UI renders sidebar filters with counts like "Brand: Apple (42), Commodore (38), IBM (25)".</p>
+
+<h4>CDC Sync: PostgreSQL → Elasticsearch</h4>
+
+<p>Listings are created and updated in PostgreSQL (source of truth). A background ES Syncer worker polls for changes (using <code>updated_at > last_sync_at</code>) and indexes them into Elasticsearch. Sync latency: &lt; 5 seconds. If ES is down, listings are still accessible in PostgreSQL; search degrades to basic SQL queries.</p>
+
+<h4>Saved Searches with Percolate</h4>
+
+<p>When a user saves a search (e.g., "Commodore 64 under $200 in excellent condition"), we register it as an Elasticsearch <a href="#" style="pointer-events:none;">percolate query</a>. When a new listing is created, we run it against all saved search queries. Matching queries trigger notifications to the users who saved them.</p>
+
+<pre>
+// Register saved search as percolate query
+PUT /listings_percolator/_doc/{saved_search_id}
+{
+  "query": {
+    "bool": {
+      "must":   [{ "match": { "title": "commodore 64" } }],
+      "filter": [
+        { "term":  { "condition": "excellent" } },
+        { "range": { "asking_price_cents": { "lte": 20000 } } }
+      ]
+    }
+  }
+}
+
+// On new listing: check which saved searches match
+POST /listings_percolator/_search
+{
+  "query": {
+    "percolate": {
+      "field": "query",
+      "document": { /* new listing fields */ }
+    }
+  }
+}
+</pre>
+</div>
+
+
+<!-- ─── 5.3 Offers & Transactions ─── -->
+<div class="dd-section" id="dd-offers">
+<h3>5.3 Offers &amp; Transaction Pipeline</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Offers &amp; Transactions</b> — Make offer, counter, accept/decline, escrow, ship, deliver</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — ACID transactions prevent double-selling and payment inconsistencies</li>
+  </ul>
+</div>
+
+<h4>Offer State Machine</h4>
+
+<pre>
+              ┌─────────────┐
+              │   PENDING   │◄──── Buyer makes offer
+              └──────┬──────┘
+                     │
+          ┌──────────┼──────────┐
+          ▼          ▼          ▼
+    ┌──────────┐ ┌────────┐ ┌──────────┐
+    │ ACCEPTED │ │DECLINED│ │COUNTERED │
+    └────┬─────┘ └────────┘ └────┬─────┘
+         │                       │
+         ▼                       ▼
+   Transaction              New Offer
+   Created                  (references
+                            original via
+                            counter_to_offer_id)
+
+   Also: PENDING → EXPIRED (48hr TTL, background worker)
+         PENDING → WITHDRAWN (buyer cancels)
+</pre>
+
+<h4>Transaction State Machine</h4>
+
+<pre>
+  ┌──────────────┐     ┌─────────┐     ┌───────────┐     ┌───────────┐
+  │ PAYMENT_HELD │────▶│ SHIPPED │────▶│ DELIVERED │────▶│ COMPLETED │
+  └──────────────┘     └─────────┘     └─────┬─────┘     └───────────┘
+                                             │
+                                             ▼
+                                       ┌──────────┐     ┌──────────┐
+                                       │ DISPUTED │────▶│ RESOLVED │
+                                       └──────────┘     └──────────┘
+
+  PAYMENT_HELD → CANCELLED (seller doesn't ship within 7 days)
+  Auto-complete: DELIVERED → COMPLETED after 7 days if buyer doesn't confirm or dispute
+</pre>
+
+<h4>Counter-Offer Chain</h4>
+
+<p>Counter-offers reference the original offer via <code>counter_to_offer_id</code>, creating a negotiation thread:</p>
+
+<pre>
+Offer #1: Buyer offers $150 (counter_to_offer_id = NULL)
+  └─ Offer #2: Seller counters $200 (counter_to_offer_id = #1)
+       └─ Offer #3: Buyer counters $175 (counter_to_offer_id = #2)
+            └─ Seller accepts Offer #3 → Transaction created at $175
+</pre>
+
+<p>Each offer in the chain has its own 48-hour expiry. The UI displays the full negotiation history by traversing the chain.</p>
+
+<h4>Escrow Pattern</h4>
+
+<pre>
+// Accept offer — single PostgreSQL transaction
+func (s *OfferService) Accept(ctx context.Context, offerID uuid.UUID, sellerID uuid.UUID) (*domain.Transaction, error) {
+    tx, err := s.db.Begin(ctx)
+    if err != nil {
+        return nil, err
+    }
+    defer tx.Rollback(ctx)
+
+    offer, err := s.offerRepo.GetForUpdate(ctx, tx, offerID)
+    if err != nil || offer.Status != "pending" {
+        return nil, ErrOfferNotPending
+    }
+
+    listing, err := s.listingRepo.GetForUpdate(ctx, tx, offer.ListingID)
+    if err != nil || listing.SellerID != sellerID || listing.Status != "active" {
+        return nil, ErrListingNotAvailable
+    }
+
+    // Update offer status
+    offer.Status = "accepted"
+    s.offerRepo.Update(ctx, tx, offer)
+
+    // Mark listing as sold
+    listing.Status = "sold"
+    s.listingRepo.Update(ctx, tx, listing)
+
+    // Create transaction in escrow
+    transaction := &domain.Transaction{
+        ID:        uuid.New(),
+        ListingID: listing.ID,
+        BuyerID:   offer.BuyerID,
+        SellerID:  sellerID,
+        OfferID:   &offerID,
+        Amount:    offer.AmountCents,
+        Status:    "payment_held",
+    }
+    s.transactionRepo.Create(ctx, tx, transaction)
+
+    // Decline all other pending offers on this listing
+    s.offerRepo.DeclineAllPending(ctx, tx, listing.ID, offerID)
+
+    tx.Commit(ctx)
+
+    // Async: notify buyer, remove from ES, notify other declined buyers
+    return transaction, nil
+}
+</pre>
+
+<p>The entire accept flow runs in a single PostgreSQL transaction with <code>SELECT ... FOR UPDATE</code> locks on both the offer and listing rows. This prevents double-selling (two buyers accepting at the same time) and ensures atomic state transitions.</p>
+
+<h4>Offer Expiry Worker</h4>
+
+<pre>
+// Background worker: expire old offers every minute
+func (w *OfferExpiryWorker) Run(ctx context.Context) {
+    ticker := time.NewTicker(1 * time.Minute)
+    for {
+        select {
+        case &lt;-ticker.C:
+            expired, _ := w.offerRepo.ExpirePending(ctx, time.Now())
+            for _, offer := range expired {
+                w.notifier.NotifyOfferExpired(ctx, offer)
+            }
+        case &lt;-ctx.Done():
+            return
+        }
+    }
+}
+
+// SQL: atomically expire pending offers past their deadline
+// UPDATE offers SET status = 'expired'
+// WHERE status = 'pending' AND expires_at &lt; NOW()
+// RETURNING *
+</pre>
+</div>
+
+
+<!-- ─── 5.4 Listings & Media ─── -->
+<div class="dd-section" id="dd-listings">
+<h3>5.4 Listings &amp; Media</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Listings &amp; Media</b> — Photos, JSONB attributes, condition grading</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Image serve &lt; 20ms via Nginx cache</li>
+  </ul>
+</div>
+
+<h4>Category-Specific Attributes (JSONB)</h4>
+
+<p>Different vintage computer categories have different technical specs. Rather than a table per category (inflexible) or EAV (slow), we use a JSONB column validated per category in Go:</p>
+
+<pre>
+// Desktop computer attributes
+{
+  "cpu": "MOS 6510 1MHz",
+  "ram": "64 KB",
+  "storage": "Datasette (cassette)",
+  "display_type": "RF output / composite",
+  "working": true,
+  "includes_power_supply": true,
+  "original_packaging": false
+}
+
+// Software attributes
+{
+  "platform": "Commodore 64",
+  "media_type": "5.25\" floppy",
+  "complete_in_box": true,
+  "manual_included": true,
+  "region": "NTSC"
+}
+
+// Peripheral attributes
+{
+  "type": "disk drive",
+  "compatible_with": ["Commodore 64", "Commodore 128", "VIC-20"],
+  "interface": "IEC serial",
+  "working": true
+}
+</pre>
+
+<p>Go validates attributes on listing creation using category-specific struct tags. The JSONB is indexed in Elasticsearch for faceted filtering (e.g., filter by <code>attributes.working = true</code>).</p>
+
+<h4>Condition Grading</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Grade</th><th>Description</th><th>Price Impact</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Mint</strong></td><td>Like new. Original packaging, all accessories, no visible wear.</td><td>Premium (1.5–3×)</td></tr>
+    <tr><td><strong>Excellent</strong></td><td>Fully working. Minor cosmetic wear, no damage.</td><td>Standard (1×)</td></tr>
+    <tr><td><strong>Good</strong></td><td>Fully working. Visible wear, minor cosmetic damage (scratches, yellowing).</td><td>Moderate (0.7×)</td></tr>
+    <tr><td><strong>Fair</strong></td><td>Working with issues. Significant wear, some damage.</td><td>Reduced (0.4×)</td></tr>
+    <tr><td><strong>For Parts</strong></td><td>Not working. Sold for components or restoration projects.</td><td>Lowest (0.1–0.2×)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Multi-Photo Upload Pipeline</h4>
+
+<ol>
+  <li>Seller uploads up to 10 photos in multipart form</li>
+  <li>API validates: JPEG/PNG/WebP, max 10MB each</li>
+  <li>API uploads originals to MinIO: <code>originals/{listing_id}/{n}.{ext}</code></li>
+  <li>Background worker generates thumbnails (300×300 crop): <code>processed/{listing_id}/{n}_thumb.jpg</code></li>
+  <li>Photo keys stored in listing's <code>photo_keys TEXT[]</code> array (first = hero image)</li>
+  <li>Nginx proxy_cache serves images from MinIO with <code>Cache-Control: public, max-age=86400</code></li>
+</ol>
+
+<pre>
+# Nginx image caching
+location /media/ {
+    proxy_pass http://minio:9000/retromarket/;
+    proxy_cache images_cache;
+    proxy_cache_valid 200 24h;
+    proxy_cache_use_stale error timeout;
+    add_header X-Cache-Status $upstream_cache_status;
+}
+</pre>
+</div>
+
+
+<!-- ─── 5.5 Service Architecture ─── -->
+<div class="dd-section" id="dd-architecture">
+<h3>5.5 Service Architecture</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Hexagonal architecture with clean separation of concerns</li>
+  </ul>
+</div>
+
+<h4>Directory Structure</h4>
+
+<div class="file-tree"><span class="dir">retromarket/</span>
+├── <span class="dir">cmd/server/</span>main.go              <span class="comment"># Entry point, wire dependencies</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">domain/</span>                       <span class="comment"># Core types, no imports</span>
+│   │   ├── listing.go                    <span class="comment"># Listing + Offer + Transaction</span>
+│   │   ├── user.go
+│   │   ├── message.go
+│   │   └── search.go
+│   ├── <span class="dir">repository/postgres/</span>          <span class="comment"># PostgreSQL + pgvector repos</span>
+│   │   ├── listing.go                    <span class="comment"># Including pgvector similarity queries</span>
+│   │   ├── offer.go
+│   │   ├── transaction.go
+│   │   ├── user.go
+│   │   └── message.go
+│   ├── <span class="dir">search/elastic/</span>               <span class="comment"># Elasticsearch client</span>
+│   │   ├── listing_index.go
+│   │   └── percolate.go
+│   ├── <span class="dir">service/</span>                      <span class="comment"># Business logic</span>
+│   │   ├── listing.go                    <span class="comment"># Create, update, similarity search</span>
+│   │   ├── search.go                     <span class="comment"># Faceted + semantic search routing</span>
+│   │   ├── offer.go                      <span class="comment"># Offer state machine, counter-offers</span>
+│   │   ├── transaction.go                <span class="comment"># Escrow pipeline</span>
+│   │   ├── embedding.go                  <span class="comment"># Vector generation</span>
+│   │   ├── auth.go
+│   │   └── message.go
+│   ├── <span class="dir">handler/</span>                      <span class="comment"># HTTP + WebSocket handlers</span>
+│   │   ├── listing.go
+│   │   ├── search.go
+│   │   ├── offer.go
+│   │   ├── transaction.go
+│   │   ├── message.go
+│   │   ├── auth.go
+│   │   └── helpers.go
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go
+│   │   └── ratelimit.go
+│   ├── <span class="dir">cache/</span>redis.go
+│   ├── <span class="dir">config/</span>config.go
+│   └── <span class="dir">worker/</span>                       <span class="comment"># Background workers</span>
+│       ├── embedding.go
+│       ├── es_syncer.go
+│       ├── offer_expiry.go
+│       └── saved_search.go
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql                    <span class="comment"># Tables + pgvector extension</span>
+│   └── 002_seed.sql                      <span class="comment"># Sample vintage listings</span>
+├── <span class="dir">nginx/</span>nginx.conf
+├── docker-compose.yml
+├── Dockerfile.api
+├── Makefile
+├── go.mod
+└── .gitignore</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>HTTP router with middleware chain</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver (native protocol, pgvector support)</td></tr>
+    <tr><td><code>pgvector/pgvector-go</code></td><td>Go types for pgvector: <code>pgvector.Vector</code> for <code>vector(384)</code> columns</td></tr>
+    <tr><td><code>olivere/elastic/v7</code></td><td>Elasticsearch client (search, aggregations, percolate)</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (caching, rate limiting, Pub/Sub)</td></tr>
+    <tr><td><code>minio/minio-go/v7</code></td><td>MinIO S3-compatible client (photo upload/download)</td></tr>
+    <tr><td><code>gorilla/websocket</code></td><td>WebSocket for real-time messaging and notifications</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT creation and validation</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation for all entity IDs</td></tr>
+    <tr><td><code>disintegration/imaging</code></td><td>Image resizing for thumbnail generation</td></tr>
+  </tbody>
+</table>
+</div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 6. NFR DEEP DIVES                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Target</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Faceted search</td><td>&lt; 100ms</td><td>Elasticsearch with pre-warmed caches; bool query + aggregations in one round-trip</td></tr>
+    <tr><td>Similarity search</td><td>&lt; 50ms</td><td>pgvector HNSW: ~0.5ms index scan + PostgreSQL overhead</td></tr>
+    <tr><td>Semantic search</td><td>&lt; 200ms</td><td>Embedding generation ~100ms + pgvector query ~50ms</td></tr>
+    <tr><td>Listing detail</td><td>&lt; 50ms</td><td>PostgreSQL by PK + Redis cache (5-min TTL for view counts)</td></tr>
+    <tr><td>Image serve</td><td>&lt; 20ms</td><td>Nginx proxy_cache hit; images are immutable (same key = same content)</td></tr>
+    <tr><td>Make offer</td><td>&lt; 50ms</td><td>PostgreSQL INSERT + WebSocket push</td></tr>
+    <tr><td>Message delivery</td><td>&lt; 100ms</td><td>WebSocket with Redis Pub/Sub for cross-instance delivery</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Sliding window counter using Redis INCR/EXPIRE. Each endpoint has its own limit tuned to prevent abuse while allowing normal marketplace activity:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Limit</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Search</td><td>60/min</td><td>Allow rapid browsing but prevent scraping</td></tr>
+    <tr><td>Offers</td><td>20/min</td><td>Prevent offer spam across listings</td></tr>
+    <tr><td>Messages</td><td>100/min</td><td>Allow conversational flow</td></tr>
+    <tr><td>Listing creation</td><td>20/day</td><td>Prevent flooding with low-quality listings</td></tr>
+    <tr><td>Photo upload</td><td>50/hour</td><td>Bandwidth protection</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<ul>
+  <li><strong>pgvector</strong> — HNSW handles 1M+ vectors with consistent sub-50ms queries. At 10M+ vectors: partition by category or use a dedicated vector database.</li>
+  <li><strong>Elasticsearch</strong> — scales horizontally with shards. At 10× listings: add shards and nodes.</li>
+  <li><strong>PostgreSQL</strong> — single-node handles 500K listings easily. At 10×: partition <code>listings</code> by status (active vs archived), read replicas for search queries.</li>
+  <li><strong>MinIO</strong> — scales horizontally with erasure coding. At 10× photos: add nodes to the MinIO cluster.</li>
+  <li><strong>Go API</strong> — stateless; scale horizontally behind Nginx load balancer.</li>
+  <li><strong>WebSocket</strong> — multiple instances with Redis Pub/Sub for cross-instance message delivery.</li>
+</ul>
+
+<h3 id="nfr-reliability">6.4 Reliability &amp; Data Integrity</h3>
+
+<ul>
+  <li><strong>PostgreSQL</strong> is the source of truth for all persistent data. ACID transactions protect the offer/transaction state machine. <code>SELECT ... FOR UPDATE</code> prevents double-selling.</li>
+  <li><strong>Elasticsearch</strong> can be fully rebuilt from PostgreSQL via CDC re-sync. ES failure degrades search to basic SQL queries — marketplace still functions.</li>
+  <li><strong>pgvector</strong> embeddings live in PostgreSQL — no separate vector database to fail or go out of sync.</li>
+  <li><strong>Redis</strong> failure degrades caching and rate limiting. WebSocket falls back to polling. No data loss since Redis is used only for ephemeral/computed data.</li>
+  <li><strong>MinIO</strong> with erasure coding provides data durability for photos. Lost images can be re-uploaded by the seller.</li>
+  <li><strong>Offer expiry</strong> handled by idempotent background worker. If the worker misses a tick, offers expire on the next run. No stuck offers.</li>
+  <li><strong>Transaction auto-complete</strong>: if buyer doesn't confirm delivery within 7 days after tracking shows delivered, the system auto-completes and releases payment.</li>
+</ul>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 7. DOCKER COMPOSE                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="docker">7. Docker Compose &mdash; Local Dev Environment</h2>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Image</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>postgres</strong></td><td>pgvector/pgvector:pg16</td><td>5432</td><td>PostgreSQL + pgvector extension</td></tr>
+    <tr><td><strong>elasticsearch</strong></td><td>elasticsearch:8.12.0</td><td>9200</td><td>Faceted search, percolate queries</td></tr>
+    <tr><td><strong>redis</strong></td><td>redis:7-alpine</td><td>6379</td><td>Cache, rate limiting, Pub/Sub</td></tr>
+    <tr><td><strong>minio</strong></td><td>minio/minio</td><td>9000/9001</td><td>Listing photos (S3-compatible)</td></tr>
+    <tr><td><strong>api</strong></td><td>Custom (Go)</td><td>8080</td><td>HTTP API + WebSocket + background workers</td></tr>
+    <tr><td><strong>es-syncer</strong></td><td>Custom (Go)</td><td>—</td><td>CDC: PostgreSQL → Elasticsearch</td></tr>
+    <tr><td><strong>nginx</strong></td><td>nginx:alpine</td><td>80</td><td>Reverse proxy, image cache</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>docker-compose.yml</h3>
+
+<pre>
+version: "3.9"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: retromarket
+      POSTGRES_PASSWORD: retromarket
+      POSTGRES_DB: retromarket
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U retromarket"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  elasticsearch:
+    image: elasticsearch:8.12.0
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+    ports: ["9200:9200"]
+    volumes:
+      - esdata:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports: ["9000:9000", "9001:9001"]
+    volumes:
+      - miniodata:/data
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    ports: ["8080:8080"]
+    environment:
+      DATABASE_URL: postgres://retromarket:retromarket@postgres:5432/retromarket?sslmode=disable
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      JWT_SECRET: dev-secret-change-in-production
+    depends_on:
+      postgres: { condition: service_healthy }
+      elasticsearch: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      minio: { condition: service_started }
+
+  es-syncer:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    command: ["/app/server", "--worker=es-syncer"]
+    environment:
+      DATABASE_URL: postgres://retromarket:retromarket@postgres:5432/retromarket?sslmode=disable
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+    depends_on:
+      postgres: { condition: service_healthy }
+      elasticsearch: { condition: service_healthy }
+
+  nginx:
+    image: nginx:alpine
+    ports: ["80:80"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+      - minio
+
+volumes:
+  pgdata:
+  esdata:
+  miniodata:
+</pre>
+
+<h3>Getting Started</h3>
+
+<pre>
+# Start all services
+make up
+
+# Verify pgvector extension
+docker compose exec postgres psql -U retromarket -c "SELECT * FROM pg_extension WHERE extname = 'vector';"
+
+# Seed sample listings
+make seed
+
+# Test similarity search
+curl "http://localhost/api/listings/LISTING_ID/similar"
+
+# Test faceted search
+curl "http://localhost/api/search?q=commodore&amp;condition=excellent&amp;max_price=500"
+
+# Test semantic search
+curl "http://localhost/api/search/semantic?q=old+Apple+computer+with+green+screen"
+</pre>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 8. IMPLEMENTATION PHASES                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Foundation: PostgreSQL with pgvector, Elasticsearch, Redis, MinIO, Nginx.</p>
+  <ul>
+    <li>Docker Compose with all 7 services</li>
+    <li>PostgreSQL schema: users, listings (with <code>embedding vector(384)</code>), offers, transactions, reviews, messages</li>
+    <li>pgvector extension enabled, HNSW index created</li>
+    <li>Go module, config, domain types</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Listing Management</h4>
+  <p>CRUD for listings with photo upload and category-specific attributes.</p>
+  <ul>
+    <li>Create listing with multipart upload (photos → MinIO, data → PostgreSQL)</li>
+    <li>JSONB attribute validation per category</li>
+    <li>Condition grading enum</li>
+    <li>Thumbnail generation background worker</li>
+    <li>Nginx image caching</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Faceted Search (Elasticsearch)</h4>
+  <p>Keyword search with faceted filters and aggregation counts.</p>
+  <ul>
+    <li>ES index mapping for listings</li>
+    <li>CDC sync worker: PostgreSQL → Elasticsearch</li>
+    <li>Faceted search query with aggregations (brands, eras, conditions, prices)</li>
+    <li>Geo-distance filtering and sorting</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Vector Similarity Search (pgvector)</h4>
+  <p>Embedding generation and similarity search — the core differentiator.</p>
+  <ul>
+    <li>Embedding generation service (dev: hash-based; prod: API-based)</li>
+    <li>Background worker: generate embeddings for new/updated listings</li>
+    <li>"Find similar" endpoint: pgvector <code>&lt;=&gt;</code> cosine distance query</li>
+    <li>Semantic search endpoint: query text → embedding → pgvector query</li>
+    <li>HNSW index tuning (m, ef_construction, ef_search)</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Offers &amp; Transactions</h4>
+  <p>Full marketplace buy-sell flow with escrow.</p>
+  <ul>
+    <li>Make offer, accept, decline, counter-offer (with chain)</li>
+    <li>Buy-it-now instant purchase</li>
+    <li>Transaction state machine: payment_held → shipped → delivered → completed</li>
+    <li>Offer expiry background worker (48hr TTL)</li>
+    <li>Transaction auto-complete (7-day after delivery)</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Messaging &amp; Notifications</h4>
+  <p>Real-time buyer-seller communication and event notifications.</p>
+  <ul>
+    <li>WebSocket server for real-time messaging</li>
+    <li>Redis Pub/Sub for multi-instance WebSocket broadcasting</li>
+    <li>Offer notifications (new offer, counter, accepted, declined)</li>
+    <li>Transaction status notifications (shipped, delivered)</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Saved Searches &amp; Alerts</h4>
+  <p>Persistent search subscriptions with real-time matching.</p>
+  <ul>
+    <li>Saved search CRUD</li>
+    <li>ES percolate query registration</li>
+    <li>On new listing: percolate match → Redis alert → WebSocket notification</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Reviews &amp; Reputation</h4>
+  <p>Post-transaction feedback and seller/buyer ratings.</p>
+  <ul>
+    <li>Leave review after completed transaction</li>
+    <li>Buyer-reviewing-seller and seller-reviewing-buyer roles</li>
+    <li>Denormalized rating update on user profile</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 9</span> — Frontend</h4>
+  <p>React marketplace UI: search, listing detail, offer flow, messaging.</p>
+  <ul>
+    <li>Search page with faceted sidebar filters and listing grid</li>
+    <li>Listing detail with photo gallery, "Similar Listings" sidebar (pgvector)</li>
+    <li>Offer dialog with counter-offer chain history</li>
+    <li>Messaging interface per listing</li>
+    <li>Transaction tracking dashboard</li>
+  </ul>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 9. KEY ARCHITECTURE DECISIONS                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th><th>Tradeoff</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Vector search</td>
+      <td>pgvector (not Pinecone/Weaviate)</td>
+      <td>Colocation: vectors alongside listing data in PostgreSQL. No cross-DB joins, transactional consistency, SQL WHERE + vector ORDER BY in one query. One database to operate.</td>
+      <td>Not as fast as dedicated vector DBs at 100M+ scale. Perfect for marketplace scale (&lt; 10M).</td>
+    </tr>
+    <tr>
+      <td>Keyword search</td>
+      <td>Both ES and pgvector</td>
+      <td>ES for faceted keyword search with aggregation counts; pgvector for semantic similarity and "find similar". Each engine in its sweet spot.</td>
+      <td>Two search systems to maintain and sync. Justified by the fundamentally different query types.</td>
+    </tr>
+    <tr>
+      <td>Category attributes</td>
+      <td>JSONB (not table-per-category)</td>
+      <td>Vintage computers span dozens of categories with different specs. JSONB allows flexible per-category schema. Attributes indexed in ES for filtering.</td>
+      <td>No strict column-level constraints; validation must be in application code.</td>
+    </tr>
+    <tr>
+      <td>Negotiation model</td>
+      <td>Offer chain (counter_to_offer_id)</td>
+      <td>Each offer/counter is an immutable record. The chain provides full negotiation history. Offers expire after 48 hours to prevent stale negotiations.</td>
+      <td>More complex than simple accept/reject. Worth it for the realistic marketplace experience.</td>
+    </tr>
+    <tr>
+      <td>Payment safety</td>
+      <td>Escrow pattern</td>
+      <td>Vintage items are high-value ($50–$5,000+). Holding payment until delivery confirmation protects both parties. Disputes are rare but the state machine supports them.</td>
+      <td>Slower fund release (seller waits for delivery confirmation). Necessary for buyer trust.</td>
+    </tr>
+    <tr>
+      <td>Image storage</td>
+      <td>MinIO + Nginx cache</td>
+      <td>MinIO for durable S3-compatible object storage. Nginx proxy_cache for CDN-like performance. Immutable image keys make caching trivial.</td>
+      <td>Cache invalidation only needed on listing deletion (rare).</td>
+    </tr>
+    <tr>
+      <td>Primary database</td>
+      <td>PostgreSQL (single DB for OLTP + vectors)</td>
+      <td>pgvector eliminates the need for a separate vector database. ACID transactions protect offer/payment flows. JSONB handles flexible attributes.</td>
+      <td>PostgreSQL does many jobs (OLTP + vectors + JSONB). Acceptable at this scale; would decompose at 100× growth.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
