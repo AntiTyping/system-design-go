@@ -1,0 +1,2528 @@
+<meta charset="utf-8">
+<title>WorkWeave.ai Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #7c3aed;
+  --accent-soft: #f5f3ff;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #a78bfa;
+    --accent-soft: #2e1065;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #a78bfa;
+  --accent-soft: #2e1065;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>WorkWeave.ai Architecture</h1>
+<p class="subtitle">Developer LLM Analytics Platform — React, Go, TimescaleDB, Kafka, Redis, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">TimescaleDB</span>
+  <span class="tag">Kafka</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-ingestion"><span class="num">4.1</span> Event Ingestion (Write Path)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-analytics"><span class="num">4.2</span> Analytics Dashboard (Read Path)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-alerting"><span class="num">4.3</span> Alerting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-auth"><span class="num">4.4</span> Authentication</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> FR Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-ingestion"><span class="num">5.1</span> Event Ingestion Pipeline</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-analytics"><span class="num">5.2</span> Analytics Dashboard</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-cost"><span class="num">5.3</span> Cost Tracking &amp; Budgets</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-alerting"><span class="num">5.4</span> Alerting Engine</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> NFR Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 1 — REQUIREMENTS                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a developer,</span>
+  <span class="action">I can integrate the SDK into my application with a few lines of code so that all LLM API calls are automatically captured.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a developer,</span>
+  <span class="action">I can view real-time dashboards of token usage, latency percentiles, and error rates per model so I can monitor my LLM integrations.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a developer,</span>
+  <span class="action">I can set up alert rules (e.g., p95 latency &gt; 2s, error rate &gt; 5%) so I am notified when my LLM integrations degrade.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team lead,</span>
+  <span class="action">I can view aggregated analytics across all team members and models so I can understand our total LLM usage and optimize spend.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a team lead,</span>
+  <span class="action">I can manage workspace members and API keys so I can control who has access to our analytics.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a finance lead,</span>
+  <span class="action">I can set monthly cost budgets per workspace and receive alerts when spending approaches thresholds so we stay within budget.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a finance lead,</span>
+  <span class="action">I can view cost breakdowns by model, provider, and time period so I can identify optimization opportunities.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>SDK Integration &amp; Ingestion</h4>
+    <ul>
+      <li>Provide lightweight SDK wrappers for Python, Node.js, and Go that instrument LLM API calls</li>
+      <li>SDK batches events locally (up to 100 events or 5 seconds) and sends via <code>POST /v1/events</code></li>
+      <li>Each event captures: timestamp, model, provider, prompt_tokens, completion_tokens, latency_ms, cost_usd, status, and optional metadata JSONB</li>
+      <li>API key-based authentication for SDK — no user login required at ingestion time</li>
+      <li>Idempotent writes via <code>event_id</code> deduplication</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Analytics Dashboard</h4>
+    <ul>
+      <li>Real-time dashboard with configurable time ranges (1h, 6h, 24h, 7d, 30d)</li>
+      <li>Token usage over time (prompt vs. completion), grouped by model</li>
+      <li>Latency percentiles (p50, p95, p99) over time</li>
+      <li>Error rate and status breakdown per model</li>
+      <li>Cost per model over time with daily/hourly granularity</li>
+      <li>Filter by model, provider, status, and custom metadata tags</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Cost Tracking &amp; Budgets</h4>
+    <ul>
+      <li>Automatic cost calculation per event based on model pricing tables</li>
+      <li>Monthly cost budgets per workspace with configurable thresholds (50%, 80%, 100%)</li>
+      <li>Spending projections based on trailing 7-day average</li>
+      <li>Cost breakdown by model, provider, and team member</li>
+      <li>Budget alert notifications via webhook and email</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Alerting Engine</h4>
+    <ul>
+      <li>Define alert rules: metric (latency_p95, error_rate, cost_per_hour, token_usage), operator (&gt;, &lt;, ==), threshold, evaluation window</li>
+      <li>Evaluate rules against continuous aggregates on a configurable interval (1m, 5m, 15m)</li>
+      <li>Anomaly detection: alert when a metric deviates &gt; 2 standard deviations from its 7-day rolling average</li>
+      <li>Notify via webhook (Slack, PagerDuty) and email</li>
+      <li>Alert history with status (firing, resolved) and timestamps</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Event ingestion: &lt; 100ms p95 end-to-end (SDK POST to Kafka ack)</li>
+      <li>Dashboard queries: &lt; 200ms p95 for pre-aggregated data (continuous aggregates)</li>
+      <li>Dashboard queries: &lt; 500ms p95 for custom ad-hoc time range queries</li>
+      <li>Redis caching for dashboard data (30s TTL for real-time views, 5 min for daily aggregates)</li>
+      <li>Continuous aggregates eliminate full-scan queries for common dashboard views</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Per-workspace: 10,000 events/minute for ingestion</li>
+      <li>Per-API-key: 1,000 events/minute (distributes load across keys)</li>
+      <li>Dashboard API: 100 requests/minute per user</li>
+      <li>Sliding window counter algorithm (Redis-backed)</li>
+      <li>Returns <code>X-RateLimit-*</code> headers and HTTP 429 with <code>Retry-After</code></li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Sustain 10,000 events/second across all workspaces</li>
+      <li>Kafka partitions scale ingestion horizontally</li>
+      <li>TimescaleDB compression policies for data older than 7 days</li>
+      <li>Chunk-based retention: 90 days hot, compressed cold storage beyond</li>
+      <li>Stateless API servers behind Nginx load balancer</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>Kafka consumer group offsets guarantee at-least-once delivery</li>
+      <li>Idempotent writes with <code>event_id</code> deduplication (UNIQUE constraint)</li>
+      <li>TimescaleDB as single source of truth for all event data</li>
+      <li>Continuous aggregates auto-refresh for consistent rollup data</li>
+      <li>Graceful degradation: if Kafka is down, SDK buffers locally and retries</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Workspaces</td><td>~5K</td><td>Small metadata table; workspace_id is partition key everywhere</td></tr>
+        <tr><td>LLM Events/day</td><td>~500M</td><td>TimescaleDB hypertable with 1-day chunks; ~50 GB/day uncompressed</td></tr>
+        <tr><td>Peak ingestion</td><td>~10K events/s</td><td>Kafka absorbs bursts; consumer writes in batches of 1,000</td></tr>
+        <tr><td>Dashboard reads</td><td>~500 req/s</td><td>Continuous aggregates + Redis cache; &lt; 50 req/s reach TimescaleDB</td></tr>
+        <tr><td>Read:Write ratio</td><td>~5:95</td><td>Write-heavy — optimized for ingestion throughput</td></tr>
+        <tr><td>Retention</td><td>90 days hot</td><td>Compressed chunks beyond 7 days; retention policy drops chunks &gt; 90 days</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 2 — CORE ENTITIES                                      -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>Workspace</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">slug</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">plan</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Top-level tenant — all data partitioned by workspace_id</div>
+  </div>
+
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password</span> <span class="field-type">VARCHAR (bcrypt)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name fk">workspace_id → Workspace</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">role</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Roles: owner, admin, member. Owns alert rules and budget configs</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ApiKey</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">workspace_id → Workspace</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">key_hash</span> <span class="field-type">VARCHAR (SHA-256)</span></div>
+      <div class="field"><span class="field-name">key_prefix</span> <span class="field-type">VARCHAR(8)</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">is_active</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">last_used_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">SDK authenticates with API key; full key shown once at creation</div>
+  </div>
+
+  <div class="entity-card">
+    <header>LlmEvent (hypertable)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">event_id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name pk">timestamp</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name fk">workspace_id → Workspace</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">api_key_id → ApiKey</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">model</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">provider</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">prompt_tokens</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">completion_tokens</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">total_tokens</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">latency_ms</span> <span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">cost_usd</span> <span class="field-type">NUMERIC(12,6)</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">metadata</span> <span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">TimescaleDB hypertable partitioned by timestamp (1-day chunks). UNIQUE(event_id, timestamp) for dedup</div>
+  </div>
+
+  <div class="entity-card">
+    <header>AlertRule</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">workspace_id → Workspace</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">created_by → User</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">metric</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">operator</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">threshold</span> <span class="field-type">NUMERIC</span></div>
+      <div class="field"><span class="field-name">eval_window</span> <span class="field-type">INTERVAL</span></div>
+      <div class="field"><span class="field-name">eval_interval</span> <span class="field-type">INTERVAL</span></div>
+      <div class="field"><span class="field-name">model_filter</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">notify_webhook</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">notify_email</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">is_active</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Metrics: latency_p95, error_rate, cost_per_hour, token_usage</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Alert</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">rule_id → AlertRule</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">workspace_id → Workspace</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">metric_value</span> <span class="field-type">NUMERIC</span></div>
+      <div class="field"><span class="field-name">fired_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">resolved_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Status: firing, resolved. Tracks alert lifecycle with timestamps</div>
+  </div>
+
+  <div class="entity-card">
+    <header>CostBudget</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">workspace_id → Workspace</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">monthly_limit_usd</span> <span class="field-type">NUMERIC(10,2)</span></div>
+      <div class="field"><span class="field-name">alert_at_50</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">alert_at_80</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">alert_at_100</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">notify_webhook</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">notify_email</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">One budget per workspace. Thresholds trigger notifications</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+  Workspace ──┬── 1:N ──── User
+              ├── 1:N ──── ApiKey
+              ├── 1:N ──── LlmEvent    (via workspace_id)
+              ├── 1:N ──── AlertRule
+              ├── 1:N ──── Alert
+              └── 1:1 ──── CostBudget
+
+  User ──────── 1:N ──── AlertRule     (created_by)
+
+  ApiKey ────── 1:N ──── LlmEvent      (api_key_id)
+
+  AlertRule ─── 1:N ──── Alert         (rule_id)
+
+  Cardinality rules:
+  • A workspace contains many users, API keys, events, and alert rules
+  • Each LLM event belongs to one workspace and one API key
+  • Alert rules produce many alert instances (firing/resolved)
+  • One cost budget per workspace (enforced by UNIQUE constraint)
+  • Deleting a workspace cascades to all child entities</div>
+
+<h3>Key Design Decisions</h3>
+<p><strong>TimescaleDB hypertable for LlmEvent:</strong> The <code>llm_events</code> table is converted to a TimescaleDB hypertable partitioned by <code>timestamp</code> with 1-day chunk intervals. This enables automatic chunk-based queries (the query planner skips irrelevant time ranges), native compression for old data, and continuous aggregates for pre-computed rollups. Without TimescaleDB, querying 500M events/day would require manual partitioning and materialized view management.</p>
+<p><strong>UUIDs as primary keys:</strong> Every entity uses UUID v4. For <code>LlmEvent</code>, the <code>event_id</code> is generated by the SDK client-side, which serves double duty as an idempotency key — a retry with the same <code>event_id</code> hits the UNIQUE constraint and is silently dropped. This eliminates duplicate events from at-least-once Kafka delivery.</p>
+<p><strong>Workspace-scoped everything:</strong> <code>workspace_id</code> appears on every entity as the tenant isolation key. It is also the <code>compress_segmentby</code> column for TimescaleDB compression, which means compressed chunks can be efficiently decompressed per-workspace for queries. Kafka topics are partitioned by <code>workspace_id</code> to guarantee ordering within a workspace.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 3 — API DESIGN                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<h3>Authentication</h3>
+<p><strong>SDK ingestion:</strong> API key-based. The SDK sends <code>Authorization: Bearer ww_&lt;key&gt;</code>. The Go API hashes the key with SHA-256 and looks up <code>api_keys.key_hash</code> to resolve the workspace. API keys are displayed once at creation; only the prefix (<code>ww_abc12345</code>) is stored for identification.</p>
+<p><strong>Dashboard access:</strong> JWT-based. <code>POST /v1/auth/login</code> returns a JWT token (24h expiry). Contains <code>sub</code> (user ID), <code>workspace_id</code>, <code>role</code>, <code>exp</code>.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/v1/auth/register</span> <span class="endpoint-desc">— Register user + workspace</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/v1/auth/login</span> <span class="endpoint-desc">— Login, get JWT</span></div>
+
+  <h4>Event Ingestion (SDK)</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/v1/events</span> <span class="endpoint-desc">— Batch ingest LLM events (API key auth)</span></div>
+
+  <h4>Analytics</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/analytics/summary?from=&amp;to=&amp;model=&amp;provider=</span> <span class="endpoint-desc">— Aggregated overview</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/analytics/timeseries?from=&amp;to=&amp;metric=&amp;granularity=</span> <span class="endpoint-desc">— Time-series data</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/analytics/models?from=&amp;to=</span> <span class="endpoint-desc">— Per-model breakdown</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/analytics/cost?from=&amp;to=&amp;group_by=</span> <span class="endpoint-desc">— Cost analytics</span></div>
+
+  <h4>Workspaces</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/workspaces/:id</span> <span class="endpoint-desc">— Workspace detail</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/v1/workspaces/:id</span> <span class="endpoint-desc">— Update workspace (admin)</span></div>
+
+  <h4>Users</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/workspaces/:id/users</span> <span class="endpoint-desc">— List workspace members</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/v1/workspaces/:id/users</span> <span class="endpoint-desc">— Invite user (admin)</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/v1/workspaces/:id/users/:userId</span> <span class="endpoint-desc">— Remove user (admin)</span></div>
+
+  <h4>API Keys</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/api-keys</span> <span class="endpoint-desc">— List keys (prefix only)</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/v1/api-keys</span> <span class="endpoint-desc">— Create key (returns full key once)</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/v1/api-keys/:id</span> <span class="endpoint-desc">— Revoke key</span></div>
+
+  <h4>Alert Rules</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/alert-rules</span> <span class="endpoint-desc">— List rules</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/v1/alert-rules</span> <span class="endpoint-desc">— Create rule</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/v1/alert-rules/:id</span> <span class="endpoint-desc">— Update rule</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/v1/alert-rules/:id</span> <span class="endpoint-desc">— Delete rule</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/alerts?status=&amp;from=&amp;to=</span> <span class="endpoint-desc">— Alert history</span></div>
+
+  <h4>Cost Budgets</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/v1/cost-budgets</span> <span class="endpoint-desc">— Get workspace budget</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/v1/cost-budgets</span> <span class="endpoint-desc">— Set/update budget</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 4 — HIGH-LEVEL DESIGN                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 680" style="width: 100%; max-width: 880px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .box { rx: 8; ry: 8; stroke-width: 2; }
+    .client-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .proxy-box { fill: var(--tag-bg); stroke: var(--border); }
+    .api-box { fill: var(--accent-soft); stroke: var(--accent); }
+    .svc-box { fill: var(--bg-raised); stroke: var(--border); }
+    .store-box { fill: var(--bg-raised); stroke: var(--accent); stroke-dasharray: 6 3; }
+    .worker-box { fill: var(--tag-bg); stroke: var(--border); stroke-dasharray: 6 3; }
+    .label { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; }
+    .label-bold { font-family: 'Inter', system-ui, sans-serif; font-size: 13px; fill: var(--fg); text-anchor: middle; font-weight: 700; }
+    .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-data { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); stroke-dasharray: 6 3; }
+    .section-label { font-family: 'Inter', system-ui, sans-serif; font-size: 11px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+    .section-line { stroke: var(--border-light); stroke-width: 1; stroke-dasharray: 4 4; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--fg-muted)" stroke-width="1.5"/>
+    </marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/>
+    </marker>
+  </defs>
+
+  <!-- Section labels -->
+  <text x="20" y="30" class="section-label">Client Tier</text>
+  <line x1="110" y1="26" x2="860" y2="26" class="section-line"/>
+
+  <text x="20" y="140" class="section-label">Edge / Proxy</text>
+  <line x1="120" y1="136" x2="860" y2="136" class="section-line"/>
+
+  <text x="20" y="250" class="section-label">Application</text>
+  <line x1="115" y1="246" x2="860" y2="246" class="section-line"/>
+
+  <text x="20" y="420" class="section-label">Message Queue</text>
+  <line x1="130" y1="416" x2="860" y2="416" class="section-line"/>
+
+  <text x="20" y="510" class="section-label">Data Stores</text>
+  <line x1="115" y1="506" x2="860" y2="506" class="section-line"/>
+
+  <text x="20" y="620" class="section-label">Background</text>
+  <line x1="115" y1="616" x2="860" y2="616" class="section-line"/>
+
+  <!-- Client Tier -->
+  <rect x="100" y="44" width="200" height="52" class="box client-box"/>
+  <text x="200" y="66" class="label-bold">React Dashboard</text>
+  <text x="200" y="82" class="label-sm">Vite + TanStack Query</text>
+
+  <rect x="560" y="44" width="200" height="52" class="box client-box"/>
+  <text x="660" y="66" class="label-bold">SDK Clients</text>
+  <text x="660" y="82" class="label-sm">Python · Node.js · Go</text>
+
+  <!-- Edge / Proxy -->
+  <rect x="320" y="150" width="240" height="60" class="box proxy-box"/>
+  <text x="440" y="172" class="label-bold">Nginx</text>
+  <text x="440" y="188" class="label-xs">Reverse proxy · Rate limiting · Static files</text>
+  <text x="440" y="202" class="label-sm">:80</text>
+
+  <!-- Arrows: Clients → Nginx -->
+  <line x1="200" y1="96" x2="380" y2="148" class="arrow"/>
+  <line x1="660" y1="96" x2="500" y2="148" class="arrow"/>
+
+  <!-- Application Tier: Go API Server -->
+  <rect x="260" y="262" width="360" height="52" class="box api-box"/>
+  <text x="440" y="284" class="label-bold">Go API Server (chi)</text>
+  <text x="440" y="300" class="label-sm">:8080</text>
+
+  <!-- Arrow: Nginx → API -->
+  <line x1="440" y1="210" x2="440" y2="260" class="arrow"/>
+  <text x="470" y="238" class="label-xs">/v1/*</text>
+
+  <!-- Middleware chain -->
+  <rect x="200" y="328" width="110" height="36" class="box svc-box"/>
+  <text x="255" y="350" class="label-sm">Rate Limiter</text>
+
+  <rect x="325" y="328" width="110" height="36" class="box svc-box"/>
+  <text x="380" y="350" class="label-sm">Auth (JWT/Key)</text>
+
+  <rect x="450" y="328" width="110" height="36" class="box svc-box"/>
+  <text x="505" y="350" class="label-sm">Handlers</text>
+
+  <!-- Arrows between middleware -->
+  <line x1="310" y1="346" x2="323" y2="346" class="arrow"/>
+  <line x1="435" y1="346" x2="448" y2="346" class="arrow"/>
+
+  <!-- Arrow: API → middleware -->
+  <line x1="440" y1="314" x2="440" y2="326" class="arrow"/>
+
+  <!-- Service boxes row -->
+  <rect x="80" y="380" width="120" height="32" class="box svc-box"/>
+  <text x="140" y="400" class="label-sm">Ingest Svc</text>
+
+  <rect x="220" y="380" width="120" height="32" class="box svc-box"/>
+  <text x="280" y="400" class="label-sm">Analytics Svc</text>
+
+  <rect x="360" y="380" width="120" height="32" class="box svc-box"/>
+  <text x="420" y="400" class="label-sm">Alert Svc</text>
+
+  <rect x="500" y="380" width="100" height="32" class="box svc-box"/>
+  <text x="550" y="400" class="label-sm">Auth Svc</text>
+
+  <rect x="620" y="380" width="120" height="32" class="box svc-box"/>
+  <text x="680" y="400" class="label-sm">Cost Svc</text>
+
+  <!-- Message Queue -->
+  <rect x="250" y="430" width="380" height="50" class="box store-box"/>
+  <text x="440" y="452" class="label-bold">Kafka</text>
+  <text x="440" y="468" class="label-xs">Topic: llm-events · Partitioned by workspace_id</text>
+
+  <!-- Arrow: Ingest Svc → Kafka -->
+  <line x1="140" y1="412" x2="300" y2="428" class="arrow-data"/>
+
+  <!-- Data Stores -->
+  <rect x="80" y="520" width="260" height="70" class="box store-box"/>
+  <text x="210" y="546" class="label-bold">TimescaleDB</text>
+  <text x="210" y="562" class="label-xs">Hypertables · Continuous aggregates · Compression</text>
+  <text x="210" y="578" class="label-sm">:5432</text>
+
+  <rect x="540" y="520" width="260" height="70" class="box store-box"/>
+  <text x="670" y="546" class="label-bold">Redis</text>
+  <text x="670" y="562" class="label-xs">Dashboard cache · Rate limit counters</text>
+  <text x="670" y="578" class="label-sm">:6379</text>
+
+  <!-- Arrows: Services → Stores -->
+  <line x1="280" y1="412" x2="250" y2="518" class="arrow"/>
+  <line x1="420" y1="412" x2="280" y2="518" class="arrow"/>
+  <line x1="680" y1="412" x2="250" y2="518" class="arrow"/>
+
+  <!-- Rate limiter → Redis -->
+  <path d="M255,364 L255,380 Q255,400 400,480 L670,518" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Analytics svc → Redis cache -->
+  <path d="M340,396 Q380,396 670,518" class="arrow" style="stroke-dasharray: 4 3;"/>
+
+  <!-- Background Workers -->
+  <rect x="80" y="632" width="280" height="48" class="box worker-box"/>
+  <text x="220" y="652" class="label-bold">Go Consumer (Kafka → TimescaleDB)</text>
+  <text x="220" y="668" class="label-xs">Batch INSERT via COPY protocol · Dedup on event_id</text>
+
+  <rect x="500" y="632" width="280" height="48" class="box worker-box"/>
+  <text x="640" y="652" class="label-bold">Alert Evaluator (Go worker)</text>
+  <text x="640" y="668" class="label-xs">Queries continuous aggregates · Sends notifications</text>
+
+  <!-- Arrow: Kafka → Consumer -->
+  <path d="M350,480 L220,630" class="arrow-data"/>
+  <text x="260" y="560" class="label-xs">consume</text>
+
+  <!-- Arrow: Consumer → TimescaleDB -->
+  <path d="M220,632 L220,590" class="arrow-data"/>
+  <text x="250" y="615" class="label-xs">COPY</text>
+
+  <!-- Arrow: Alert Evaluator → TimescaleDB -->
+  <path d="M570,632 L310,590" class="arrow-data"/>
+  <text x="460" y="606" class="label-xs">query aggregates</text>
+</svg>
+</div>
+
+<h3>Request Flow</h3>
+<p><strong>Write path</strong> (SDK event ingestion): SDK batches events → <code>POST /v1/events</code> → Nginx passes through → Go API validates API key (SHA-256 hash lookup) → rate limiter checks per-workspace and per-key limits → Ingest service validates events and publishes to Kafka topic <code>llm-events</code> (partitioned by workspace_id) → returns 202 Accepted. Asynchronously, the Go consumer reads from Kafka, deduplicates via <code>event_id</code>, calculates <code>cost_usd</code> from model pricing tables, and batch-INSERTs into TimescaleDB using the COPY protocol.</p>
+<p><strong>Read path</strong> (dashboard queries): Browser → Nginx checks cache → cache MISS forwards to Go API → auth middleware validates JWT → Analytics service checks Redis cache → cache MISS queries TimescaleDB continuous aggregates (pre-computed hourly/daily rollups) → response cached in Redis (30s TTL for real-time, 5 min for daily), returned to browser.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, static file server, response cache</td><td>Absorbs repeated dashboard reads, serves React build, terminates TLS</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>Business logic, auth, rate limiting, HTTP handlers</td><td>Stateless — horizontally scalable; handles both SDK ingestion and dashboard API</td></tr>
+    <tr><td><strong>Kafka</strong></td><td>Event ingestion buffer between API and TimescaleDB</td><td>Absorbs burst traffic, provides replay capability, decouples ingestion from storage</td></tr>
+    <tr><td><strong>Go Consumer</strong></td><td>Kafka consumer → TimescaleDB writer</td><td>Batch COPY protocol for maximum write throughput; separate from API for isolation</td></tr>
+    <tr><td><strong>TimescaleDB</strong></td><td>Primary data store: hypertable, continuous aggregates, compression</td><td>Purpose-built for time-series; native rollups, chunk-based queries, transparent compression</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Dashboard cache, rate limit counters</td><td>Sub-millisecond reads for dashboard hot paths; natural fit for sliding window counters</td></tr>
+    <tr><td><strong>Alert Evaluator</strong></td><td>Background worker: queries aggregates, fires notifications</td><td>Decoupled from API; runs on its own schedule without blocking request handlers</td></tr>
+    <tr><td><strong>React Dashboard</strong></td><td>Client UI: analytics charts, alert management, cost tracking</td><td>TanStack Query manages server-state caching; Recharts for time-series visualization</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  PER-REQUIREMENT COMPONENT VIEWS                                -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h3 id="hld-ingestion">4.1 Event Ingestion — Component View (Write Path)</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 260" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <style>
+    .h-box { rx: 8; ry: 8; stroke-width: 2; }
+    .h-active { fill: var(--accent-soft); stroke: var(--accent); }
+    .h-dim { fill: var(--tag-bg); stroke: var(--border); opacity: 0.35; }
+    .h-label { font-family: 'Inter', system-ui, sans-serif; font-size: 12px; fill: var(--fg); text-anchor: middle; font-weight: 600; }
+    .h-sub { font-family: 'Inter', system-ui, sans-serif; font-size: 10px; fill: var(--fg-muted); text-anchor: middle; }
+    .h-arr { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#ah-s); }
+    .h-arr-dim { stroke: var(--border); stroke-width: 1.5; fill: none; marker-end: url(#ah-d); stroke-dasharray: 5 3; }
+  </style>
+  <defs>
+    <marker id="ah-s" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-d" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Active path: SDK → Nginx → Go API → Kafka → Consumer → TimescaleDB -->
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">SDK Client</text>
+  <text x="80" y="52" class="h-sub">batch 100 events</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="100" height="44" class="h-box h-active"/>
+  <text x="220" y="38" class="h-label">Nginx</text>
+  <text x="220" y="52" class="h-sub">pass-through</text>
+
+  <line x1="270" y1="42" x2="298" y2="42" class="h-arr"/>
+
+  <rect x="300" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="38" class="h-label">Go API</text>
+  <text x="365" y="52" class="h-sub">validate + publish</text>
+
+  <line x1="430" y1="42" x2="458" y2="42" class="h-arr"/>
+
+  <rect x="460" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="515" y="38" class="h-label">Kafka</text>
+  <text x="515" y="52" class="h-sub">llm-events topic</text>
+
+  <!-- Async path: Kafka → Consumer → TimescaleDB -->
+  <rect x="460" y="110" width="130" height="44" class="h-box h-active"/>
+  <text x="525" y="128" class="h-label">Go Consumer</text>
+  <text x="525" y="142" class="h-sub">batch COPY</text>
+
+  <line x1="515" y1="64" x2="515" y2="108" class="h-arr-dim"/>
+  <text x="545" y="88" class="h-sub">consume</text>
+
+  <rect x="460" y="200" width="140" height="44" class="h-box h-active"/>
+  <text x="530" y="218" class="h-label">TimescaleDB</text>
+  <text x="530" y="232" class="h-sub">hypertable INSERT</text>
+
+  <line x1="525" y1="154" x2="525" y2="198" class="h-arr-dim"/>
+  <text x="555" y="178" class="h-sub">COPY</text>
+
+  <!-- Redis for rate limiting -->
+  <rect x="300" y="110" width="130" height="44" class="h-box h-active"/>
+  <text x="365" y="128" class="h-label">Redis</text>
+  <text x="365" y="142" class="h-sub">rate limit check</text>
+
+  <line x1="365" y1="64" x2="365" y2="108" class="h-arr-dim"/>
+  <text x="395" y="88" class="h-sub">check limit</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> The SDK batches events locally (up to 100 events or 5-second flush interval) and POSTs them to <code>/v1/events</code>. Nginx passes the request through (no caching for POST). The Go API validates the API key via SHA-256 hash lookup, checks per-workspace and per-key rate limits in Redis, then publishes each event to the Kafka <code>llm-events</code> topic (partitioned by <code>workspace_id</code>). The API returns 202 Accepted immediately — the event has not yet reached TimescaleDB. Asynchronously, the Go consumer reads from Kafka in batches of 1,000, deduplicates by <code>event_id</code>, calculates <code>cost_usd</code>, and batch-INSERTs via the PostgreSQL COPY protocol for maximum throughput.</p>
+
+<h3 id="hld-analytics">4.2 Analytics Dashboard — Component View (Read Path)</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-b" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React Dashboard</text>
+  <text x="80" y="52" class="h-sub">charts + filters</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="225" y="38" class="h-label">Nginx</text>
+  <text x="225" y="52" class="h-sub">30s cache</text>
+
+  <line x1="280" y1="42" x2="308" y2="42" class="h-arr"/>
+
+  <rect x="310" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="375" y="38" class="h-label">Go API</text>
+  <text x="375" y="52" class="h-sub">analytics handler</text>
+
+  <line x1="440" y1="42" x2="468" y2="42" class="h-arr"/>
+
+  <rect x="470" y="20" width="110" height="44" class="h-box h-active"/>
+  <text x="525" y="38" class="h-label">Redis</text>
+  <text x="525" y="52" class="h-sub">analytics:{hash} 30s</text>
+
+  <line x1="580" y1="42" x2="608" y2="42" class="h-arr"/>
+
+  <rect x="610" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="675" y="38" class="h-label">TimescaleDB</text>
+  <text x="675" y="52" class="h-sub">continuous agg</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Dashboard requests flow through two cache layers: Nginx (30s for real-time views) and Redis (30s–5 min TTL depending on granularity). On cache miss, the Go API queries TimescaleDB continuous aggregates — pre-computed hourly and daily rollups that avoid scanning the raw hypertable. The continuous aggregates are automatically refreshed by TimescaleDB's background policy, so dashboard data is always within one refresh interval of real-time. Kafka and the consumer are not involved in the read path.</p>
+
+<h3 id="hld-alerting">4.3 Alerting — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 190" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-r" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+    <marker id="ah-r2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--border)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <!-- Alert evaluation path -->
+  <rect x="20" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="90" y="38" class="h-label">Alert Evaluator</text>
+  <text x="90" y="52" class="h-sub">cron: every 1m</text>
+
+  <line x1="160" y1="42" x2="188" y2="42" class="h-arr"/>
+
+  <rect x="190" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="260" y="38" class="h-label">TimescaleDB</text>
+  <text x="260" y="52" class="h-sub">query aggregates</text>
+
+  <line x1="330" y1="42" x2="358" y2="42" class="h-arr"/>
+
+  <rect x="360" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="425" y="38" class="h-label">Rule Engine</text>
+  <text x="425" y="52" class="h-sub">threshold check</text>
+
+  <!-- Notification paths -->
+  <line x1="490" y1="42" x2="518" y2="42" class="h-arr"/>
+
+  <rect x="520" y="10" width="120" height="28" class="h-box h-active"/>
+  <text x="580" y="29" class="h-label">Webhook</text>
+
+  <rect x="520" y="46" width="120" height="28" class="h-box h-active"/>
+  <text x="580" y="65" class="h-label">Email</text>
+
+  <!-- Alert record write -->
+  <rect x="360" y="110" width="130" height="44" class="h-box h-active"/>
+  <text x="425" y="128" class="h-label">TimescaleDB</text>
+  <text x="425" y="142" class="h-sub">INSERT alert</text>
+
+  <line x1="425" y1="64" x2="425" y2="108" class="h-arr-dim"/>
+  <text x="455" y="88" class="h-sub">persist</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> The Alert Evaluator is a standalone Go worker running on a 1-minute tick. On each tick, it loads all active alert rules from TimescaleDB, queries the relevant continuous aggregates for each rule's metric and evaluation window, and compares the result against the threshold. If a rule fires (metric crosses threshold), the evaluator INSERTs an alert record with status <code>firing</code> and sends notifications via webhook (Slack, PagerDuty) and/or email. When a previously firing alert's metric returns to normal, the evaluator updates the alert to <code>resolved</code>. The API server and Kafka are not involved.</p>
+
+<h3 id="hld-auth">4.4 Authentication — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1rem 0;">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 100" style="width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto;">
+  <defs>
+    <marker id="ah-a" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="none" stroke="var(--accent)" stroke-width="1.5"/></marker>
+  </defs>
+
+  <rect x="20" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="80" y="38" class="h-label">React</text>
+  <text x="80" y="52" class="h-sub">login / register</text>
+
+  <line x1="140" y1="42" x2="168" y2="42" class="h-arr"/>
+
+  <rect x="170" y="20" width="130" height="44" class="h-box h-active"/>
+  <text x="235" y="38" class="h-label">Go API</text>
+  <text x="235" y="52" class="h-sub">service/auth.go</text>
+
+  <line x1="300" y1="42" x2="328" y2="42" class="h-arr"/>
+
+  <rect x="330" y="20" width="140" height="44" class="h-box h-active"/>
+  <text x="400" y="38" class="h-label">TimescaleDB</text>
+  <text x="400" y="52" class="h-sub">users table</text>
+
+  <line x1="470" y1="42" x2="498" y2="42" class="h-arr"/>
+
+  <rect x="500" y="20" width="120" height="44" class="h-box h-active"/>
+  <text x="560" y="38" class="h-label">Redis</text>
+  <text x="560" y="52" class="h-sub">rate limit counters</text>
+
+  <!-- JWT flow back -->
+  <path d="M235,64 Q235,80 150,80 L80,64" class="h-arr-dim"/>
+  <text x="160" y="90" class="h-sub">JWT token (24h) stored in localStorage</text>
+</svg>
+</div>
+
+<p><b>Active components:</b> Registration creates a workspace and user in one transaction, hashes the password with bcrypt, and returns a JWT. Login queries TimescaleDB by email, verifies the bcrypt hash, and generates a JWT (24h expiry) containing <code>sub</code>, <code>workspace_id</code>, and <code>role</code>. The JWT is returned to React, which stores it in <code>localStorage</code> and injects it into every subsequent dashboard request. For SDK ingestion, the API key path bypasses JWT entirely — the Go API hashes the submitted key with SHA-256 and looks up <code>api_keys.key_hash</code> to resolve the workspace. Redis is used only for rate limiting auth requests by IP.</p>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 5 — FR DEEP DIVES                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. FR Deep Dives</h2>
+
+<p>Each deep dive follows one functional requirement end-to-end — from the client through the Go API, Kafka, and down to TimescaleDB. This shows how every service in the high-level design works together to fulfill each requirement, and how non-functional requirements are met along the way.</p>
+
+<div class="deep-dive-intro">
+  <a href="#dd-ingestion" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Event Ingestion Pipeline</span><br><span class="dd-desc">SDK → API → Kafka → Consumer → TimescaleDB hypertable</span></span>
+  </a>
+  <a href="#dd-analytics" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Analytics Dashboard</span><br><span class="dd-desc">Continuous aggregates, time-series queries, Redis caching</span></span>
+  </a>
+  <a href="#dd-cost" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Cost Tracking &amp; Budgets</span><br><span class="dd-desc">Per-model pricing, budget alerts, spending projections</span></span>
+  </a>
+  <a href="#dd-alerting" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Alerting Engine</span><br><span class="dd-desc">Rule evaluation, threshold/anomaly detection, webhook notifications</span></span>
+  </a>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.1 EVENT INGESTION PIPELINE                                    -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-ingestion">5.1 Event Ingestion Pipeline</h3>
+
+<p>Event ingestion is the write-heavy core of the platform. The SDK instruments LLM API calls in the developer's application, batches telemetry events locally, and sends them to the WorkWeave API. From there, events flow through Kafka into TimescaleDB's hypertable, where they become queryable by the analytics dashboard and alerting engine.</p>
+
+<h4>How It Works — SDK Batching</h4>
+
+<p>The SDK wraps the developer's LLM client (OpenAI, Anthropic, etc.) and captures telemetry automatically. Events are buffered in memory and flushed when either condition is met: 100 events accumulated, or 5 seconds since the last flush. This amortizes HTTP overhead — a single <code>POST /v1/events</code> carries a batch of events, not one event per request.</p>
+
+<pre>
+# Python SDK usage
+from workweave import WorkWeave
+
+ww = WorkWeave(api_key="ww_abc12345...")
+client = ww.wrap(openai.OpenAI())
+
+# Every call is automatically instrumented
+response = client.chat.completions.create(
+    model="gpt-4",
+    messages=[{"role": "user", "content": "Hello"}]
+)
+# SDK captures: model, tokens, latency, cost, status → batched → POST /v1/events</pre>
+
+<h4>How It Works — API Validation &amp; Kafka Publish</h4>
+
+<p>When the batch arrives at <code>POST /v1/events</code>, the Go API:</p>
+
+<ol>
+  <li><b>Authenticates</b> — Hashes the API key with SHA-256 and looks up <code>api_keys.key_hash</code> in TimescaleDB (cached in Redis for 5 minutes). Resolves the <code>workspace_id</code>.</li>
+  <li><b>Rate limits</b> — Checks per-workspace (10K events/min) and per-API-key (1K events/min) sliding window counters in Redis.</li>
+  <li><b>Validates</b> — Each event must have: <code>event_id</code> (UUID), <code>timestamp</code>, <code>model</code>, <code>provider</code>, token counts (non-negative), <code>latency_ms</code> (non-negative), <code>status</code> (success/error/timeout).</li>
+  <li><b>Publishes</b> — Each valid event is published to the Kafka <code>llm-events</code> topic with <code>workspace_id</code> as the partition key. This ensures all events for a workspace land on the same partition, maintaining order within a workspace.</li>
+  <li><b>Responds 202 Accepted</b> — The API returns immediately after Kafka acknowledges the write. Events have not yet reached TimescaleDB.</li>
+</ol>
+
+<h4>How It Works — Kafka Consumer &amp; TimescaleDB Write</h4>
+
+<p>A standalone Go consumer process reads from Kafka and writes to TimescaleDB. It is isolated from the API server so ingestion load doesn't affect dashboard query latency.</p>
+
+<pre>
+func (c *Consumer) processBatch(messages []kafka.Message) error {
+    events := make([]LlmEvent, 0, len(messages))
+    for _, msg := range messages {
+        var event LlmEvent
+        if err := json.Unmarshal(msg.Value, &amp;event); err != nil {
+            continue // skip malformed; log error
+        }
+        event.CostUSD = c.pricing.Calculate(event.Model, event.PromptTokens, event.CompletionTokens)
+        events = append(events, event)
+    }
+    return c.repo.BulkInsert(ctx, events) // COPY protocol
+}</pre>
+
+<p>The consumer reads in batches of 1,000 messages, calculates <code>cost_usd</code> from the model pricing table, and batch-INSERTs via the PostgreSQL <code>COPY</code> protocol — the fastest way to load data into PostgreSQL/TimescaleDB. The <code>COPY</code> protocol bypasses the SQL parser and writes directly to the table's storage layer.</p>
+
+<h4>How It Uses the Database — TimescaleDB Hypertable</h4>
+
+<pre>
+<strong>-- LLM Events hypertable</strong>
+CREATE TABLE llm_events (
+    event_id          UUID NOT NULL,
+    timestamp         TIMESTAMPTZ NOT NULL,
+    workspace_id      UUID NOT NULL REFERENCES workspaces(id),
+    api_key_id        UUID NOT NULL REFERENCES api_keys(id),
+    model             VARCHAR(100) NOT NULL,
+    provider          VARCHAR(50) NOT NULL,
+    prompt_tokens     INTEGER NOT NULL DEFAULT 0,
+    completion_tokens INTEGER NOT NULL DEFAULT 0,
+    total_tokens      INTEGER NOT NULL DEFAULT 0,
+    latency_ms        INTEGER NOT NULL DEFAULT 0,
+    cost_usd          NUMERIC(12,6) NOT NULL DEFAULT 0,
+    status            VARCHAR(20) NOT NULL DEFAULT 'success',
+    metadata          JSONB,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (event_id, timestamp)
+);
+
+<strong>-- Convert to TimescaleDB hypertable with 1-day chunks</strong>
+SELECT create_hypertable('llm_events', 'timestamp',
+    chunk_time_interval => INTERVAL '1 day'
+);
+
+<strong>-- Indexes for common query patterns</strong>
+CREATE INDEX idx_llm_events_workspace_model
+    ON llm_events (workspace_id, model, timestamp DESC);
+CREATE INDEX idx_llm_events_workspace_status
+    ON llm_events (workspace_id, status, timestamp DESC);
+CREATE INDEX idx_llm_events_metadata
+    ON llm_events USING GIN (metadata);</pre>
+
+<ul>
+  <li><code>create_hypertable</code> — Converts the regular table into a TimescaleDB hypertable. Under the hood, TimescaleDB partitions data into chunks (one per day). Queries with a <code>WHERE timestamp</code> clause automatically skip irrelevant chunks (chunk exclusion), making time-range queries fast regardless of total data volume.</li>
+  <li><code>UNIQUE (event_id, timestamp)</code> — The deduplication key. TimescaleDB requires the partition column (<code>timestamp</code>) in UNIQUE constraints. If the consumer retries a Kafka message (at-least-once delivery), the UNIQUE constraint silently rejects the duplicate via <code>ON CONFLICT DO NOTHING</code>.</li>
+  <li><code>workspace_id, model, timestamp DESC</code> index — Covers the most common dashboard queries: "token usage by model in the last 24 hours for workspace X."</li>
+  <li><code>GIN (metadata)</code> — Enables JSONB queries for filtering by custom tags the developer includes in event metadata.</li>
+</ul>
+
+<h4>Idempotent Writes — Deduplication</h4>
+
+<pre>
+// repository/timescaledb/event.go — COPY with ON CONFLICT
+func (r *EventRepo) BulkInsert(ctx context.Context, events []LlmEvent) error {
+    _, err := r.pool.CopyFrom(ctx,
+        pgx.Identifier{"llm_events"},
+        columns,
+        &amp;eventSource{events: events},
+    )
+    return err
+}
+// For dedup, the consumer uses a staging approach:
+// 1. COPY into a temp table (no constraints)
+// 2. INSERT INTO llm_events SELECT * FROM temp ON CONFLICT (event_id, timestamp) DO NOTHING
+// 3. DROP temp table</pre>
+
+<p>The two-step staging approach combines COPY's speed with ON CONFLICT's deduplication. COPY itself doesn't support ON CONFLICT, so events are first loaded into an unlogged temp table, then moved to the hypertable with conflict handling. This achieves ~50K inserts/second on a single TimescaleDB node.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — SDK POST to Kafka ack completes in &lt; 100ms (p95). The API does not wait for TimescaleDB writes. Kafka absorbs burst traffic without backpressure reaching the SDK.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Kafka partitions scale horizontally. Adding consumer instances increases write throughput linearly. TimescaleDB's chunk-based storage handles data growth without manual partitioning.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Kafka consumer group offsets guarantee at-least-once delivery. UNIQUE constraint on <code>event_id</code> ensures exactly-once semantics at the storage layer. If the consumer crashes, it resumes from the last committed offset.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.2 ANALYTICS DASHBOARD                                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-analytics">5.2 Analytics Dashboard</h3>
+
+<p>The analytics dashboard is the primary read path. Developers and team leads view real-time charts of token usage, latency percentiles, error rates, and cost — with filters for model, provider, status, and custom time ranges. The key challenge is making these queries fast over hundreds of millions of raw events.</p>
+
+<h4>How It Works — Continuous Aggregates</h4>
+
+<p>Instead of querying the raw <code>llm_events</code> hypertable for every dashboard request, TimescaleDB's continuous aggregates pre-compute rollups in the background. These are materialized views that TimescaleDB automatically and incrementally refreshes — only new data is processed on each refresh, not the entire dataset.</p>
+
+<pre>
+<strong>-- Hourly rollup: the backbone of real-time dashboards</strong>
+CREATE MATERIALIZED VIEW hourly_stats
+WITH (timescaledb.continuous) AS
+SELECT
+    time_bucket('1 hour', timestamp)                    AS bucket,
+    workspace_id,
+    model,
+    COUNT(*)                                            AS event_count,
+    SUM(prompt_tokens)                                  AS total_prompt_tokens,
+    SUM(completion_tokens)                              AS total_completion_tokens,
+    SUM(total_tokens)                                   AS total_tokens,
+    SUM(cost_usd)                                       AS total_cost,
+    AVG(latency_ms)                                     AS avg_latency,
+    percentile_cont(0.50) WITHIN GROUP (ORDER BY latency_ms) AS p50_latency,
+    percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95_latency,
+    percentile_cont(0.99) WITHIN GROUP (ORDER BY latency_ms) AS p99_latency,
+    COUNT(*) FILTER (WHERE status = 'error')            AS error_count,
+    COUNT(*) FILTER (WHERE status = 'timeout')          AS timeout_count
+FROM llm_events
+GROUP BY bucket, workspace_id, model;
+
+<strong>-- Auto-refresh policy: refresh every 5 minutes, covering the last hour</strong>
+SELECT add_continuous_aggregate_policy('hourly_stats',
+    start_offset    => INTERVAL '1 hour',
+    end_offset      => INTERVAL '5 minutes',
+    schedule_interval => INTERVAL '5 minutes'
+);
+
+<strong>-- Daily rollup: aggregates from hourly for longer time ranges</strong>
+CREATE MATERIALIZED VIEW daily_stats
+WITH (timescaledb.continuous) AS
+SELECT
+    time_bucket('1 day', timestamp)                     AS bucket,
+    workspace_id,
+    model,
+    COUNT(*)                                            AS event_count,
+    SUM(prompt_tokens)                                  AS total_prompt_tokens,
+    SUM(completion_tokens)                              AS total_completion_tokens,
+    SUM(total_tokens)                                   AS total_tokens,
+    SUM(cost_usd)                                       AS total_cost,
+    AVG(latency_ms)                                     AS avg_latency,
+    percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95_latency,
+    COUNT(*) FILTER (WHERE status = 'error')            AS error_count
+FROM llm_events
+GROUP BY bucket, workspace_id, model;
+
+<strong>-- Auto-refresh policy: refresh every hour</strong>
+SELECT add_continuous_aggregate_policy('daily_stats',
+    start_offset    => INTERVAL '1 day',
+    end_offset      => INTERVAL '1 hour',
+    schedule_interval => INTERVAL '1 hour'
+);</pre>
+
+<ul>
+  <li><code>time_bucket('1 hour', timestamp)</code> — TimescaleDB's native bucketing function groups events into fixed-width time intervals. This is the aggregation dimension that makes time-series queries fast.</li>
+  <li><code>percentile_cont(0.95)</code> — Computes exact p95 latency per hour per model. Pre-computing this avoids scanning millions of raw events on every dashboard load.</li>
+  <li><code>COUNT(*) FILTER (WHERE status = 'error')</code> — PostgreSQL's conditional aggregation computes error counts alongside totals in a single pass.</li>
+  <li><code>add_continuous_aggregate_policy</code> — TimescaleDB's background worker refreshes the materialized view on the specified schedule. Only new/modified data is processed (incremental refresh), not the entire dataset. The <code>start_offset</code> and <code>end_offset</code> define the refresh window.</li>
+</ul>
+
+<h4>How the Dashboard Queries Work</h4>
+
+<p>The Go API's analytics handlers query continuous aggregates, not the raw hypertable. The query strategy depends on the requested time range:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Time Range</th><th>Source</th><th>Granularity</th><th>Typical Latency</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Last 1 hour</td><td><code>hourly_stats</code> + raw (last 5 min)</td><td>5 min buckets (re-bucketed)</td><td>~30ms</td></tr>
+    <tr><td>Last 6 hours</td><td><code>hourly_stats</code></td><td>Hourly</td><td>~15ms</td></tr>
+    <tr><td>Last 24 hours</td><td><code>hourly_stats</code></td><td>Hourly</td><td>~20ms</td></tr>
+    <tr><td>Last 7 days</td><td><code>daily_stats</code></td><td>Daily</td><td>~10ms</td></tr>
+    <tr><td>Last 30 days</td><td><code>daily_stats</code></td><td>Daily</td><td>~15ms</td></tr>
+    <tr><td>Custom range</td><td>Auto-select based on span</td><td>Adaptive</td><td>~20–80ms</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Example: Token Usage Time-Series</h4>
+
+<pre>
+// handler/analytics.go — time-series endpoint
+// GET /v1/analytics/timeseries?from=2024-01-01T00:00:00Z&amp;to=2024-01-02T00:00:00Z&amp;metric=tokens&amp;model=gpt-4
+
+// The Go handler selects the appropriate aggregate based on time range
+func (h *AnalyticsHandler) TimeSeries(w http.ResponseWriter, r *http.Request) {
+    params := parseTimeSeriesParams(r)
+    cacheKey := fmt.Sprintf("ts:%s:%s:%s:%s:%s",
+        params.WorkspaceID, params.From, params.To, params.Metric, params.Model)
+
+    if cached, err := h.cache.Get(ctx, cacheKey); err == nil {
+        json.NewEncoder(w).Encode(cached)
+        return
+    }
+
+    data, err := h.analytics.GetTimeSeries(ctx, params)
+    h.cache.Set(ctx, cacheKey, data, cacheTTL(params))
+    json.NewEncoder(w).Encode(data)
+}
+
+// service/analytics.go — query selection
+func (s *AnalyticsService) GetTimeSeries(ctx context.Context, p TimeSeriesParams) ([]DataPoint, error) {
+    span := p.To.Sub(p.From)
+    switch {
+    case span &lt;= 6*time.Hour:
+        return s.repo.QueryHourlyStats(ctx, p)
+    case span &lt;= 24*time.Hour:
+        return s.repo.QueryHourlyStats(ctx, p)
+    default:
+        return s.repo.QueryDailyStats(ctx, p)
+    }
+}</pre>
+
+<h4>Frontend — React Dashboard</h4>
+
+<p>The React dashboard uses Recharts for time-series visualization. TanStack Query manages data fetching with <code>staleTime: 30s</code> for real-time views and <code>staleTime: 5m</code> for daily aggregates. When filters change (model, time range), the query key updates and TanStack Query automatically refetches. The dashboard layout includes: a summary bar (total events, total cost, avg latency), a token usage chart (stacked area: prompt vs completion), a latency chart (p50/p95/p99 lines), an error rate chart, and a per-model cost breakdown.</p>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Dashboard queries return in &lt; 200ms (p95) by querying continuous aggregates instead of raw events. Redis caching adds a second layer, bringing most requests to &lt; 5ms.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Continuous aggregates scale with data: they're incrementally refreshed, so the cost of maintaining them is proportional to new data, not total data. A 90-day dashboard query scans 90 rows in <code>daily_stats</code>, not 500M × 90 raw events.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Data Integrity</b> — Continuous aggregates are materialized from the hypertable within TimescaleDB, eliminating dual-write consistency issues. The refresh policy ensures data is never more than one refresh interval stale.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.3 COST TRACKING & BUDGETS                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-cost">5.3 Cost Tracking &amp; Budgets</h3>
+
+<p>Cost tracking translates raw token counts into dollar amounts using per-model pricing tables, then aggregates costs at the workspace level for budget enforcement. This is a critical path for finance leads who need to monitor LLM spend and prevent overruns.</p>
+
+<h4>How It Works — Per-Model Cost Calculation</h4>
+
+<p>Cost is calculated at ingestion time by the Kafka consumer, not at query time. When the consumer processes an event, it looks up the model's pricing in an in-memory table:</p>
+
+<pre>
+// internal/pricing/pricing.go — model pricing table
+var ModelPricing = map[string]ModelPrice{
+    "gpt-4":            {PromptPer1K: 0.03, CompletionPer1K: 0.06},
+    "gpt-4-turbo":      {PromptPer1K: 0.01, CompletionPer1K: 0.03},
+    "gpt-3.5-turbo":    {PromptPer1K: 0.0005, CompletionPer1K: 0.0015},
+    "claude-3-opus":    {PromptPer1K: 0.015, CompletionPer1K: 0.075},
+    "claude-3-sonnet":  {PromptPer1K: 0.003, CompletionPer1K: 0.015},
+    "claude-3-haiku":   {PromptPer1K: 0.00025, CompletionPer1K: 0.00125},
+}
+
+func (p *Pricer) Calculate(model string, promptTokens, completionTokens int) float64 {
+    price, ok := ModelPricing[model]
+    if !ok {
+        return 0 // unknown model — cost tracked as zero, flagged in metadata
+    }
+    return float64(promptTokens)/1000*price.PromptPer1K +
+           float64(completionTokens)/1000*price.CompletionPer1K
+}</pre>
+
+<p>By computing <code>cost_usd</code> at write time, dashboard queries never need to join with a pricing table — the cost is already in the hypertable row and pre-aggregated in continuous aggregates.</p>
+
+<h4>How It Works — Budget Enforcement</h4>
+
+<p>Budget checks run on two paths:</p>
+
+<ol>
+  <li><b>Dashboard API</b> — When a user views the cost dashboard, the Go service queries the <code>daily_stats</code> continuous aggregate for the current month's total cost and compares it against the workspace's <code>CostBudget.monthly_limit_usd</code>. This provides an up-to-date budget progress bar.</li>
+  <li><b>Alert Evaluator</b> — The background worker checks cost budgets every 5 minutes. It queries the cumulative cost for the current month from <code>daily_stats</code> and fires budget alerts when spending crosses the configured thresholds (50%, 80%, 100%).</li>
+</ol>
+
+<pre>
+<strong>-- Current month cost per workspace (from continuous aggregate)</strong>
+SELECT
+    workspace_id,
+    SUM(total_cost) AS month_cost
+FROM daily_stats
+WHERE bucket >= date_trunc('month', NOW())
+GROUP BY workspace_id;</pre>
+
+<h4>How It Works — Spending Projections</h4>
+
+<p>The cost service calculates a projected month-end spend based on the trailing 7-day daily average:</p>
+
+<pre>
+<strong>-- Projected month-end cost</strong>
+SELECT
+    workspace_id,
+    SUM(total_cost) AS trailing_7d_cost,
+    SUM(total_cost) / 7 * DATE_PART('day',
+        date_trunc('month', NOW()) + INTERVAL '1 month' - date_trunc('month', NOW())
+    ) AS projected_month_cost
+FROM daily_stats
+WHERE bucket >= NOW() - INTERVAL '7 days'
+GROUP BY workspace_id;</pre>
+
+<p>The projection is exposed in the dashboard as a dashed line on the cost chart. If the projected cost exceeds the monthly budget, the UI highlights the overrun in red. The alert evaluator can also fire a "projected overrun" alert if the projected cost crosses 120% of the budget.</p>
+
+<h4>Cost Analytics API</h4>
+
+<pre>
+// GET /v1/analytics/cost?from=2024-01-01&amp;to=2024-01-31&amp;group_by=model
+// Response:
+{
+  "total_cost_usd": 1247.83,
+  "budget_limit_usd": 2000.00,
+  "budget_used_pct": 62.4,
+  "projected_month_end_usd": 1850.50,
+  "breakdown": [
+    {"model": "gpt-4",         "cost_usd": 892.50, "pct": 71.5},
+    {"model": "claude-3-opus", "cost_usd": 234.17, "pct": 18.8},
+    {"model": "gpt-3.5-turbo", "cost_usd": 121.16, "pct":  9.7}
+  ]
+}</pre>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Cost Tracking</b> — Cost is computed per-event at ingestion time and pre-aggregated in continuous aggregates. No runtime joins with pricing tables. Budget checks query a single pre-computed row per day.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Monthly cost queries read ~30 rows from <code>daily_stats</code> (one per day), not millions of raw events. Response time is &lt; 50ms.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Budget alerts are evaluated by the background worker independently of user activity. Even if no one views the dashboard, budget alerts still fire when thresholds are crossed.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5.4 ALERTING ENGINE                                             -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<div class="dd-section">
+<h3 id="dd-alerting">5.4 Alerting Engine</h3>
+
+<p>The alerting engine evaluates user-defined rules against continuous aggregates and fires notifications when thresholds are crossed. It supports both static threshold alerts (e.g., "p95 latency > 2000ms") and anomaly detection (e.g., "error rate deviates > 2 standard deviations from 7-day average").</p>
+
+<h4>How It Works — Rule Evaluation Loop</h4>
+
+<p>The Alert Evaluator is a standalone Go process that runs independently of the API server. It wakes up on a tick interval (default: every minute) and processes all active alert rules:</p>
+
+<pre>
+func (e *Evaluator) Run(ctx context.Context) {
+    ticker := time.NewTicker(1 * time.Minute)
+    defer ticker.Stop()
+    for {
+        select {
+        case &lt;-ticker.C:
+            rules, _ := e.ruleRepo.ListActive(ctx)
+            for _, rule := range rules {
+                if !rule.ShouldEvaluate(time.Now()) {
+                    continue // respect per-rule eval_interval
+                }
+                value, err := e.queryMetric(ctx, rule)
+                if err != nil {
+                    continue
+                }
+                e.evaluate(ctx, rule, value)
+            }
+        case &lt;-ctx.Done():
+            return
+        }
+    }
+}
+
+func (e *Evaluator) evaluate(ctx context.Context, rule AlertRule, value float64) {
+    firing := rule.Check(value) // operator comparison against threshold
+    existing, _ := e.alertRepo.GetActiveForRule(ctx, rule.ID)
+
+    if firing &amp;&amp; existing == nil {
+        alert := &amp;Alert{RuleID: rule.ID, Status: "firing", MetricValue: value, FiredAt: time.Now()}
+        e.alertRepo.Create(ctx, alert)
+        e.notify(ctx, rule, alert)
+    } else if !firing &amp;&amp; existing != nil {
+        existing.Status = "resolved"
+        existing.ResolvedAt = timePtr(time.Now())
+        e.alertRepo.Update(ctx, existing)
+        e.notify(ctx, rule, existing) // "resolved" notification
+    }
+}</pre>
+
+<h4>How It Queries Metrics</h4>
+
+<p>Each metric type maps to a specific query against the continuous aggregates:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Metric</th><th>Source</th><th>Query</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>latency_p95</code></td><td><code>hourly_stats</code></td><td><code>SELECT p95_latency FROM hourly_stats WHERE workspace_id = ? AND model = ? AND bucket >= NOW() - eval_window</code></td></tr>
+    <tr><td><code>error_rate</code></td><td><code>hourly_stats</code></td><td><code>SELECT SUM(error_count)::float / NULLIF(SUM(event_count), 0) * 100</code></td></tr>
+    <tr><td><code>cost_per_hour</code></td><td><code>hourly_stats</code></td><td><code>SELECT AVG(total_cost) FROM hourly_stats WHERE bucket >= NOW() - eval_window</code></td></tr>
+    <tr><td><code>token_usage</code></td><td><code>hourly_stats</code></td><td><code>SELECT SUM(total_tokens) FROM hourly_stats WHERE bucket >= NOW() - eval_window</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Anomaly Detection</h4>
+
+<p>For anomaly-type rules, the evaluator compares the current metric value against its 7-day rolling statistics:</p>
+
+<pre>
+<strong>-- Anomaly detection: is the current error rate abnormal?</strong>
+WITH rolling AS (
+    SELECT
+        AVG(error_count::float / NULLIF(event_count, 0)) AS mean_error_rate,
+        STDDEV(error_count::float / NULLIF(event_count, 0)) AS stddev_error_rate
+    FROM hourly_stats
+    WHERE workspace_id = $1
+      AND model = COALESCE($2, model)
+      AND bucket >= NOW() - INTERVAL '7 days'
+),
+current_val AS (
+    SELECT error_count::float / NULLIF(event_count, 0) AS current_error_rate
+    FROM hourly_stats
+    WHERE workspace_id = $1
+      AND model = COALESCE($2, model)
+      AND bucket >= NOW() - INTERVAL '1 hour'
+    ORDER BY bucket DESC
+    LIMIT 1
+)
+SELECT
+    current_error_rate,
+    mean_error_rate,
+    stddev_error_rate,
+    ABS(current_error_rate - mean_error_rate) / NULLIF(stddev_error_rate, 0) AS z_score
+FROM rolling, current_val;</pre>
+
+<p>If the z-score exceeds 2.0 (configurable per rule), the alert fires. This catches gradual degradations that wouldn't trip a static threshold — for example, a model's latency slowly increasing over days.</p>
+
+<h4>Notifications</h4>
+
+<p>When an alert fires or resolves, the evaluator sends notifications via the channels configured on the alert rule:</p>
+
+<ul>
+  <li><b>Webhook</b> — Sends a JSON payload to the configured URL (Slack incoming webhook, PagerDuty Events API). The payload includes: rule name, metric value, threshold, status (firing/resolved), workspace, and timestamp.</li>
+  <li><b>Email</b> — Sends a formatted email via SMTP. Includes the same information as the webhook plus a link to the WorkWeave dashboard filtered to the relevant time range.</li>
+</ul>
+
+<div class="fulfills">
+  <strong>Non-functional requirements met</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Alerting</b> — Supports threshold alerts and anomaly detection. Rules evaluated against continuous aggregates — no raw event scanning. Alert history with firing/resolved lifecycle.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — The evaluator runs independently of the API server. If the API is under heavy load, alert evaluation continues unaffected. Missed ticks are logged but don't cause data loss — the next tick evaluates the full window.</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Each rule evaluation is a single query against a continuous aggregate with at most ~168 rows (7 days × 24 hours). Total evaluation loop for 1,000 rules completes in &lt; 5 seconds.</li>
+  </ul>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 6 — NON-FUNCTIONAL REQUIREMENT DEEP DIVES              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<p>Section 5 showed how each functional requirement flows through the system. This section flips the perspective: each non-functional requirement is examined across <em>all</em> services, showing how the full stack collaborates to meet performance, rate limiting, scalability, and reliability targets.</p>
+
+<div class="deep-dive-intro">
+  <a href="#nfr-performance" class="dd-link">
+    <span class="dd-num">6.1</span>
+    <span><span class="dd-title">Performance</span><br><span class="dd-desc">Continuous aggregates, Redis caching, and latency budgets per endpoint</span></span>
+  </a>
+  <a href="#nfr-rate-limiting" class="dd-link">
+    <span class="dd-num">6.2</span>
+    <span><span class="dd-title">Rate Limiting</span><br><span class="dd-desc">Per-workspace, per-API-key, and per-user sliding window counters</span></span>
+  </a>
+  <a href="#nfr-scalability" class="dd-link">
+    <span class="dd-num">6.3</span>
+    <span><span class="dd-title">Scalability</span><br><span class="dd-desc">Kafka partitions, TimescaleDB compression, chunk-based retention</span></span>
+  </a>
+  <a href="#nfr-reliability" class="dd-link">
+    <span class="dd-num">6.4</span>
+    <span><span class="dd-title">Reliability &amp; Data Integrity</span><br><span class="dd-desc">At-least-once delivery, idempotent writes, graceful degradation</span></span>
+  </a>
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.1 PERFORMANCE                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<p>The performance targets span two distinct paths: event ingestion (&lt; 100ms p95) and dashboard queries (&lt; 200ms p95). The ingestion path is optimized for throughput (Kafka buffering, batch COPY writes). The read path is optimized for latency (continuous aggregates, Redis caching).</p>
+
+<h4>Latency Budget per Endpoint</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Target (p95)</th><th>Nginx Cache</th><th>Redis Cache</th><th>Database</th><th>Typical Actual</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>POST /v1/events</code></td><td>&lt; 100ms</td><td>No cache (POST)</td><td>Rate limit check ~0.5ms</td><td>Kafka ack ~10ms</td><td>~30ms (API key lookup cached)</td></tr>
+    <tr><td><code>GET /v1/analytics/summary</code></td><td>&lt; 200ms</td><td>30s</td><td>30s — serves ~80% of reads</td><td>Continuous aggregate ~20ms</td><td>~3ms cached, ~40ms uncached</td></tr>
+    <tr><td><code>GET /v1/analytics/timeseries</code></td><td>&lt; 200ms</td><td>30s</td><td>30s–5 min (adaptive)</td><td>Continuous aggregate ~30ms</td><td>~3ms cached, ~50ms uncached</td></tr>
+    <tr><td><code>GET /v1/analytics/cost</code></td><td>&lt; 200ms</td><td>60s</td><td>5 min</td><td><code>daily_stats</code> ~15ms</td><td>~3ms cached, ~30ms uncached</td></tr>
+    <tr><td><code>GET /v1/alerts</code></td><td>&lt; 200ms</td><td>No cache</td><td>30s</td><td>PG index scan ~5ms</td><td>~3ms cached, ~15ms uncached</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Why Continuous Aggregates are the Key Optimization</h4>
+
+<p>Without continuous aggregates, a dashboard query for "token usage over the last 24 hours, by model" would scan the raw hypertable — potentially 500M events per day. With hourly continuous aggregates, the same query reads 24 rows per model. The speedup is 6+ orders of magnitude. And unlike manually maintained materialized views, TimescaleDB's continuous aggregates are incrementally refreshed — the background worker only processes new data since the last refresh, keeping the refresh cost proportional to ingestion rate, not total data volume.</p>
+
+<h4>Read Path Cache Architecture</h4>
+
+<pre>
+Client → <b>Nginx proxy_cache</b> (layer 1)
+           ↓ MISS
+         <b>Go API → Redis</b> (layer 2)
+           ↓ MISS
+         <b>TimescaleDB continuous aggregates</b> (layer 3)
+           ↓ result
+         Redis SET (populate) → Response
+</pre>
+
+<p>At peak dashboard load (500 req/s), Nginx absorbs ~70% of reads (350/s). Redis handles ~25% (125/s). Only ~5% (25/s) reach TimescaleDB — and those queries hit continuous aggregates, not raw data.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.2 RATE LIMITING                                                -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Rate limiting operates at three levels: per-workspace for event ingestion, per-API-key for SDK traffic distribution, and per-user for dashboard access. All use the same sliding window counter algorithm backed by Redis.</p>
+
+<h4>Sliding Window Counter Algorithm</h4>
+
+<pre>
+func (rl *RateLimiter) Allow(ctx context.Context, id string, limit int) (bool, RateLimitInfo) {
+    now := time.Now()
+    currentWindow := now.Truncate(time.Minute).Unix()
+    previousWindow := currentWindow - 60
+    elapsedFraction := float64(now.Second()) / 60.0
+
+    pipe := rl.redis.Pipeline()
+    prevCmd := pipe.Get(ctx, fmt.Sprintf("%s:%d", id, previousWindow))
+    currCmd := pipe.Incr(ctx, fmt.Sprintf("%s:%d", id, currentWindow))
+    pipe.Expire(ctx, fmt.Sprintf("%s:%d", id, currentWindow), 2*time.Minute)
+    pipe.Exec(ctx)
+
+    prevCount, _ := prevCmd.Int()
+    currCount := currCmd.Val()
+    effective := float64(prevCount)*(1-elapsedFraction) + float64(currCount)
+
+    return effective &lt;= float64(limit), RateLimitInfo{
+        Limit:     limit,
+        Remaining: max(0, limit-int(effective)),
+        Reset:     currentWindow + 60,
+    }
+}</pre>
+
+<h4>Rate Limits by Identity</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Identity</th><th>Scope</th><th>Limit</th><th>Redis Key</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Workspace</td><td>Event ingestion</td><td>10K events/min</td><td><code>rate:ws:{id}:{minute}</code></td><td>Prevents a single workspace from monopolizing ingestion capacity</td></tr>
+    <tr><td>API Key</td><td>Event ingestion</td><td>1K events/min</td><td><code>rate:key:{id}:{minute}</code></td><td>Distributes load across multiple SDK instances; limits blast radius of a leaked key</td></tr>
+    <tr><td>User</td><td>Dashboard API</td><td>100 req/min</td><td><code>rate:user:{id}:{minute}</code></td><td>Prevents dashboard scraping or excessive polling</td></tr>
+    <tr><td>IP</td><td>Auth endpoints</td><td>10 req/min</td><td><code>rate:ip:{ip}:{minute}</code></td><td>Brute-force protection for login/register</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Every response includes <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, and <code>X-RateLimit-Reset</code> headers. The SDK reads these headers and backs off proactively when <code>Remaining</code> approaches zero, avoiding 429 errors entirely in normal operation.</p>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.3 SCALABILITY                                                  -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<p>The system is designed for a write-heavy workload: ~95% of traffic is event ingestion, ~5% is dashboard reads. The scalability strategy pushes writes through Kafka for buffering and uses TimescaleDB's native features (compression, retention, chunks) to manage storage growth.</p>
+
+<h4>How Traffic Flows at Peak Load</h4>
+
+<pre>
+10,000 events/s → <b>Go API → Kafka</b> (buffer + partition by workspace_id)
+                      ↓ async
+                  <b>Go Consumer → TimescaleDB COPY</b> (~50K inserts/s capacity)
+
+   500 reads/s → <b>Nginx proxy_cache</b> absorbs ~350/s (70%)
+                      ↓ 150/s MISS
+                  <b>Redis cache</b> absorbs ~125/s (83% of misses)
+                      ↓ 25/s MISS
+                  <b>TimescaleDB continuous aggregates</b> handles ~25/s
+</pre>
+
+<h4>TimescaleDB Compression — The Storage Multiplier</h4>
+
+<p>TimescaleDB's native compression reduces storage by 10–20× for time-series data. Compression is configured per-table with a segmentby column (workspace_id) and orderby column (timestamp):</p>
+
+<pre>
+<strong>-- Enable compression on the hypertable</strong>
+ALTER TABLE llm_events SET (
+    timescaledb.compress,
+    timescaledb.compress_segmentby = 'workspace_id',
+    timescaledb.compress_orderby = 'timestamp DESC'
+);
+
+<strong>-- Compress chunks older than 7 days automatically</strong>
+SELECT add_compression_policy('llm_events', INTERVAL '7 days');
+
+<strong>-- Retention policy: drop chunks older than 90 days</strong>
+SELECT add_retention_policy('llm_events', INTERVAL '90 days');</pre>
+
+<ul>
+  <li><code>compress_segmentby = 'workspace_id'</code> — Data is compressed per-workspace, so querying a single workspace decompresses only the relevant segments, not the entire chunk.</li>
+  <li><code>compress_orderby = 'timestamp DESC'</code> — Compressed data retains time ordering, enabling efficient range scans even on compressed chunks.</li>
+  <li><code>add_compression_policy(INTERVAL '7 days')</code> — Chunks older than 7 days are automatically compressed in the background. No manual intervention needed.</li>
+  <li><code>add_retention_policy(INTERVAL '90 days')</code> — Chunks older than 90 days are automatically dropped. This bounds storage growth regardless of ingestion rate.</li>
+</ul>
+
+<h4>Storage Math</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Period</th><th>Raw Data</th><th>Compressed</th><th>Compression Ratio</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>1 day (500M events)</td><td>~50 GB</td><td>N/A (too recent)</td><td>Not compressed yet</td></tr>
+    <tr><td>7 days (hot)</td><td>~350 GB</td><td>N/A (hot tier)</td><td>Uncompressed for fast queries</td></tr>
+    <tr><td>8–90 days (compressed)</td><td>~4.1 TB raw</td><td>~280 GB</td><td>~15× compression</td></tr>
+    <tr><td>Total (90 days)</td><td>~4.5 TB raw</td><td>~630 GB actual</td><td>~7× effective</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Scaling Each Component</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Current Capacity</th><th>Bottleneck</th><th>Scaling Strategy</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Go API</td><td>~5K events/s per instance</td><td>Kafka producer throughput</td><td>Add instances behind Nginx. 3 instances = 15K events/s</td></tr>
+    <tr><td>Kafka</td><td>~100K msgs/s (3 brokers)</td><td>Partition count × broker throughput</td><td>Add partitions per topic. Consumer count ≤ partition count</td></tr>
+    <tr><td>Go Consumer</td><td>~50K inserts/s (COPY)</td><td>TimescaleDB write throughput</td><td>Increase consumer instances (one per Kafka partition)</td></tr>
+    <tr><td>TimescaleDB</td><td>~50K inserts/s, ~500 queries/s</td><td>Disk I/O (write path), CPU (continuous aggregate refresh)</td><td>Faster disks (NVMe), read replicas for dashboard queries</td></tr>
+    <tr><td>Redis</td><td>~100K ops/s</td><td>Memory (~2 GB for cache + rate limits)</td><td>Single instance handles this. Redis Cluster for memory at 10×</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ─────────────────────────────────────────────────────────────── -->
+<!-- 6.4 RELIABILITY & DATA INTEGRITY                                 -->
+<!-- ─────────────────────────────────────────────────────────────── -->
+<div class="dd-section">
+<h3 id="nfr-reliability">6.4 Reliability &amp; Data Integrity</h3>
+
+<p>The reliability model is built around three principles: at-least-once delivery through Kafka, idempotent writes through event_id deduplication, and graceful degradation when any non-critical component fails.</p>
+
+<h4>At-Least-Once Delivery — End to End</h4>
+
+<ol>
+  <li><b>SDK → API</b> — The SDK retries failed HTTP requests with exponential backoff (up to 3 retries). Each event has a stable <code>event_id</code> generated at the call site, so retries are idempotent.</li>
+  <li><b>API → Kafka</b> — The API waits for Kafka's ack (acks=all) before returning 202. If Kafka is unreachable, the API returns 503 and the SDK retries.</li>
+  <li><b>Kafka → Consumer</b> — The consumer commits offsets after a successful TimescaleDB write. If the consumer crashes before committing, it replays from the last committed offset — events may be re-consumed.</li>
+  <li><b>Consumer → TimescaleDB</b> — The UNIQUE constraint on <code>(event_id, timestamp)</code> with <code>ON CONFLICT DO NOTHING</code> silently drops duplicate events. This converts at-least-once delivery into exactly-once storage semantics.</li>
+</ol>
+
+<h4>Consistency Model</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data Path</th><th>Consistency</th><th>Latency</th><th>Acceptable?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>SDK → Kafka (ack)</td><td><b>Strong</b> (synchronous ack)</td><td>~10ms</td><td>Required — SDK must know event was accepted</td></tr>
+    <tr><td>Kafka → TimescaleDB</td><td><b>Eventual</b></td><td>1–10 seconds</td><td>Acceptable — events appear in dashboard within seconds</td></tr>
+    <tr><td>Hypertable → Continuous aggregates</td><td><b>Eventual</b> (refresh policy)</td><td>Up to 5 minutes</td><td>Acceptable — dashboard data is near-real-time, not real-time</td></tr>
+    <tr><td>TimescaleDB → Redis cache</td><td><b>Eventual</b> (TTL-based)</td><td>Up to 30s (real-time), 5 min (daily)</td><td>Acceptable — cache TTLs are aligned with refresh policies</td></tr>
+    <tr><td>Alert evaluation → Notifications</td><td><b>Eventual</b></td><td>Up to 1 minute (eval interval)</td><td>Acceptable — alerts are not sub-second critical</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Failure Modes and Recovery</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Kafka down</td><td>Event ingestion fails (503). SDK buffers locally and retries. Dashboard reads unaffected.</td><td>Restart Kafka. SDK retries drain buffer. No data loss if SDK buffer doesn't overflow.</td></tr>
+    <tr><td>Go Consumer crash</td><td>Events accumulate in Kafka. Dashboard shows slightly stale data.</td><td>Restart consumer. Resumes from last committed offset. Backlog drains automatically.</td></tr>
+    <tr><td>TimescaleDB down</td><td>All reads fail (dashboard unavailable). Event ingestion continues (buffered in Kafka).</td><td>Restore TimescaleDB. Consumer drains Kafka backlog. Standard PostgreSQL HA applies.</td></tr>
+    <tr><td>Redis down</td><td>Dashboard reads slower (fall through to TimescaleDB). Rate limiting disabled.</td><td>Restart Redis. Cache rebuilds organically via read-through. No data loss.</td></tr>
+    <tr><td>Alert Evaluator crash</td><td>Alert evaluation pauses. No notifications sent.</td><td>Restart evaluator. Missed evaluations are not retried — the next tick covers the full window.</td></tr>
+    <tr><td>Go API crash</td><td>Requests to that instance fail. Nginx routes to remaining instances.</td><td>Restart. Stateless — no recovery needed.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Graceful Degradation</h4>
+
+<p>The system is designed so that the failure of any single component doesn't cause complete downtime:</p>
+
+<ul>
+  <li><b>Kafka down</b> → Ingestion pauses, but dashboard reads from cached/aggregated data continue working</li>
+  <li><b>Redis down</b> → All reads fall through to TimescaleDB. Slower, but correct</li>
+  <li><b>TimescaleDB down</b> → Ingestion events buffer in Kafka (minutes of capacity). Auth and dashboard fail, but events are not lost</li>
+  <li><b>Alert Evaluator down</b> → Everything else works; alerts just don't fire until it recovers</li>
+</ul>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 7 — DOCKER COMPOSE                                    -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose — Local Dev Environment</h2>
+
+<p>A single <code>docker compose up</code> starts all 8 services. The Go API and consumer rebuild on code changes via volume mounts + Air live reload. The React dev server runs with Vite hot module replacement. All data stores are pre-configured with health checks so services wait for their dependencies.</p>
+
+<h3>docker-compose.yml</h3>
+<pre>
+services:
+  # ── Data Stores ──────────────────────────────────
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: workweave
+      POSTGRES_PASSWORD: workweave_dev
+      POSTGRES_DB: workweave
+    ports:
+      - "5432:5432"
+    volumes:
+      - tsdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U workweave"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  kafka:
+    image: bitnami/kafka:3.7
+    environment:
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_PROCESS_ROLES: broker,controller
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_CFG_NUM_PARTITIONS: 12
+    ports:
+      - "9092:9092"
+    volumes:
+      - kafkadata:/bitnami/kafka
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Application Services ─────────────────────────
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "8080:8080"
+    volumes:
+      - .:/app
+    environment:
+      PORT: "8080"
+      DATABASE_URL: "postgres://workweave:workweave_dev@timescaledb:5432/workweave?sslmode=disable"
+      REDIS_URL: "redis://redis:6379"
+      KAFKA_BROKERS: "kafka:9092"
+      JWT_SECRET: "dev-secret-change-in-production"
+      ALLOWED_ORIGINS: "http://localhost,http://localhost:5173"
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-consumer
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: "postgres://workweave:workweave_dev@timescaledb:5432/workweave?sslmode=disable"
+      KAFKA_BROKERS: "kafka:9092"
+      KAFKA_GROUP_ID: "workweave-consumer"
+      KAFKA_TOPIC: "llm-events"
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  alert-evaluator:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev-evaluator
+    volumes:
+      - .:/app
+    environment:
+      DATABASE_URL: "postgres://workweave:workweave_dev@timescaledb:5432/workweave?sslmode=disable"
+      EVAL_INTERVAL: "60s"
+      SMTP_HOST: "mailhog:1025"
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    environment:
+      VITE_API_URL: "http://localhost/api"
+
+  # ── Reverse Proxy / CDN ─────────────────────────
+
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - api
+      - web
+
+volumes:
+  tsdata:
+  redisdata:
+  kafkadata:</pre>
+
+<h3>Dockerfile (multi-stage for Go)</h3>
+<pre>
+# ── Dev stage: live reload with Air ────────────────
+FROM golang:1.22-alpine AS dev
+RUN go install github.com/air-verse/air@latest
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+CMD ["air", "-c", ".air.toml"]
+
+# ── Dev consumer stage ─────────────────────────────
+FROM dev AS dev-consumer
+CMD ["air", "-c", ".air.consumer.toml"]
+
+# ── Dev evaluator stage ────────────────────────────
+FROM dev AS dev-evaluator
+CMD ["air", "-c", ".air.evaluator.toml"]
+
+# ── Production build ───────────────────────────────
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /bin/server ./cmd/server
+RUN CGO_ENABLED=0 go build -o /bin/consumer ./cmd/consumer
+RUN CGO_ENABLED=0 go build -o /bin/evaluator ./cmd/evaluator
+
+FROM alpine:3.19 AS production
+RUN apk add --no-cache ca-certificates
+COPY --from=build /bin/server /bin/server
+COPY --from=build /bin/consumer /bin/consumer
+COPY --from=build /bin/evaluator /bin/evaluator
+ENTRYPOINT ["/bin/server"]</pre>
+
+<h3>Port Map</h3>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Nginx</td><td><code>:80</code></td><td>Main entry point — browser goes here</td></tr>
+    <tr><td>Go API</td><td><code>:8080</code></td><td>Direct API access (bypass Nginx for debugging)</td></tr>
+    <tr><td>Vite dev</td><td><code>:5173</code></td><td>React HMR (proxied through Nginx)</td></tr>
+    <tr><td>TimescaleDB</td><td><code>:5432</code></td><td>Direct DB access (psql, pgAdmin, IDE)</td></tr>
+    <tr><td>Redis</td><td><code>:6379</code></td><td>Direct Redis access (redis-cli)</td></tr>
+    <tr><td>Kafka</td><td><code>:9092</code></td><td>Direct Kafka access (kafka-console-consumer)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Getting Started</h3>
+<pre>
+# 1. Clone and start everything
+git clone &lt;repo&gt; && cd system-design-go
+cp .env.example .env
+make up-build                     # builds + starts all 8 services
+
+# 2. Wait for health checks (first run downloads images ~3 min)
+docker compose ps                 # all should show "healthy"
+
+# 3. Run migrations (creates hypertable, continuous aggregates, compression)
+make migrate
+
+# 4. Seed test data
+make seed                         # generates sample LLM events
+
+# 5. Open in browser
+open http://localhost              # → Nginx → React dashboard
+# API available at http://localhost/api and http://localhost:8080/v1
+
+# 6. Send test events via SDK
+python examples/send_events.py    # requires WORKWEAVE_API_KEY env var
+
+# 7. Develop with live reload
+#    - Edit Go files → Air rebuilds API in ~1s
+#    - Edit React files → Vite HMR in &lt;100ms
+#    - Edit nginx config → docker compose restart nginx</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 8 — IMPLEMENTATION PHASES                              -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Core: TimescaleDB Schema, Hypertable, Event Ingestion API</h4>
+  <p>Full Docker Compose stack with TimescaleDB, Kafka, and Redis. Working event ingestion pipeline from SDK to hypertable.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 8 services (TimescaleDB, Redis, Kafka, API, consumer, evaluator, web, Nginx)</li>
+    <li>Create <code>Dockerfile</code> (multi-stage: dev, dev-consumer, dev-evaluator, production)</li>
+    <li>Write migration SQL: <code>workspaces</code>, <code>users</code>, <code>api_keys</code>, <code>llm_events</code> (hypertable)</li>
+    <li>Implement <code>create_hypertable('llm_events', 'timestamp', chunk_time_interval => INTERVAL '1 day')</code></li>
+    <li>Implement domain entities and repository interfaces</li>
+    <li>Implement auth service (JWT for dashboard, API key for SDK)</li>
+    <li>Implement <code>POST /v1/events</code> handler: validate, publish to Kafka</li>
+    <li>Implement Go consumer: Kafka reader, batch COPY to TimescaleDB</li>
+    <li>Implement idempotent writes (staging table + ON CONFLICT)</li>
+    <li>Test: send events via curl, verify in TimescaleDB</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Analytics: Continuous Aggregates, Dashboard Endpoints</h4>
+  <p>Pre-computed rollups and dashboard API endpoints. Redis caching for read performance.</p>
+  <ol>
+    <li>Create <code>hourly_stats</code> continuous aggregate with token, latency, cost, and error metrics</li>
+    <li>Create <code>daily_stats</code> continuous aggregate for longer time ranges</li>
+    <li>Add continuous aggregate refresh policies (5 min for hourly, 1 hour for daily)</li>
+    <li>Implement <code>GET /v1/analytics/summary</code>, <code>/timeseries</code>, <code>/models</code>, <code>/cost</code></li>
+    <li>Implement Redis read-through cache for analytics endpoints</li>
+    <li>Add compression policy: <code>ALTER TABLE llm_events SET (timescaledb.compress, ...)</code></li>
+    <li>Add retention policy: <code>SELECT add_retention_policy('llm_events', INTERVAL '90 days')</code></li>
+    <li>Test: query analytics endpoints, verify data matches raw events</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Alerting: Rules Engine, Notifications</h4>
+  <p>Alert rules, background evaluation, threshold and anomaly detection, webhook and email notifications.</p>
+  <ol>
+    <li>Write migration SQL: <code>alert_rules</code>, <code>alerts</code></li>
+    <li>Implement alert rule CRUD endpoints</li>
+    <li>Implement Alert Evaluator background worker with configurable tick interval</li>
+    <li>Implement metric query functions (latency_p95, error_rate, cost_per_hour, token_usage)</li>
+    <li>Implement anomaly detection (z-score against 7-day rolling statistics)</li>
+    <li>Implement webhook notification sender (Slack, PagerDuty)</li>
+    <li>Implement email notification sender (SMTP)</li>
+    <li>Implement alert lifecycle (firing → resolved)</li>
+    <li>Test: create alert rule, send events that cross threshold, verify notification</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Cost Optimization: Budgets, Projections, Recommendations</h4>
+  <p>Cost budgets per workspace, spending projections, and cost optimization features.</p>
+  <ol>
+    <li>Write migration SQL: <code>cost_budgets</code></li>
+    <li>Implement model pricing table (in-memory, configurable)</li>
+    <li>Implement cost calculation in consumer (per-event at ingest time)</li>
+    <li>Implement budget CRUD endpoints</li>
+    <li>Implement spending projection (trailing 7-day average extrapolation)</li>
+    <li>Add budget threshold checks to Alert Evaluator (50%, 80%, 100%)</li>
+    <li>Implement cost breakdown API (<code>GET /v1/analytics/cost</code>)</li>
+    <li>Build React frontend: dashboard pages, charts, alert management, cost tracking</li>
+    <li>Test full end-to-end: SDK → ingestion → dashboard → alert → notification</li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!--  SECTION 9 — KEY ARCHITECTURE DECISIONS                         -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Time-series DB</td><td>TimescaleDB over plain PostgreSQL</td><td>Native hypertables with chunk exclusion, continuous aggregates for automatic rollups, built-in compression (10–20×), and retention policies — all without leaving the PostgreSQL ecosystem. Plain PostgreSQL would require manual partitioning, cron-based materialized view refreshes, and custom compression logic.</td></tr>
+    <tr><td>Ingestion buffer</td><td>Kafka</td><td>Absorbs burst traffic (10K events/s) without backpressure reaching SDKs. Provides replay capability if the consumer falls behind. Partitioning by workspace_id maintains per-workspace ordering. Durable log means events survive consumer restarts.</td></tr>
+    <tr><td>Aggregation strategy</td><td>Continuous aggregates over materialized views</td><td>TimescaleDB continuous aggregates refresh incrementally — only new data is processed, not the entire dataset. Standard materialized views require full <code>REFRESH MATERIALIZED VIEW</code>, which locks the view and scans all data. At 500M events/day, a full refresh would take minutes; incremental refresh takes seconds.</td></tr>
+    <tr><td>Write protocol</td><td>COPY over INSERT</td><td>PostgreSQL's COPY protocol bypasses the SQL parser and writes directly to storage, achieving ~50K rows/s versus ~5K rows/s for batched INSERTs. For a system writing 10K events/s, this is the difference between keeping up and falling behind.</td></tr>
+    <tr><td>Consumer isolation</td><td>Separate Go process</td><td>Isolating the Kafka consumer from the API server means ingestion load (CPU-intensive batch COPY) doesn't affect dashboard query latency. Each can be scaled independently: more API instances for more SDK connections, more consumers for higher write throughput.</td></tr>
+    <tr><td>Deduplication</td><td>UNIQUE constraint + ON CONFLICT</td><td>Client-generated event_id serves as an idempotency key. Combined with Kafka's at-least-once delivery, this gives exactly-once storage semantics without the complexity of Kafka transactions or a separate dedup store.</td></tr>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td>DB driver</td><td>pgx</td><td>Best performance for PostgreSQL, native COPY support, connection pooling</td></tr>
+    <tr><td>Auth</td><td>Dual: API key (SDK) + JWT (dashboard)</td><td>SDKs need simple bearer token auth without user login. Dashboard needs role-based access per workspace. Two auth schemes, one middleware chain.</td></tr>
+  </tbody>
+</table>
+</div>
