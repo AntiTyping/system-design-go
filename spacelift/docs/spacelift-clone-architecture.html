@@ -1,0 +1,2598 @@
+<meta charset="utf-8">
+<title>Spacelift Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #c2410c;
+  --accent-soft: #fff7ed;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #fb923c;
+    --accent-soft: #431407;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #fb923c;
+  --accent-soft: #431407;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 { font-size: 2.2rem; font-weight: 700; margin: 2rem 0 0.5rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.5rem; font-weight: 600; margin: 2.8rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--accent); }
+h3 { font-size: 1.15rem; font-weight: 600; margin: 2rem 0 0.75rem; color: var(--accent); }
+h4 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+
+p { margin: 0.75rem 0; }
+
+.subtitle { color: var(--fg-muted); font-size: 1.05rem; margin-bottom: 2rem; }
+
+.tech-stack { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0 2rem; }
+.tag { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 500; background: var(--tag-bg); color: var(--tag-fg); border: 1px solid var(--border-light); }
+.tag.primary { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+pre { background: var(--bg-code); color: var(--fg-code); font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.82rem; line-height: 1.6; padding: 20px; border-radius: 8px; overflow-x: auto; margin: 1rem 0; border: 1px solid var(--border); }
+code { font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.88em; }
+:not(pre) > code { background: var(--tag-bg); padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
+
+.arch-diagram { background: var(--bg-code); color: var(--fg-code); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.7; padding: 24px 20px; border-radius: 8px; overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--border); white-space: pre; text-align: center; }
+
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border-light); }
+th { font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-muted); background: var(--tag-bg); }
+tr:last-child td { border-bottom: none; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--border-light); border-radius: 8px; margin: 1rem 0; }
+.table-wrap table { margin: 0; }
+
+.section-nav { position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); border-bottom: 1px solid var(--border-light); padding: 12px 0; margin: 0 -24px; padding-inline: 24px; z-index: 10; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; }
+.section-nav a { display: inline-block; color: var(--fg-muted); text-decoration: none; font-size: 0.82rem; font-weight: 500; padding: 4px 10px; border-radius: 6px; transition: color 0.15s, background 0.15s; }
+.section-nav a:hover, .section-nav a:focus-visible { color: var(--accent); background: var(--accent-soft); }
+
+.phase-card { background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px; padding: 20px 24px; margin: 1rem 0; }
+.phase-card h4 { margin: 0 0 0.5rem; font-family: 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 0.95rem; }
+.phase-card .phase-num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 700; }
+.phase-card p { color: var(--fg-muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
+.phase-card ol { margin: 0; padding-left: 1.3rem; font-size: 0.88rem; color: var(--fg); }
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group { margin: 1rem 0; }
+.endpoint-group h4 { font-family: 'Inter', system-ui, sans-serif; font-weight: 600; font-size: 0.9rem; margin: 1.2rem 0 0.5rem; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.endpoint { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; font-size: 0.88rem; flex-wrap: wrap; }
+.method { font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.78rem; padding: 2px 8px; border-radius: 4px; min-width: 56px; text-align: center; flex-shrink: 0; }
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+
+.endpoint-path { font-family: 'JetBrains Mono', monospace; font-size: 0.84rem; }
+.endpoint-desc { color: var(--fg-muted); font-size: 0.84rem; }
+
+.file-tree { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.8; background: var(--bg-code); color: var(--fg-code); padding: 20px; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border); margin: 1rem 0; white-space: pre; }
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child { font-weight: 600; white-space: nowrap; }
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 1.2rem 0; }
+@media (max-width: 600px) { .req-grid { grid-template-columns: 1fr; } }
+
+.req-card { background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px; padding: 18px 20px; }
+.req-card h4 { margin: 0 0 0.6rem; font-family: 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 0.9rem; color: var(--accent); }
+.req-card ul { margin: 0; padding-left: 1.2rem; font-size: 0.88rem; line-height: 1.7; }
+.req-card li { margin: 0.2rem 0; }
+.req-card.full-width { grid-column: 1 / -1; }
+
+.user-story { display: grid; grid-template-columns: auto 1fr auto; gap: 0 12px; align-items: baseline; margin: 0.5rem 0; font-size: 0.9rem; }
+.user-story .actor { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.user-story .action { color: var(--fg); }
+.user-story .auth-badge { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.auth-badge.public { background: var(--tag-bg); color: var(--fg-muted); }
+.auth-badge.auth { background: var(--accent-soft); color: var(--accent); }
+
+.scale-table td:first-child { font-weight: 600; white-space: nowrap; }
+
+.entity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 1.2rem 0; }
+.entity-card { background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px; overflow: hidden; }
+.entity-card header { background: var(--accent-soft); border-bottom: 2px solid var(--accent); padding: 10px 16px; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.92rem; color: var(--accent); }
+.entity-card .fields { padding: 12px 16px; font-size: 0.84rem; line-height: 1.8; }
+.entity-card .field { display: flex; justify-content: space-between; gap: 8px; }
+.entity-card .field-name { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+.entity-card .field-name.pk { font-weight: 600; color: var(--accent); }
+.entity-card .field-name.fk { color: var(--fg-muted); font-style: italic; }
+.entity-card .field-type { color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+.entity-card .divider { border-top: 1px dashed var(--border-light); margin: 6px 0; }
+.entity-card .constraint { font-size: 0.78rem; color: var(--fg-muted); padding: 0 16px 10px; font-style: italic; }
+
+.er-diagram { background: var(--bg-code); color: var(--fg-code); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; line-height: 1.7; padding: 20px; border-radius: 8px; overflow-x: auto; border: 1px solid var(--border); margin: 1.2rem 0; white-space: pre; }
+
+.deep-dive-intro { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin: 1.2rem 0 2rem; }
+.dd-link { display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 8px; text-decoration: none; color: var(--fg); transition: border-color 0.15s, background 0.15s; }
+.dd-link:hover, .dd-link:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.dd-link .dd-num { font-family: 'Fraunces', serif; font-weight: 700; font-size: 1.1rem; color: var(--accent); min-width: 28px; }
+.dd-link .dd-title { font-weight: 600; font-size: 0.88rem; }
+.dd-link .dd-desc { font-size: 0.78rem; color: var(--fg-muted); }
+
+.dd-section { border-top: 3px solid var(--accent); padding-top: 1.5rem; margin-top: 2.5rem; }
+.fulfills { background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised)); border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; padding: 0.75rem 1rem; margin: 1rem 0 1.25rem; font-size: 0.88rem; line-height: 1.55; }
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>Spacelift Clone Architecture</h1>
+<p class="subtitle">Full-stack system design &mdash; React, Go, Temporal, PostgreSQL, Redis, MinIO, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">Temporal</span>
+  <span class="tag">PostgreSQL</span>
+  <span class="tag">Redis</span>
+  <span class="tag">MinIO</span>
+  <span class="tag">OPA / Rego</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-pipeline"><span class="num">4.1</span> Run Pipeline &amp; Orchestration</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-policy"><span class="num">4.2</span> Policy Engine &amp; Approvals</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-dag"><span class="num">4.3</span> Stack Dependencies &amp; DAGs</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-drift"><span class="num">4.4</span> Drift Detection &amp; State Management</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> FR Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-temporal"><span class="num">5.1</span> Temporal for IaC Run Orchestration</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-policy"><span class="num">5.2</span> Policy Engine (OPA / Rego)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-state"><span class="num">5.3</span> State Management &amp; Versioning</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-vcs"><span class="num">5.4</span> VCS Integration &amp; Webhooks</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-integrity"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose &mdash; Local Dev Environment</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">visitor</span>
+  <span class="action">I can register my organization and connect a GitHub or GitLab VCS provider.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">engineer</span>
+  <span class="action">I can create stacks pointing to a Terraform directory in a connected repository.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">engineer</span>
+  <span class="action">I can configure stack settings: Terraform version, working directory, environment variables, auto-deploy.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">engineer</span>
+  <span class="action">I can trigger a run (plan + apply) manually or via git push to a tracked branch.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">engineer</span>
+  <span class="action">I can view run progress in real-time with streamed Terraform output.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">engineer</span>
+  <span class="action">I can define stack dependencies (stack B depends on stack A&rsquo;s outputs).</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">engineer</span>
+  <span class="action">I can create reusable contexts (variable sets) and attach them to stacks.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">reviewer</span>
+  <span class="action">I can review a Terraform plan and approve or reject the apply step.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">admin</span>
+  <span class="action">I can write OPA/Rego policies for plan validation, approval requirements, and access control.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">admin</span>
+  <span class="action">I can create worker pools and register self-hosted workers for private network execution.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">admin</span>
+  <span class="action">I can enable scheduled drift detection to discover manual infrastructure changes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">admin</span>
+  <span class="action">I can view audit logs of all runs, approvals, and policy evaluations.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">admin</span>
+  <span class="action">I can manage organization members and their roles (owner, admin, engineer, viewer).</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>FR-1 &middot; Run Pipeline &amp; Orchestration</h4>
+    <ul>
+      <li>Trigger runs manually or via VCS webhook (push/PR merge)</li>
+      <li>Execute full pipeline: init &rarr; plan &rarr; policy check &rarr; approval &rarr; apply</li>
+      <li>Stream Terraform output in real-time via WebSocket</li>
+      <li>Cancel running or queued runs</li>
+      <li>Retry failed runs with same or new configuration</li>
+      <li>Route execution to specific worker pools (default or self-hosted)</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>FR-2 &middot; Policy Engine &amp; Approvals</h4>
+    <ul>
+      <li>Evaluate OPA/Rego policies against Terraform plan JSON</li>
+      <li>Plan policies: block dangerous changes (e.g., destroy production databases)</li>
+      <li>Approval policies: require N approvals from specific roles</li>
+      <li>Access policies: control who can trigger runs on which stacks</li>
+      <li>Test policies against sample plan output before activating</li>
+      <li>Human approval gate with optional timeout (72h default)</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>FR-3 &middot; Stack Dependencies &amp; DAGs</h4>
+    <ul>
+      <li>Define output-to-input dependencies between stacks</li>
+      <li>Topological sort for execution ordering</li>
+      <li>Parallel execution of independent stacks at each DAG level</li>
+      <li>Cascade: when a parent stack applies, trigger dependent stacks</li>
+      <li>Saga pattern: rollback completed stacks when downstream fails</li>
+      <li>Visualize dependency graph in the UI</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>FR-4 &middot; Drift Detection &amp; State Management</h4>
+    <ul>
+      <li>Scheduled <code>terraform plan</code> runs to detect configuration drift</li>
+      <li>Versioned Terraform state storage with encryption at rest</li>
+      <li>State locking to prevent concurrent applies</li>
+      <li>State rollback to previous versions</li>
+      <li>Reusable contexts: shared variable/secret sets across stacks</li>
+      <li>Drift notifications with plan diff summary</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>NFR-1 &middot; Performance</h4>
+    <ul>
+      <li>Run dispatch latency &lt; 5 seconds from trigger to worker pickup</li>
+      <li>Real-time output streaming with &lt; 500ms lag</li>
+      <li>Policy evaluation &lt; 500ms per policy (embedded OPA)</li>
+      <li>State upload/download: streamed, handling files up to 500 MB</li>
+      <li>Dashboard API responses &lt; 200ms with caching</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>NFR-2 &middot; Rate Limiting</h4>
+    <ul>
+      <li>Concurrent runs: 100/org (free), 1,000/org (enterprise)</li>
+      <li>API: 200 requests/min per user</li>
+      <li>Webhook processing: 50/sec per org</li>
+      <li>Worker registration: 10/min per pool</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>NFR-3 &middot; Scalability</h4>
+    <ul>
+      <li>1,000 organizations, 50,000 stacks, 200,000 runs/day</li>
+      <li>Peak 5,000 concurrent runs across all tenants</li>
+      <li>Temporal workers scale horizontally per task queue</li>
+      <li>MinIO handles terabytes of state files in distributed mode</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>NFR-4 &middot; Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>No duplicate Terraform applies (Temporal exactly-once execution)</li>
+      <li>State locking prevents concurrent modifications</li>
+      <li>Webhook delivery retry (GitHub retries failed deliveries)</li>
+      <li>Audit log captures every action for compliance</li>
+      <li>Worker heartbeat monitoring with automatic deregistration</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Capacity Estimates</h3>
+
+<div class="table-wrap">
+<table class="scale-table">
+  <thead><tr><th>Metric</th><th>Estimate</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Organizations</td><td>~1,000</td><td>Multi-tenant SaaS</td></tr>
+    <tr><td>Stacks</td><td>~50,000</td><td>~50 stacks/org average</td></tr>
+    <tr><td>Runs/day</td><td>~200,000</td><td>~4 runs/stack/day average</td></tr>
+    <tr><td>Peak concurrent runs</td><td>~5,000</td><td>Across all tenants</td></tr>
+    <tr><td>Avg run duration</td><td>~8 min</td><td>3 min plan + 5 min apply</td></tr>
+    <tr><td>State file sizes</td><td>1 KB &ndash; 500 MB</td><td>Median ~50 KB, P99 ~100 MB</td></tr>
+    <tr><td>Workflow events/run</td><td>~50</td><td>Temporal event history per run</td></tr>
+    <tr><td>Worker pools</td><td>~3,000</td><td>~3 pools/org (default + staging + production)</td></tr>
+    <tr><td>OPA policies</td><td>~10,000</td><td>~10 policies/org average</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+
+  <div class="entity-card">
+    <header>Organization</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">slug</span><span class="field-type">VARCHAR(100) UNIQUE</span></div>
+      <div class="field"><span class="field-name">plan</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">vcs_provider</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">vcs_token_encrypted</span><span class="field-type">BYTEA</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">plan IN (free, pro, enterprise) &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK &rarr; Organization</span></div>
+      <div class="field"><span class="field-name">email</span><span class="field-type">VARCHAR(255) UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span><span class="field-type">VARCHAR(255)</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">role</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">role IN (owner, admin, engineer, viewer) &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Stack</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK &rarr; Organization</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">slug</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">repo_url</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">branch</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">working_directory</span><span class="field-type">VARCHAR(500)</span></div>
+      <div class="field"><span class="field-name">terraform_version</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">auto_deploy</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">labels</span><span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name fk">worker_pool_id</span><span class="field-type">UUID FK &rarr; WorkerPool</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">UNIQUE(org_id, slug) &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>StackDependency</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">stack_id</span><span class="field-type">UUID FK &rarr; Stack</span></div>
+      <div class="field"><span class="field-name fk">depends_on_stack_id</span><span class="field-type">UUID FK &rarr; Stack</span></div>
+      <div class="field"><span class="field-name">output_name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">input_variable</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">UNIQUE(stack_id, depends_on_stack_id) &middot; Forms DAG edges &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Context</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK &rarr; Organization</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">description</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">is_secret</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Reusable variable/secret set &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ContextVariable</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">context_id</span><span class="field-type">UUID FK &rarr; Context</span></div>
+      <div class="field"><span class="field-name">key</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">value_encrypted</span><span class="field-type">BYTEA</span></div>
+      <div class="field"><span class="field-name">is_sensitive</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">UNIQUE(context_id, key) &middot; AES-256-GCM encrypted &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>ContextAttachment</header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">stack_id</span><span class="field-type">UUID FK &rarr; Stack</span></div>
+      <div class="field"><span class="field-name fk">context_id</span><span class="field-type">UUID FK &rarr; Context</span></div>
+      <div class="field"><span class="field-name">priority</span><span class="field-type">INT</span></div>
+    </div>
+    <div class="constraint">PK(stack_id, context_id) &middot; Priority determines merge order &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Run</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">stack_id</span><span class="field-type">UUID FK &rarr; Stack</span></div>
+      <div class="field"><span class="field-name">type</span><span class="field-type">VARCHAR(30)</span></div>
+      <div class="field"><span class="field-name">status</span><span class="field-type">VARCHAR(30)</span></div>
+      <div class="field"><span class="field-name">triggered_by</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">commit_sha</span><span class="field-type">VARCHAR(40)</span></div>
+      <div class="field"><span class="field-name">plan_output</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">apply_output</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">resource_changes</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">temporal_workflow_id</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">temporal_run_id</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">started_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">finished_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">type IN (triggered, manual, drift_detection, dependency) &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Approval</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">run_id</span><span class="field-type">UUID FK &rarr; Run</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK &rarr; User</span></div>
+      <div class="field"><span class="field-name">decision</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">comment</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">decision IN (approved, rejected) &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Policy</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK &rarr; Organization</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">type</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">body</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">type IN (plan, approval, access, notification) &middot; body is Rego source &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>PolicyEvaluation</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">run_id</span><span class="field-type">UUID FK &rarr; Run</span></div>
+      <div class="field"><span class="field-name fk">policy_id</span><span class="field-type">UUID FK &rarr; Policy</span></div>
+      <div class="field"><span class="field-name">input</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">output</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">passed</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">deny_reasons</span><span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name">evaluated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Records each policy evaluation result &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>WorkerPool</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK &rarr; Organization</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">description</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">is_default</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Maps to Temporal task queue &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Worker</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">pool_id</span><span class="field-type">UUID FK &rarr; WorkerPool</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">status</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">last_heartbeat_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">metadata</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">registered_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">status IN (idle, busy, offline) &middot; Heartbeat via Redis &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>StateVersion</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">stack_id</span><span class="field-type">UUID FK &rarr; Stack</span></div>
+      <div class="field"><span class="field-name fk">run_id</span><span class="field-type">UUID FK &rarr; Run</span></div>
+      <div class="field"><span class="field-name">serial</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">state_path</span><span class="field-type">VARCHAR(500)</span></div>
+      <div class="field"><span class="field-name">size_bytes</span><span class="field-type">BIGINT</span></div>
+      <div class="field"><span class="field-name">checksum_sha256</span><span class="field-type">VARCHAR(64)</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Metadata in PostgreSQL &middot; Blob in MinIO</div>
+  </div>
+
+  <div class="entity-card">
+    <header>DriftDetectionSchedule</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">stack_id</span><span class="field-type">UUID FK &rarr; Stack</span></div>
+      <div class="field"><span class="field-name">cron_expression</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">last_run_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">temporal_schedule_id</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Temporal cron schedule reference &middot; PostgreSQL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>AuditLog</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">org_id</span><span class="field-type">UUID FK &rarr; Organization</span></div>
+      <div class="field"><span class="field-name fk">actor_id</span><span class="field-type">UUID FK &rarr; User</span></div>
+      <div class="field"><span class="field-name">action</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">resource_type</span><span class="field-type">VARCHAR(50)</span></div>
+      <div class="field"><span class="field-name">resource_id</span><span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">details</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">Append-only &middot; INDEX(org_id, created_at DESC) &middot; PostgreSQL</div>
+  </div>
+
+</div>
+
+<h3>Entity Relationship Overview</h3>
+<div class="er-diagram">
+Organization ──&lt; User              (org has many users)
+Organization ──&lt; Stack             (org has many stacks)
+Organization ──&lt; Context           (org has many contexts)
+Organization ──&lt; Policy            (org has many policies)
+Organization ──&lt; WorkerPool        (org has many worker pools)
+Organization ──&lt; AuditLog          (org has many audit entries)
+
+Stack ──&lt; Run                      (stack has many runs)
+Stack ──&lt; StackDependency          (stack has many dependencies)
+Stack ──&lt; ContextAttachment        (stack has many attached contexts)
+Stack ──&lt; StateVersion             (stack has many state versions)
+Stack ──&lt; DriftDetectionSchedule   (stack has one drift schedule)
+
+Run ──&lt; Approval                   (run has many approvals)
+Run ──&lt; PolicyEvaluation           (run has many policy evals)
+Run ── StateVersion                (run produces one state version)
+
+Context ──&lt; ContextVariable        (context has many variables)
+WorkerPool ──&lt; Worker              (pool has many workers)
+
+StackDependency links Stack &rarr; Stack   (forms directed acyclic graph)
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="api">3. API Design</h2>
+
+<div class="endpoint-group">
+  <h4>Authentication</h4>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/auth/register</span><span class="endpoint-desc">Register organization + first admin user</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/auth/login</span><span class="endpoint-desc">Login, returns JWT</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/auth/refresh</span><span class="endpoint-desc">Refresh JWT token</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Organization &amp; VCS</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/org</span><span class="endpoint-desc">Get current organization</span></div>
+  <div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/org</span><span class="endpoint-desc">Update organization settings</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/org/vcs</span><span class="endpoint-desc">Connect VCS provider (GitHub/GitLab)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/org/vcs/repos</span><span class="endpoint-desc">List repositories from connected VCS</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/org/vcs/test</span><span class="endpoint-desc">Test VCS connection</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/org/members</span><span class="endpoint-desc">List organization members</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/org/members</span><span class="endpoint-desc">Invite member</span></div>
+  <div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/org/members/:id/role</span><span class="endpoint-desc">Update member role</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/org/members/:id</span><span class="endpoint-desc">Remove member</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Stacks</h4>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/stacks</span><span class="endpoint-desc">Create stack</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/stacks</span><span class="endpoint-desc">List stacks (filterable by label, status)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/stacks/:id</span><span class="endpoint-desc">Get stack details</span></div>
+  <div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/stacks/:id</span><span class="endpoint-desc">Update stack configuration</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/stacks/:id</span><span class="endpoint-desc">Delete stack</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/stacks/:id/trigger</span><span class="endpoint-desc">Trigger manual run</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/stacks/:id/runs</span><span class="endpoint-desc">List runs for stack</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/stacks/:id/dependencies</span><span class="endpoint-desc">Get dependency graph</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/stacks/:id/dependencies</span><span class="endpoint-desc">Add dependency</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/stacks/:id/dependencies/:depId</span><span class="endpoint-desc">Remove dependency</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Runs</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/runs</span><span class="endpoint-desc">List runs across all stacks (filterable)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/runs/:id</span><span class="endpoint-desc">Get run details with plan/apply output</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/runs/:id/logs</span><span class="endpoint-desc">WebSocket: stream run output in real-time</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/runs/:id/approve</span><span class="endpoint-desc">Approve run (sends Temporal signal)</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/runs/:id/reject</span><span class="endpoint-desc">Reject run</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/runs/:id/cancel</span><span class="endpoint-desc">Cancel running/queued run</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/runs/:id/retry</span><span class="endpoint-desc">Retry failed run</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/runs/:id/policy-evals</span><span class="endpoint-desc">List policy evaluations for run</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Contexts</h4>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/contexts</span><span class="endpoint-desc">Create context</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/contexts</span><span class="endpoint-desc">List contexts</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/contexts/:id</span><span class="endpoint-desc">Get context with variables</span></div>
+  <div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/contexts/:id</span><span class="endpoint-desc">Update context</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/contexts/:id</span><span class="endpoint-desc">Delete context</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/contexts/:id/variables</span><span class="endpoint-desc">Add variable to context</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/contexts/:id/variables/:varId</span><span class="endpoint-desc">Remove variable</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/stacks/:id/contexts</span><span class="endpoint-desc">Attach context to stack</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/stacks/:id/contexts/:ctxId</span><span class="endpoint-desc">Detach context from stack</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Policies</h4>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/policies</span><span class="endpoint-desc">Create policy (Rego source)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/policies</span><span class="endpoint-desc">List policies</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/policies/:id</span><span class="endpoint-desc">Get policy details</span></div>
+  <div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/policies/:id</span><span class="endpoint-desc">Update policy</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/policies/:id</span><span class="endpoint-desc">Delete policy</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/policies/:id/test</span><span class="endpoint-desc">Test policy against sample plan JSON</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Worker Pools</h4>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/worker-pools</span><span class="endpoint-desc">Create worker pool</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/worker-pools</span><span class="endpoint-desc">List worker pools</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/worker-pools/:id</span><span class="endpoint-desc">Get pool with workers</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/worker-pools/:id</span><span class="endpoint-desc">Delete worker pool</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/worker-pools/:id/token</span><span class="endpoint-desc">Generate worker registration token</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/workers/register</span><span class="endpoint-desc">Register self-hosted worker (token auth)</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/workers/:id/heartbeat</span><span class="endpoint-desc">Worker heartbeat</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Drift Detection</h4>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/stacks/:id/drift</span><span class="endpoint-desc">Enable drift detection with schedule</span></div>
+  <div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/stacks/:id/drift</span><span class="endpoint-desc">Update drift schedule</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/stacks/:id/drift</span><span class="endpoint-desc">Disable drift detection</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/stacks/:id/drift/runs</span><span class="endpoint-desc">List drift detection runs</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>State Management</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/stacks/:id/state</span><span class="endpoint-desc">List state versions</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/stacks/:id/state/:serial</span><span class="endpoint-desc">Download state file (streamed from MinIO)</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/stacks/:id/state/lock</span><span class="endpoint-desc">Acquire state lock</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/stacks/:id/state/lock</span><span class="endpoint-desc">Release state lock</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/stacks/:id/state/rollback</span><span class="endpoint-desc">Rollback to previous state version</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Audit &amp; Webhooks</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/audit-logs</span><span class="endpoint-desc">List audit logs (filterable by action, resource, actor)</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/webhooks/github</span><span class="endpoint-desc">GitHub webhook receiver</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/webhooks/gitlab</span><span class="endpoint-desc">GitLab webhook receiver</span></div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="hld">4. High-Level Design</h2>
+
+<h3>System Overview</h3>
+
+<svg viewBox="0 0 880 620" style="width:100%;max-width:880px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; }
+    .label-sm { font-family: 'Inter', sans-serif; font-size: 9px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-accent { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--accent); text-anchor: middle; font-weight: 600; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#arrowhead); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead-accent); }
+    .zone-label { font-family: 'Inter', sans-serif; font-size: 10px; fill: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <!-- VCS tier -->
+  <text x="80" y="28" class="zone-label">Version Control</text>
+  <rect x="20" y="38" width="120" height="44" class="box"/>
+  <text x="80" y="64" class="label">GitHub</text>
+  <rect x="160" y="38" width="120" height="44" class="box"/>
+  <text x="220" y="64" class="label">GitLab</text>
+
+  <!-- Edge -->
+  <text x="440" y="28" class="zone-label">Edge</text>
+  <rect x="380" y="38" width="120" height="44" class="box"/>
+  <text x="440" y="58" class="label">Nginx</text>
+  <text x="440" y="72" class="label-sm">Load Balancer</text>
+
+  <!-- Arrows from VCS to Nginx -->
+  <path d="M140,82 L380,60" class="arrow"/>
+  <path d="M280,82 L380,60" class="arrow"/>
+
+  <!-- Application -->
+  <text x="440" y="118" class="zone-label">Application</text>
+  <rect x="320" y="128" width="240" height="54" class="box"/>
+  <text x="440" y="150" class="label">Go API Server</text>
+  <text x="440" y="168" class="label-sm">REST + WebSocket + Webhook Receiver</text>
+
+  <path d="M440,82 L440,128" class="arrow"/>
+
+  <!-- Temporal cluster (key differentiator) -->
+  <text x="440" y="218" class="zone-label">Workflow Orchestration</text>
+  <rect x="280" y="228" width="320" height="64" class="box-accent"/>
+  <text x="440" y="252" class="label-accent">Temporal Server</text>
+  <text x="440" y="268" class="label-sm">History &middot; Matching &middot; Frontend &middot; Visibility</text>
+
+  <path d="M440,182 L440,228" class="arrow-accent"/>
+
+  <!-- Workers -->
+  <text x="200" y="328" class="zone-label">Workers</text>
+  <rect x="80" y="338" width="180" height="54" class="box-accent"/>
+  <text x="170" y="358" class="label-accent">Default Worker Pool</text>
+  <text x="170" y="374" class="label-sm">Terraform Plan &middot; Apply &middot; OPA Eval</text>
+
+  <rect x="300" y="338" width="180" height="54" class="box-accent"/>
+  <text x="390" y="358" class="label-accent">Self-Hosted Workers</text>
+  <text x="390" y="374" class="label-sm">Private Network Execution</text>
+
+  <!-- Temporal UI -->
+  <rect x="620" y="228" width="140" height="44" class="box"/>
+  <text x="690" y="254" class="label">Temporal UI</text>
+
+  <path d="M600,260 L620,260" class="arrow"/>
+
+  <!-- Arrows from Temporal to Workers -->
+  <path d="M360,292 L200,338" class="arrow-accent"/>
+  <path d="M440,292 L390,338" class="arrow-accent"/>
+
+  <!-- Data Stores -->
+  <text x="440" y="428" class="zone-label">Data Stores</text>
+  <rect x="40" y="438" width="140" height="54" class="box"/>
+  <text x="110" y="458" class="label">PostgreSQL</text>
+  <text x="110" y="474" class="label-sm">Stacks &middot; Runs &middot; Policies</text>
+
+  <rect x="210" y="438" width="140" height="54" class="box"/>
+  <text x="280" y="458" class="label">Redis</text>
+  <text x="280" y="474" class="label-sm">Cache &middot; Locks &middot; Pub/Sub</text>
+
+  <rect x="380" y="438" width="140" height="54" class="box"/>
+  <text x="450" y="458" class="label">MinIO</text>
+  <text x="450" y="474" class="label-sm">State Files &middot; Plan Artifacts</text>
+
+  <!-- Arrows from API to data stores -->
+  <path d="M380,182 L110,438" class="arrow"/>
+  <path d="M420,182 L280,438" class="arrow"/>
+  <path d="M460,182 L450,438" class="arrow"/>
+
+  <!-- Arrows from Workers to data stores -->
+  <path d="M170,392 L110,438" class="arrow"/>
+  <path d="M170,392 L450,438" class="arrow"/>
+
+  <!-- Run Pipeline callout -->
+  <text x="440" y="540" class="zone-label">Run Pipeline (Temporal Workflow)</text>
+  <rect x="40" y="550" width="110" height="36" class="box-accent"/>
+  <text x="95" y="572" class="label-accent">Init</text>
+  <rect x="170" y="550" width="110" height="36" class="box-accent"/>
+  <text x="225" y="572" class="label-accent">Plan</text>
+  <rect x="300" y="550" width="110" height="36" class="box-accent"/>
+  <text x="355" y="572" class="label-accent">Policy Eval</text>
+  <rect x="430" y="550" width="110" height="36" class="box-accent"/>
+  <text x="485" y="572" class="label-accent">Approval</text>
+  <rect x="560" y="550" width="110" height="36" class="box-accent"/>
+  <text x="615" y="572" class="label-accent">Apply</text>
+  <rect x="690" y="550" width="130" height="36" class="box-accent"/>
+  <text x="755" y="572" class="label-accent">Store State</text>
+
+  <path d="M150,568 L170,568" class="arrow-accent"/>
+  <path d="M280,568 L300,568" class="arrow-accent"/>
+  <path d="M410,568 L430,568" class="arrow-accent"/>
+  <path d="M540,568 L560,568" class="arrow-accent"/>
+  <path d="M670,568 L690,568" class="arrow-accent"/>
+</svg>
+
+<h3 id="hld-pipeline">4.1 Run Pipeline &amp; Orchestration &mdash; Component View</h3>
+
+<svg viewBox="0 0 800 320" style="width:100%;max-width:800px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; }
+    .label-sm { font-family: 'Inter', sans-serif; font-size: 9px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-accent { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--accent); text-anchor: middle; font-weight: 600; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah1); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#ah2); }
+  </style>
+  <defs>
+    <marker id="ah1" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="ah2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <!-- Trigger -->
+  <rect x="20" y="30" width="120" height="44" class="box"/>
+  <text x="80" y="50" class="label">VCS Push / UI</text>
+  <text x="80" y="66" class="label-sm">Trigger</text>
+
+  <!-- API -->
+  <rect x="180" y="30" width="140" height="44" class="box"/>
+  <text x="250" y="50" class="label">Go API Server</text>
+  <text x="250" y="66" class="label-sm">Create Run record</text>
+
+  <path d="M140,52 L180,52" class="arrow"/>
+
+  <!-- Temporal -->
+  <rect x="360" y="20" width="200" height="64" class="box-accent"/>
+  <text x="460" y="44" class="label-accent">Temporal Server</text>
+  <text x="460" y="62" class="label-sm">Start RunWorkflow</text>
+
+  <path d="M320,52 L360,52" class="arrow-accent"/>
+
+  <!-- Worker -->
+  <rect x="600" y="30" width="160" height="44" class="box-accent"/>
+  <text x="680" y="50" class="label-accent">Temporal Worker</text>
+  <text x="680" y="66" class="label-sm">Execute Activities</text>
+
+  <path d="M560,52 L600,52" class="arrow-accent"/>
+
+  <!-- Activities -->
+  <rect x="80" y="130" width="100" height="36" class="box-accent"/>
+  <text x="130" y="152" class="label-accent">Init</text>
+  <rect x="210" y="130" width="100" height="36" class="box-accent"/>
+  <text x="260" y="152" class="label-accent">Plan</text>
+  <rect x="340" y="130" width="100" height="36" class="box-accent"/>
+  <text x="390" y="152" class="label-accent">Policy Eval</text>
+  <rect x="470" y="130" width="100" height="36" class="box-accent"/>
+  <text x="520" y="152" class="label-accent">Approval</text>
+  <rect x="600" y="130" width="100" height="36" class="box-accent"/>
+  <text x="650" y="152" class="label-accent">Apply</text>
+
+  <path d="M680,74 L680,100 L130,100 L130,130" class="arrow-accent"/>
+  <path d="M180,148 L210,148" class="arrow-accent"/>
+  <path d="M310,148 L340,148" class="arrow-accent"/>
+  <path d="M440,148 L470,148" class="arrow-accent"/>
+  <path d="M570,148 L600,148" class="arrow-accent"/>
+
+  <!-- Signal -->
+  <rect x="460" y="200" width="120" height="36" class="box"/>
+  <text x="520" y="218" class="label">UI Approval</text>
+  <text x="520" y="230" class="label-sm">Temporal Signal</text>
+  <path d="M520,166 L520,200" class="arrow"/>
+
+  <!-- Data stores -->
+  <rect x="80" y="260" width="120" height="36" class="box"/>
+  <text x="140" y="282" class="label">PostgreSQL</text>
+  <rect x="230" y="260" width="120" height="36" class="box"/>
+  <text x="290" y="282" class="label">Redis Pub/Sub</text>
+  <rect x="600" y="260" width="120" height="36" class="box"/>
+  <text x="660" y="282" class="label">MinIO State</text>
+
+  <path d="M260,166 L200,260" class="arrow"/>
+  <path d="M260,166 L290,260" class="arrow"/>
+  <path d="M650,166 L660,260" class="arrow"/>
+</svg>
+
+<h3 id="hld-policy">4.2 Policy Engine &amp; Approvals &mdash; Component View</h3>
+
+<svg viewBox="0 0 700 280" style="width:100%;max-width:700px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; }
+    .label-sm { font-family: 'Inter', sans-serif; font-size: 9px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-accent { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--accent); text-anchor: middle; font-weight: 600; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah3); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#ah4); }
+  </style>
+  <defs>
+    <marker id="ah3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="ah4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <rect x="20" y="30" width="140" height="44" class="box-accent"/>
+  <text x="90" y="50" class="label-accent">Plan Output</text>
+  <text x="90" y="66" class="label-sm">Terraform plan JSON</text>
+
+  <rect x="200" y="30" width="140" height="44" class="box"/>
+  <text x="270" y="50" class="label">Policy Loader</text>
+  <text x="270" y="66" class="label-sm">Fetch org policies from PG</text>
+
+  <path d="M160,52 L200,52" class="arrow"/>
+
+  <rect x="380" y="20" width="180" height="64" class="box-accent"/>
+  <text x="470" y="44" class="label-accent">OPA Engine</text>
+  <text x="470" y="62" class="label-sm">Embedded Rego evaluator</text>
+
+  <path d="M340,52 L380,52" class="arrow-accent"/>
+
+  <!-- Outputs -->
+  <rect x="200" y="130" width="140" height="44" class="box"/>
+  <text x="270" y="150" class="label">Plan Policies</text>
+  <text x="270" y="166" class="label-sm">Pass / Deny + reasons</text>
+
+  <rect x="380" y="130" width="140" height="44" class="box"/>
+  <text x="450" y="150" class="label">Approval Policies</text>
+  <text x="450" y="166" class="label-sm">Required approvers &amp; count</text>
+
+  <path d="M420,84 L270,130" class="arrow"/>
+  <path d="M470,84 L450,130" class="arrow"/>
+
+  <!-- Decision -->
+  <rect x="280" y="210" width="180" height="44" class="box-accent"/>
+  <text x="370" y="230" class="label-accent">Decision Gate</text>
+  <text x="370" y="246" class="label-sm">Pass &rarr; continue | Deny &rarr; fail | Approval &rarr; wait</text>
+
+  <path d="M270,174 L340,210" class="arrow-accent"/>
+  <path d="M450,174 L400,210" class="arrow-accent"/>
+</svg>
+
+<h3 id="hld-dag">4.3 Stack Dependencies &amp; DAGs &mdash; Component View</h3>
+
+<svg viewBox="0 0 700 300" style="width:100%;max-width:700px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; }
+    .label-sm { font-family: 'Inter', sans-serif; font-size: 9px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-accent { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--accent); text-anchor: middle; font-weight: 600; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah5); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#ah6); }
+  </style>
+  <defs>
+    <marker id="ah5" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="ah6" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <rect x="250" y="10" width="200" height="50" class="box-accent"/>
+  <text x="350" y="32" class="label-accent">DAG Workflow (Parent)</text>
+  <text x="350" y="48" class="label-sm">Topological sort &rarr; execute levels</text>
+
+  <!-- Level 0 -->
+  <text x="100" y="90" class="label-sm">Level 0 (parallel)</text>
+  <rect x="40" y="100" width="130" height="40" class="box-accent"/>
+  <text x="105" y="124" class="label-accent">VPC Stack</text>
+  <rect x="200" y="100" width="130" height="40" class="box-accent"/>
+  <text x="265" y="124" class="label-accent">DNS Stack</text>
+  <rect x="360" y="100" width="130" height="40" class="box-accent"/>
+  <text x="425" y="124" class="label-accent">IAM Stack</text>
+
+  <path d="M300,60 L105,100" class="arrow-accent"/>
+  <path d="M350,60 L265,100" class="arrow-accent"/>
+  <path d="M400,60 L425,100" class="arrow-accent"/>
+
+  <!-- Level 1 -->
+  <text x="100" y="175" class="label-sm">Level 1 (waits for Level 0)</text>
+  <rect x="80" y="185" width="140" height="40" class="box-accent"/>
+  <text x="150" y="209" class="label-accent">EKS Cluster</text>
+  <rect x="260" y="185" width="140" height="40" class="box-accent"/>
+  <text x="330" y="209" class="label-accent">RDS Database</text>
+
+  <path d="M105,140 L150,185" class="arrow-accent"/>
+  <path d="M265,140 L150,185" class="arrow-accent"/>
+  <path d="M105,140 L330,185" class="arrow-accent"/>
+  <path d="M425,140 L330,185" class="arrow-accent"/>
+
+  <!-- Level 2 -->
+  <text x="250" y="260" class="label-sm">Level 2 (waits for Level 1)</text>
+  <rect x="160" y="270" width="180" height="40" class="box-accent"/>
+  <text x="250" y="294" class="label-accent">Application Deploy</text>
+
+  <path d="M150,225 L250,270" class="arrow-accent"/>
+  <path d="M330,225 L250,270" class="arrow-accent"/>
+</svg>
+
+<h3 id="hld-drift">4.4 Drift Detection &amp; State Management &mdash; Component View</h3>
+
+<svg viewBox="0 0 700 240" style="width:100%;max-width:700px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--fg); text-anchor: middle; }
+    .label-sm { font-family: 'Inter', sans-serif; font-size: 9px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-accent { font-family: 'Inter', sans-serif; font-size: 11px; fill: var(--accent); text-anchor: middle; font-weight: 600; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah7); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#ah8); }
+  </style>
+  <defs>
+    <marker id="ah7" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="ah8" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <rect x="20" y="30" width="150" height="50" class="box-accent"/>
+  <text x="95" y="52" class="label-accent">Temporal Cron</text>
+  <text x="95" y="68" class="label-sm">@every 6h schedule</text>
+
+  <rect x="210" y="30" width="150" height="50" class="box-accent"/>
+  <text x="285" y="52" class="label-accent">Plan-Only Run</text>
+  <text x="285" y="68" class="label-sm">terraform plan (no apply)</text>
+
+  <path d="M170,55 L210,55" class="arrow-accent"/>
+
+  <rect x="400" y="30" width="150" height="50" class="box"/>
+  <text x="475" y="52" class="label">Diff Analyzer</text>
+  <text x="475" y="68" class="label-sm">Compare resource changes</text>
+
+  <path d="M360,55 L400,55" class="arrow"/>
+
+  <!-- Drift detected -->
+  <rect x="400" y="130" width="150" height="50" class="box-accent"/>
+  <text x="475" y="152" class="label-accent">Drift Detected!</text>
+  <text x="475" y="168" class="label-sm">+2 add, ~1 change, -0 destroy</text>
+
+  <path d="M475,80 L475,130" class="arrow-accent"/>
+
+  <!-- State management -->
+  <rect x="20" y="150" width="140" height="50" class="box"/>
+  <text x="90" y="172" class="label">MinIO</text>
+  <text x="90" y="188" class="label-sm">Versioned state files</text>
+
+  <rect x="190" y="150" width="140" height="50" class="box"/>
+  <text x="260" y="172" class="label">Redis Lock</text>
+  <text x="260" y="188" class="label-sm">SETNX state-lock:{id}</text>
+</svg>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Component</th><th>Role</th><th>Key Behavior</th></tr></thead>
+  <tbody>
+    <tr><td>Nginx</td><td>Reverse proxy &amp; load balancer</td><td>TLS termination, rate limiting, static assets</td></tr>
+    <tr><td>Go API Server</td><td>REST + WebSocket + webhook receiver</td><td>JWT auth, CRUD operations, Temporal client, Redis pub/sub</td></tr>
+    <tr><td>Temporal Server</td><td>Workflow orchestration engine</td><td>RunWorkflow, DAGWorkflow, cron schedules, signals, visibility</td></tr>
+    <tr><td>Default Temporal Worker</td><td>Execute IaC activities</td><td>Init, Plan, Apply, PolicyEval, StoreState activities</td></tr>
+    <tr><td>Self-Hosted Workers</td><td>Private network execution</td><td>Poll custom task queues, run Terraform in customer VPC</td></tr>
+    <tr><td>Temporal UI</td><td>Workflow debugging dashboard</td><td>View workflow history, event replay, search workflows</td></tr>
+    <tr><td>PostgreSQL</td><td>Primary relational store</td><td>Stacks, runs, policies, audit logs, contexts, users</td></tr>
+    <tr><td>Redis</td><td>Cache, pub/sub, locks</td><td>State locking, run output streaming, worker heartbeats, rate limiting</td></tr>
+    <tr><td>MinIO</td><td>Object storage</td><td>Terraform state files, plan artifacts, encrypted at rest</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="deep-dives">5. FR Deep Dives</h2>
+
+<div class="deep-dive-intro">
+  <a href="#dd-temporal" class="dd-link"><span class="dd-num">5.1</span><div><div class="dd-title">Temporal for IaC Runs</div><div class="dd-desc">Durable workflow orchestration</div></div></a>
+  <a href="#dd-policy" class="dd-link"><span class="dd-num">5.2</span><div><div class="dd-title">Policy Engine (OPA)</div><div class="dd-desc">Rego-based plan validation</div></div></a>
+  <a href="#dd-state" class="dd-link"><span class="dd-num">5.3</span><div><div class="dd-title">State Management</div><div class="dd-desc">Versioned, encrypted, locked</div></div></a>
+  <a href="#dd-vcs" class="dd-link"><span class="dd-num">5.4</span><div><div class="dd-title">VCS Integration</div><div class="dd-desc">GitHub/GitLab webhooks</div></div></a>
+  <a href="#dd-architecture" class="dd-link"><span class="dd-num">5.5</span><div><div class="dd-title">Service Architecture</div><div class="dd-desc">Hexagonal layout &amp; dependencies</div></div></a>
+</div>
+
+<!-- ── 5.1 Temporal ─────────────────────────────────────── -->
+<div class="dd-section" id="dd-temporal">
+<h3>5.1 Temporal for IaC Run Orchestration</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR-1</span> Run Pipeline &amp; Orchestration &mdash; each run is a Temporal workflow with activities for each pipeline stage</li>
+    <li><span class="tag-fr">FR-3</span> Stack Dependencies &amp; DAGs &mdash; parent DAGWorkflow spawns child RunWorkflows in topological order</li>
+    <li><span class="tag-fr">FR-4</span> Drift Detection &mdash; Temporal cron schedules trigger plan-only runs periodically</li>
+    <li><span class="tag-nfr">NFR-4</span> Reliability &mdash; exactly-once execution guarantee via Temporal event-sourcing</li>
+  </ul>
+</div>
+
+<h4>Temporal Architecture Overview</h4>
+
+<p>Temporal is an open-source durable execution platform. It persists the complete event history of every workflow execution so that workflows survive any failure &mdash; process crashes, server restarts, network partitions. When a worker recovers, Temporal replays the event history to reconstruct the workflow state without re-executing completed activities.</p>
+
+<p>The Temporal cluster consists of four internal services:</p>
+<ul>
+  <li><strong>Frontend</strong> &mdash; gRPC gateway for clients and workers</li>
+  <li><strong>History</strong> &mdash; manages workflow execution state and event history</li>
+  <li><strong>Matching</strong> &mdash; routes activities to workers via task queues</li>
+  <li><strong>Visibility</strong> &mdash; indexes workflows for search and listing</li>
+</ul>
+
+<p>Workers are separate processes (our Go services) that poll task queues, execute workflow logic and activities, and report results back to the Temporal server. Workers are stateless &mdash; all state lives in the Temporal server&rsquo;s database.</p>
+
+<h4>The RunWorkflow &mdash; Core Pipeline</h4>
+
+<p>Every Terraform run is orchestrated as a single Temporal workflow. The workflow defines the pipeline stages as a sequence of activities, with conditional logic for policy checks and approval gates:</p>
+
+<pre>
+func RunWorkflow(ctx workflow.Context, params RunParams) (RunResult, error) {
+    logger := workflow.GetLogger(ctx)
+    logger.Info("RunWorkflow started", "stack", params.StackID, "type", params.RunType)
+
+    // Activity options with task queue routing to the correct worker pool
+    actOpts := workflow.ActivityOptions{
+        TaskQueue:           params.TaskQueue, // "default-workers" or "pool-{id}"
+        StartToCloseTimeout: 30 * time.Minute,
+        HeartbeatTimeout:    2 * time.Minute,
+        RetryPolicy: &amp;temporal.RetryPolicy{
+            InitialInterval:    5 * time.Second,
+            BackoffCoefficient: 2.0,
+            MaximumInterval:    2 * time.Minute,
+            MaximumAttempts:    3,
+            NonRetryableErrorTypes: []string{
+                "TerraformInitFailed",
+                "InvalidConfiguration",
+                "PolicyDenied",
+            },
+        },
+    }
+    ctx = workflow.WithActivityOptions(ctx, actOpts)
+
+    // Step 1: Clone repo and initialize Terraform workspace
+    var initResult InitResult
+    err := workflow.ExecuteActivity(ctx, InitActivity, InitParams{
+        StackID:   params.StackID,
+        CommitSHA: params.CommitSHA,
+        Contexts:  params.Contexts,
+    }).Get(ctx, &amp;initResult)
+    if err != nil {
+        return RunResult{Status: "failed", Error: err.Error()}, nil
+    }
+
+    // Step 2: Run terraform plan
+    var planResult PlanResult
+    err = workflow.ExecuteActivity(ctx, PlanActivity, PlanParams{
+        WorkDir:   initResult.WorkDir,
+        Variables: initResult.MergedVariables,
+    }).Get(ctx, &amp;planResult)
+    if err != nil {
+        return RunResult{Status: "failed", Error: err.Error()}, nil
+    }
+
+    // Step 3: Evaluate OPA policies against plan
+    var policyResult PolicyResult
+    err = workflow.ExecuteActivity(ctx, PolicyEvalActivity, PolicyEvalParams{
+        StackID:  params.StackID,
+        PlanJSON: planResult.PlanJSON,
+        Changes:  planResult.ResourceChanges,
+    }).Get(ctx, &amp;policyResult)
+    if err != nil {
+        return RunResult{Status: "failed", Error: err.Error()}, nil
+    }
+
+    // If any plan policy denied, fail the run
+    if !policyResult.PlanPassed {
+        return RunResult{
+            Status:      "failed",
+            Error:       "Policy denied",
+            DenyReasons: policyResult.DenyReasons,
+        }, nil
+    }
+
+    // For drift detection runs, stop after plan (no apply)
+    if params.RunType == "drift_detection" {
+        return RunResult{
+            Status:          "finished",
+            ResourceChanges: planResult.ResourceChanges,
+            IsDrift:         planResult.HasChanges,
+        }, nil
+    }
+
+    // Step 4: Wait for human approval if required by policy
+    if policyResult.RequiresApproval {
+        logger.Info("Awaiting approval", "required", policyResult.MinApprovals)
+
+        approval, err := waitForApproval(ctx, policyResult.MinApprovals)
+        if err != nil {
+            return RunResult{Status: "cancelled", Error: "Approval timeout"}, nil
+        }
+        if approval.Decision == "rejected" {
+            return RunResult{Status: "discarded", Error: "Rejected by " + approval.UserID}, nil
+        }
+    }
+
+    // Step 5: Run terraform apply
+    var applyResult ApplyResult
+    err = workflow.ExecuteActivity(ctx, ApplyActivity, ApplyParams{
+        WorkDir:   initResult.WorkDir,
+        Variables: initResult.MergedVariables,
+        PlanFile:  planResult.PlanFile,
+    }).Get(ctx, &amp;applyResult)
+    if err != nil {
+        return RunResult{Status: "failed", Error: err.Error()}, nil
+    }
+
+    // Step 6: Store updated state in MinIO
+    err = workflow.ExecuteActivity(ctx, StoreStateActivity, StoreStateParams{
+        StackID:  params.StackID,
+        RunID:    params.RunID,
+        WorkDir:  initResult.WorkDir,
+    }).Get(ctx, nil)
+    if err != nil {
+        logger.Error("Failed to store state", "error", err)
+    }
+
+    // Step 7: Trigger dependent stacks
+    err = workflow.ExecuteActivity(ctx, TriggerDependentsActivity, TriggerDependentsParams{
+        StackID: params.StackID,
+    }).Get(ctx, nil)
+    if err != nil {
+        logger.Warn("Failed to trigger dependents", "error", err)
+    }
+
+    return RunResult{
+        Status:          "finished",
+        ResourceChanges: planResult.ResourceChanges,
+        ApplyOutput:     applyResult.Output,
+    }, nil
+}
+</pre>
+
+<h4>Durable Execution &mdash; Why It Matters for Terraform</h4>
+
+<p>Terraform applies are <strong>not idempotent</strong> in the general case. If a worker crashes during <code>terraform apply</code>, you could end up with partially applied infrastructure and corrupted state. Temporal solves this with its event-sourcing model:</p>
+
+<ol>
+  <li><strong>Every activity completion is persisted</strong> &mdash; when <code>PlanActivity</code> completes, its result is written to Temporal&rsquo;s event history. If the worker crashes after plan but before apply, the workflow replays: it sees the PlanActivity result in history (skips re-execution) and proceeds to ApplyActivity.</li>
+  <li><strong>Activities have heartbeats</strong> &mdash; long-running activities (terraform plan/apply) send periodic heartbeats. If the worker crashes, Temporal detects the missing heartbeat and schedules the activity on another worker.</li>
+  <li><strong>Exactly-once semantics</strong> &mdash; Temporal guarantees each activity executes exactly once to completion. Combined with Terraform state locking, this ensures no duplicate applies.</li>
+</ol>
+
+<h4>Signals for Human Approval</h4>
+
+<p>When a run requires human approval (determined by the approval policy), the workflow blocks waiting for a Temporal signal. This is a core Temporal primitive &mdash; the workflow is suspended (consuming no resources) and can wait hours or days:</p>
+
+<pre>
+func waitForApproval(ctx workflow.Context, minApprovals int) (ApprovalResult, error) {
+    approvals := make(map[string]ApprovalSignal)
+    approvalCh := workflow.GetSignalChannel(ctx, "approval")
+
+    // Create a 72-hour timeout
+    timeoutCtx, cancel := workflow.WithCancel(ctx)
+    defer cancel()
+    timer := workflow.NewTimer(timeoutCtx, 72*time.Hour)
+
+    for {
+        selector := workflow.NewSelector(ctx)
+
+        // Listen for approval signals
+        selector.AddReceive(approvalCh, func(c workflow.ReceiveChannel, more bool) {
+            var signal ApprovalSignal
+            c.Receive(ctx, &amp;signal)
+            approvals[signal.UserID] = signal
+        })
+
+        // Listen for timeout
+        selector.AddFuture(timer, func(f workflow.Future) {
+            // Timeout reached
+        })
+
+        selector.Select(ctx)
+
+        // Check if we have enough approvals
+        approvedCount := 0
+        for _, a := range approvals {
+            if a.Decision == "approved" {
+                approvedCount++
+            }
+            if a.Decision == "rejected" {
+                return ApprovalResult{Decision: "rejected", UserID: a.UserID}, nil
+            }
+        }
+
+        if approvedCount >= minApprovals {
+            return ApprovalResult{Decision: "approved"}, nil
+        }
+
+        // Check timeout
+        if timer.IsReady() {
+            return ApprovalResult{}, fmt.Errorf("approval timeout after 72 hours")
+        }
+    }
+}
+</pre>
+
+<p>When an engineer clicks &ldquo;Approve&rdquo; in the UI, the API sends a signal to the running workflow:</p>
+
+<pre>
+// In the API handler
+func (h *RunHandler) Approve(w http.ResponseWriter, r *http.Request) {
+    runID := chi.URLParam(r, "id")
+    userID := middleware.GetUserID(r.Context())
+
+    run, _ := h.runRepo.GetByID(r.Context(), runID)
+
+    // Send approval signal to the Temporal workflow
+    err := h.temporalClient.SignalWorkflow(
+        r.Context(),
+        run.TemporalWorkflowID,
+        run.TemporalRunID,
+        "approval",
+        ApprovalSignal{
+            UserID:   userID,
+            Decision: "approved",
+            Comment:  req.Comment,
+        },
+    )
+    // ...
+}
+</pre>
+
+<h4>Task Queues for Worker Pools</h4>
+
+<p>Each <code>WorkerPool</code> maps to a named Temporal task queue. When a workflow starts activities, it routes them to the correct queue based on the stack&rsquo;s worker pool configuration:</p>
+
+<pre>
+// Worker pool task queue naming:
+// - Default pool:  "default-workers"
+// - Custom pool:   "pool-{pool_id}"
+
+// Self-hosted worker connects to Temporal and polls its pool's queue:
+func startWorker(temporalAddr, poolID string) {
+    c, _ := client.Dial(client.Options{HostPort: temporalAddr})
+    w := worker.New(c, fmt.Sprintf("pool-%s", poolID), worker.Options{})
+
+    // Register activities this worker can execute
+    w.RegisterActivity(InitActivity)
+    w.RegisterActivity(PlanActivity)
+    w.RegisterActivity(ApplyActivity)
+    w.RegisterActivity(StoreStateActivity)
+
+    w.Run(worker.InterruptCh())
+}
+</pre>
+
+<p>This design means self-hosted workers only need outbound HTTPS connectivity to the Temporal server. Terraform executes inside the customer&rsquo;s private network with direct access to their cloud provider APIs. No VPN or tunnel infrastructure required.</p>
+
+<h4>Child Workflows for DAG Execution</h4>
+
+<p>When stacks have dependencies, the DAGWorkflow performs a topological sort and executes stacks level by level, with parallel execution within each level:</p>
+
+<pre>
+func DAGWorkflow(ctx workflow.Context, params DAGParams) (DAGResult, error) {
+    // Build adjacency list and compute topological levels
+    levels := topologicalSort(params.Stacks, params.Dependencies)
+
+    var allResults []RunResult
+
+    for levelIdx, level := range levels {
+        logger := workflow.GetLogger(ctx)
+        logger.Info("Executing DAG level", "level", levelIdx, "stacks", len(level))
+
+        // Launch all stacks at this level as child workflows (parallel)
+        var futures []workflow.ChildWorkflowFuture
+        for _, stack := range level {
+            // Collect outputs from parent stacks as input variables
+            parentOutputs := collectParentOutputs(allResults, params.Dependencies, stack.ID)
+
+            childCtx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+                WorkflowID: fmt.Sprintf("run-%s-%s", params.TriggerID, stack.ID),
+            })
+            future := workflow.ExecuteChildWorkflow(childCtx, RunWorkflow, RunParams{
+                StackID:        stack.ID,
+                TaskQueue:      stack.TaskQueue,
+                RunType:        "dependency",
+                ExtraVariables: parentOutputs,
+            })
+            futures = append(futures, future)
+        }
+
+        // Wait for all stacks at this level to complete
+        for i, future := range futures {
+            var result RunResult
+            if err := future.Get(ctx, &amp;result); err != nil {
+                // Saga: a stack at this level failed
+                logger.Error("DAG level failed", "stack", level[i].ID)
+                return DAGResult{Status: "failed", FailedStack: level[i].ID}, err
+            }
+            allResults = append(allResults, result)
+        }
+    }
+
+    return DAGResult{Status: "finished", Results: allResults}, nil
+}
+</pre>
+
+<h4>Cron Workflows for Drift Detection</h4>
+
+<p>Temporal&rsquo;s native scheduling replaces the need for a separate cron system:</p>
+
+<pre>
+// When an admin enables drift detection for a stack:
+func (s *DriftService) EnableDrift(ctx context.Context, stackID, cronExpr string) error {
+    scheduleID := fmt.Sprintf("drift-%s", stackID)
+
+    handle, err := s.temporalClient.ScheduleClient().Create(ctx, client.ScheduleOptions{
+        ID: scheduleID,
+        Spec: client.ScheduleSpec{
+            CronExpressions: []string{cronExpr}, // e.g., "0 */6 * * *" (every 6h)
+        },
+        Action: &amp;client.ScheduleWorkflowAction{
+            Workflow:  RunWorkflow,
+            Args:      []interface{}{RunParams{StackID: stackID, RunType: "drift_detection"}},
+            TaskQueue: "default-workers",
+        },
+        Overlap: enums.SCHEDULE_OVERLAP_POLICY_SKIP, // Skip if previous still running
+    })
+
+    // Store schedule reference in PostgreSQL
+    return s.driftRepo.Create(ctx, &amp;DriftDetectionSchedule{
+        StackID:            stackID,
+        CronExpression:     cronExpr,
+        TemporalScheduleID: scheduleID,
+        IsActive:           true,
+    })
+}
+</pre>
+
+<h4>Temporal vs. Alternatives</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Aspect</th><th>Temporal</th><th>Apache Airflow</th><th>AWS Step Functions</th><th>Custom (Redis + goroutines)</th></tr></thead>
+  <tbody>
+    <tr><td>Execution model</td><td>Durable workflows (event-sourced)</td><td>DAG of tasks (scheduler)</td><td>State machine (JSON)</td><td>In-process (lost on crash)</td></tr>
+    <tr><td>Long-running (days)</td><td>Native (signals + timers)</td><td>Not designed for it</td><td>Yes (wait states)</td><td>Manual polling</td></tr>
+    <tr><td>Human approval</td><td>Signals (instant resume)</td><td>Sensors (polling)</td><td>Callback pattern</td><td>Manual webhook</td></tr>
+    <tr><td>Dynamic workflows</td><td>Full Go/Python code</td><td>Static DAGs (mostly)</td><td>JSON state machine</td><td>Custom code</td></tr>
+    <tr><td>Worker routing</td><td>Named task queues</td><td>Celery queues</td><td>Lambda / ECS</td><td>Custom routing</td></tr>
+    <tr><td>Retry &amp; backoff</td><td>Built-in per activity</td><td>Built-in per task</td><td>Built-in per state</td><td>Manual implementation</td></tr>
+    <tr><td>Failure recovery</td><td>Automatic replay from history</td><td>Scheduler retry</td><td>Automatic</td><td>Lost state on crash</td></tr>
+    <tr><td>Saga / rollback</td><td>Native compensation</td><td>Manual</td><td>Manual</td><td>Manual</td></tr>
+    <tr><td>Visibility / search</td><td>Built-in search attributes</td><td>Airflow UI</td><td>CloudWatch</td><td>Custom dashboard</td></tr>
+    <tr><td>Best for</td><td>Long-running business workflows</td><td>Batch data pipelines</td><td>Cloud-native orchestration</td><td>Simple async tasks</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ── 5.2 Policy Engine ────────────────────────────────── -->
+<div class="dd-section" id="dd-policy">
+<h3>5.2 Policy Engine (OPA / Rego)</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR-2</span> Policy Engine &amp; Approvals &mdash; OPA evaluates Rego policies against Terraform plan output</li>
+    <li><span class="tag-nfr">NFR-1</span> Performance &mdash; embedded OPA evaluates policies in &lt; 500ms</li>
+  </ul>
+</div>
+
+<p><strong>Open Policy Agent (OPA)</strong> is a general-purpose policy engine that evaluates policies written in <strong>Rego</strong>, a declarative query language. We embed OPA as a Go library (<code>github.com/open-policy-agent/opa/rego</code>) &mdash; no external service required. Policy evaluation happens as a Temporal activity during each run.</p>
+
+<h4>Policy Types</h4>
+
+<p><strong>Plan Policies</strong> validate the Terraform plan output. They receive the full plan JSON and return deny reasons if the plan violates any rules:</p>
+
+<pre>
+# Plan policy: deny destroying production databases
+package spacelift.plan
+
+import future.keywords.in
+
+deny[reason] {
+    resource := input.terraform.resource_changes[_]
+    "delete" in resource.change.actions
+    resource.type == "aws_rds_instance"
+    resource.change.before.tags.environment == "production"
+    reason := sprintf(
+        "Cannot destroy production database: %s",
+        [resource.address]
+    )
+}
+
+deny[reason] {
+    resource := input.terraform.resource_changes[_]
+    "delete" in resource.change.actions
+    count_destroys := count([r |
+        r := input.terraform.resource_changes[_]
+        "delete" in r.change.actions
+    ])
+    count_destroys > 10
+    reason := sprintf(
+        "Destroying %d resources exceeds safety limit of 10",
+        [count_destroys]
+    )
+}
+
+deny[reason] {
+    resource := input.terraform.resource_changes[_]
+    resource.type == "aws_security_group_rule"
+    resource.change.after.cidr_blocks[_] == "0.0.0.0/0"
+    resource.change.after.type == "ingress"
+    reason := sprintf(
+        "Security group rule %s opens ingress to 0.0.0.0/0",
+        [resource.address]
+    )
+}
+</pre>
+
+<p><strong>Approval Policies</strong> determine whether a run requires human approval and how many approvals are needed:</p>
+
+<pre>
+# Approval policy: production stacks require 2 approvals from admins
+package spacelift.approval
+
+approval_required {
+    "production" in input.stack.labels
+}
+
+approval_required {
+    changes := input.terraform.resource_changes
+    destroy_count := count([r | r := changes[_]; "delete" in r.change.actions])
+    destroy_count > 0
+}
+
+minimum_approvals := 2 {
+    "production" in input.stack.labels
+}
+
+minimum_approvals := 1 {
+    not "production" in input.stack.labels
+}
+</pre>
+
+<p><strong>Access Policies</strong> control who can trigger runs:</p>
+
+<pre>
+# Access policy: only admins and owners can apply to production
+package spacelift.access
+
+allow {
+    input.action == "trigger_run"
+    "production" in input.stack.labels
+    input.user.role in {"admin", "owner"}
+}
+
+allow {
+    input.action == "trigger_run"
+    not "production" in input.stack.labels
+    input.user.role in {"admin", "owner", "engineer"}
+}
+
+deny[reason] {
+    input.action == "trigger_run"
+    "production" in input.stack.labels
+    not input.user.role in {"admin", "owner"}
+    reason := "Only admins can trigger production runs"
+}
+</pre>
+
+<h4>Policy Evaluation as Temporal Activity</h4>
+
+<pre>
+func PolicyEvalActivity(ctx context.Context, params PolicyEvalParams) (PolicyResult, error) {
+    // Load all active policies for the organization
+    policies, err := policyRepo.ListByOrgActive(ctx, params.OrgID)
+    if err != nil {
+        return PolicyResult{}, err
+    }
+
+    result := PolicyResult{PlanPassed: true}
+
+    for _, policy := range policies {
+        if policy.Type != "plan" &amp;&amp; policy.Type != "approval" {
+            continue
+        }
+
+        // Prepare OPA input
+        input := map[string]interface{}{
+            "stack":     params.StackInfo,
+            "terraform": params.PlanJSON,
+            "run":       params.RunInfo,
+        }
+
+        // Evaluate Rego policy
+        r := rego.New(
+            rego.Query("data.spacelift." + policy.Type),
+            rego.Module(policy.Name, policy.Body),
+            rego.Input(input),
+        )
+
+        rs, err := r.Eval(ctx)
+        if err != nil {
+            return PolicyResult{}, fmt.Errorf("policy %s eval failed: %w", policy.Name, err)
+        }
+
+        // Process results
+        evaluation := PolicyEvaluation{
+            PolicyID: policy.ID,
+            RunID:    params.RunID,
+            Passed:   true,
+        }
+
+        // Check deny rules for plan policies
+        if policy.Type == "plan" {
+            if denies, ok := extractDenies(rs); len(denies) > 0 &amp;&amp; ok {
+                evaluation.Passed = false
+                evaluation.DenyReasons = denies
+                result.PlanPassed = false
+                result.DenyReasons = append(result.DenyReasons, denies...)
+            }
+        }
+
+        // Check approval requirements
+        if policy.Type == "approval" {
+            if isRequired, minApprovals := extractApprovalReqs(rs); isRequired {
+                result.RequiresApproval = true
+                if minApprovals > result.MinApprovals {
+                    result.MinApprovals = minApprovals
+                }
+            }
+        }
+
+        // Store evaluation result
+        policyEvalRepo.Create(ctx, &amp;evaluation)
+    }
+
+    return result, nil
+}
+</pre>
+
+<h4>Policy Testing</h4>
+
+<p>Engineers can test policies against sample plan JSON before activating them. The API accepts a Rego body and a sample plan JSON, runs OPA evaluation in a sandbox, and returns the result &mdash; including which rules would fire and which deny reasons would be produced.</p>
+
+</div>
+
+<!-- ── 5.3 State Management ─────────────────────────────── -->
+<div class="dd-section" id="dd-state">
+<h3>5.3 State Management &amp; Versioning</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR-4</span> Drift Detection &amp; State Management &mdash; versioned, encrypted, locked state files</li>
+    <li><span class="tag-nfr">NFR-4</span> Reliability &mdash; state locking prevents concurrent modifications</li>
+  </ul>
+</div>
+
+<h4>State Storage in MinIO</h4>
+
+<p>Terraform state files are stored as objects in MinIO (S3-compatible). Each state version is a separate object, enabling versioning and rollback:</p>
+
+<pre>
+# MinIO object path convention:
+orgs/{org_id}/stacks/{stack_id}/state/{serial}.tfstate
+
+# Example:
+orgs/550e8400/stacks/6ba7b810/state/42.tfstate     # Version 42
+orgs/550e8400/stacks/6ba7b810/state/43.tfstate     # Version 43 (current)
+
+# Plan artifacts:
+orgs/{org_id}/stacks/{stack_id}/plans/{run_id}.tfplan
+</pre>
+
+<h4>State Locking</h4>
+
+<p>Concurrent <code>terraform apply</code> operations on the same stack would corrupt state. We use Redis distributed locks to enforce mutual exclusion:</p>
+
+<pre>
+func (s *StateService) AcquireLock(ctx context.Context, stackID string) (string, error) {
+    lockKey := fmt.Sprintf("state-lock:%s", stackID)
+    lockValue := uuid.New().String() // Unique token for safe release
+
+    // SETNX with 30-minute TTL (prevents deadlocks if worker crashes)
+    ok, err := s.redis.SetNX(ctx, lockKey, lockValue, 30*time.Minute).Result()
+    if err != nil {
+        return "", err
+    }
+    if !ok {
+        return "", ErrStateLocked
+    }
+
+    return lockValue, nil
+}
+
+func (s *StateService) ReleaseLock(ctx context.Context, stackID, lockValue string) error {
+    lockKey := fmt.Sprintf("state-lock:%s", stackID)
+
+    // Lua script: only release if we hold the lock (compare-and-delete)
+    script := redis.NewScript(`
+        if redis.call("get", KEYS[1]) == ARGV[1] then
+            return redis.call("del", KEYS[1])
+        end
+        return 0
+    `)
+    return script.Run(ctx, s.redis, []string{lockKey}, lockValue).Err()
+}
+</pre>
+
+<h4>Encryption at Rest</h4>
+
+<p>Terraform state often contains sensitive data (database passwords, API keys). State files are encrypted with AES-256-GCM before upload to MinIO:</p>
+
+<pre>
+func (s *StateService) EncryptAndStore(ctx context.Context, stackID string, serial int, stateData []byte) error {
+    // Derive encryption key from org master key + stack ID
+    key := deriveKey(s.orgMasterKey, stackID)
+
+    // AES-256-GCM encryption
+    block, _ := aes.NewCipher(key)
+    gcm, _ := cipher.NewGCM(block)
+    nonce := make([]byte, gcm.NonceSize())
+    io.ReadFull(rand.Reader, nonce)
+    encrypted := gcm.Seal(nonce, nonce, stateData, nil)
+
+    // Upload to MinIO
+    path := fmt.Sprintf("orgs/%s/stacks/%s/state/%d.tfstate", orgID, stackID, serial)
+    _, err := s.minio.PutObject(ctx, "spacelift-state", path,
+        bytes.NewReader(encrypted), int64(len(encrypted)),
+        minio.PutObjectOptions{ContentType: "application/octet-stream"})
+
+    // Record metadata in PostgreSQL
+    return s.stateRepo.Create(ctx, &amp;StateVersion{
+        StackID:        stackID,
+        Serial:         serial,
+        StatePath:      path,
+        SizeBytes:      int64(len(stateData)),
+        ChecksumSHA256: sha256Hex(stateData),
+    })
+}
+</pre>
+
+<h4>State Rollback</h4>
+
+<p>To rollback, the API retrieves a previous state version from MinIO, decrypts it, and writes it as the new current state. This creates a new state version (incrementing the serial) pointing to the old data, preserving the full history. Combined with running <code>terraform plan</code> against the rolled-back state, engineers can verify the rollback before applying.</p>
+
+</div>
+
+<!-- ── 5.4 VCS Integration ──────────────────────────────── -->
+<div class="dd-section" id="dd-vcs">
+<h3>5.4 VCS Integration &amp; Webhooks</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR-1</span> Run Pipeline &amp; Orchestration &mdash; VCS push triggers automated runs</li>
+  </ul>
+</div>
+
+<h4>Webhook Processing</h4>
+
+<p>When a developer pushes code to a tracked branch, GitHub/GitLab sends a webhook to our receiver:</p>
+
+<pre>
+func (h *WebhookHandler) HandleGitHub(w http.ResponseWriter, r *http.Request) {
+    // 1. Verify HMAC-SHA256 signature
+    signature := r.Header.Get("X-Hub-Signature-256")
+    body, _ := io.ReadAll(r.Body)
+    if !verifyGitHubSignature(body, signature, h.webhookSecret) {
+        http.Error(w, "Invalid signature", http.StatusUnauthorized)
+        return
+    }
+
+    event := r.Header.Get("X-GitHub-Event")
+    switch event {
+    case "push":
+        var payload GitHubPushEvent
+        json.Unmarshal(body, &amp;payload)
+        h.handlePush(r.Context(), payload)
+    case "pull_request":
+        var payload GitHubPREvent
+        json.Unmarshal(body, &amp;payload)
+        h.handlePR(r.Context(), payload)
+    }
+
+    w.WriteHeader(http.StatusOK)
+}
+
+func (h *WebhookHandler) handlePush(ctx context.Context, event GitHubPushEvent) {
+    // Find stacks tracking this repo + branch
+    stacks, _ := h.stackRepo.FindByRepoAndBranch(ctx, event.Repository.FullName, event.Ref)
+
+    for _, stack := range stacks {
+        // Check which files changed
+        changedFiles := collectChangedFiles(event.Commits)
+
+        // Only trigger if changes affect this stack's working directory
+        if !affectsDirectory(changedFiles, stack.WorkingDirectory) {
+            continue
+        }
+
+        // Evaluate access policy before triggering
+        if !h.policyEngine.CheckAccess(ctx, stack, "vcs_trigger") {
+            continue
+        }
+
+        // Create run via Temporal
+        runType := "triggered"
+        if stack.AutoDeploy {
+            runType = "triggered" // Full plan + apply
+        }
+
+        h.runService.TriggerRun(ctx, TriggerRunParams{
+            StackID:     stack.ID,
+            CommitSHA:   event.After,
+            TriggeredBy: "vcs:" + event.Pusher.Name,
+            RunType:     runType,
+        })
+    }
+}
+</pre>
+
+<h4>PR Plan Preview</h4>
+
+<p>When a PR is opened or updated, we trigger a plan-only run and post the plan summary as a PR comment. This gives reviewers visibility into infrastructure changes before merge:</p>
+
+<pre>
+func (h *WebhookHandler) handlePR(ctx context.Context, event GitHubPREvent) {
+    if event.Action != "opened" &amp;&amp; event.Action != "synchronize" {
+        return
+    }
+
+    stacks, _ := h.stackRepo.FindByRepoAndBranch(ctx, event.Repository.FullName, event.PullRequest.Base.Ref)
+
+    for _, stack := range stacks {
+        // Trigger plan-only run against PR branch
+        run, _ := h.runService.TriggerRun(ctx, TriggerRunParams{
+            StackID:     stack.ID,
+            CommitSHA:   event.PullRequest.Head.SHA,
+            Branch:      event.PullRequest.Head.Ref,
+            TriggeredBy: "pr:" + event.PullRequest.User.Login,
+            RunType:     "plan_only",
+        })
+
+        // Update commit status to pending
+        h.github.CreateStatus(ctx, event.Repository.FullName, event.PullRequest.Head.SHA,
+            "pending", "Spacelift is planning...", run.URL)
+    }
+}
+</pre>
+
+<h4>Commit Status Updates</h4>
+
+<p>After a run completes, we update the GitHub commit status (or GitLab pipeline status) so the merge check reflects the Spacelift run result:</p>
+
+<pre>
+// Called by a Temporal activity after run completion
+func updateCommitStatus(ctx context.Context, run *Run, stack *Stack) {
+    state := "success"
+    description := fmt.Sprintf("Plan: +%d ~%d -%d",
+        run.ResourceChanges.Add,
+        run.ResourceChanges.Change,
+        run.ResourceChanges.Destroy)
+
+    if run.Status == "failed" {
+        state = "failure"
+        description = "Run failed: " + run.Error
+    }
+
+    githubClient.CreateStatus(ctx, stack.RepoURL, run.CommitSHA, state, description)
+}
+</pre>
+
+</div>
+
+<!-- ── 5.5 Service Architecture ─────────────────────────── -->
+<div class="dd-section" id="dd-architecture">
+<h3>5.5 Service Architecture</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR-3</span> Scalability &mdash; hexagonal layout with clean separation between domain and infrastructure</li>
+  </ul>
+</div>
+
+<h4>File Tree</h4>
+<div class="file-tree"><span class="dir">spacelift/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">server/</span>
+│   │   └── main.go                         <span class="comment"># API server + webhook receiver</span>
+│   └── <span class="dir">worker/</span>
+│       └── main.go                         <span class="comment"># Temporal worker process</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── organization.go                 <span class="comment"># Organization entity + repository port</span>
+│   │   ├── user.go                         <span class="comment"># User entity + repository port</span>
+│   │   ├── stack.go                        <span class="comment"># Stack entity + repository port</span>
+│   │   ├── run.go                          <span class="comment"># Run entity + repository port</span>
+│   │   ├── policy.go                       <span class="comment"># Policy entity + repository port</span>
+│   │   ├── context.go                      <span class="comment"># Context / ContextVariable entities</span>
+│   │   ├── worker_pool.go                  <span class="comment"># WorkerPool / Worker entities</span>
+│   │   ├── state_version.go                <span class="comment"># StateVersion entity</span>
+│   │   └── audit_log.go                    <span class="comment"># AuditLog entity</span>
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">postgres/</span>
+│   │       ├── organization.go             <span class="comment"># pgx implementation</span>
+│   │       ├── user.go
+│   │       ├── stack.go
+│   │       ├── run.go
+│   │       ├── policy.go
+│   │       ├── context.go
+│   │       ├── worker_pool.go
+│   │       ├── state_version.go
+│   │       └── audit_log.go
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go                         <span class="comment"># JWT + bcrypt authentication</span>
+│   │   ├── stack.go                        <span class="comment"># Stack CRUD + dependency management</span>
+│   │   ├── run.go                          <span class="comment"># Run creation + Temporal client</span>
+│   │   ├── policy.go                       <span class="comment"># Policy CRUD + OPA evaluation</span>
+│   │   ├── context.go                      <span class="comment"># Context + variable management</span>
+│   │   ├── state.go                        <span class="comment"># State locking + MinIO operations</span>
+│   │   ├── drift.go                        <span class="comment"># Drift detection schedule management</span>
+│   │   ├── worker_pool.go                  <span class="comment"># Worker pool + registration</span>
+│   │   └── vcs.go                          <span class="comment"># GitHub/GitLab API client</span>
+│   ├── <span class="dir">workflow/</span>
+│   │   ├── run_workflow.go                 <span class="comment"># Temporal RunWorkflow definition</span>
+│   │   ├── dag_workflow.go                 <span class="comment"># Temporal DAGWorkflow for dependencies</span>
+│   │   ├── activities.go                   <span class="comment"># Init, Plan, Apply, PolicyEval, StoreState</span>
+│   │   └── signals.go                      <span class="comment"># Approval signal types</span>
+│   ├── <span class="dir">cache/</span>
+│   │   └── redis.go                        <span class="comment"># Redis cache + pub/sub + locks</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go                       <span class="comment"># Environment-based configuration</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── helpers.go                      <span class="comment"># JSON response helpers</span>
+│   │   ├── auth.go                         <span class="comment"># Auth endpoints</span>
+│   │   ├── organization.go                 <span class="comment"># Org + member management</span>
+│   │   ├── stack.go                        <span class="comment"># Stack CRUD + trigger</span>
+│   │   ├── run.go                          <span class="comment"># Run management + approval</span>
+│   │   ├── policy.go                       <span class="comment"># Policy CRUD + testing</span>
+│   │   ├── context.go                      <span class="comment"># Context management</span>
+│   │   ├── worker_pool.go                  <span class="comment"># Worker pool management</span>
+│   │   ├── state.go                        <span class="comment"># State management</span>
+│   │   ├── webhook.go                      <span class="comment"># GitHub/GitLab webhook receiver</span>
+│   │   └── ws.go                           <span class="comment"># WebSocket: run output streaming</span>
+│   └── <span class="dir">middleware/</span>
+│       ├── auth.go                         <span class="comment"># JWT authentication</span>
+│       ├── rbac.go                         <span class="comment"># Role-based access control</span>
+│       └── ratelimit.go                    <span class="comment"># Redis sliding window</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql
+│   └── 002_seed.sql
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf
+├── docker-compose.yml
+├── Dockerfile.api
+├── Dockerfile.worker
+├── Makefile
+├── go.mod
+└── .gitignore</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Package</th><th>Purpose</th></tr></thead>
+  <tbody>
+    <tr><td><code>go.temporal.io/sdk</code></td><td>Temporal client, workflow, and activity SDK</td></tr>
+    <tr><td><code>github.com/go-chi/chi/v5</code></td><td>HTTP router</td></tr>
+    <tr><td><code>github.com/jackc/pgx/v5</code></td><td>PostgreSQL driver (connection pooling)</td></tr>
+    <tr><td><code>github.com/redis/go-redis/v9</code></td><td>Redis client (caching, locks, pub/sub)</td></tr>
+    <tr><td><code>github.com/minio/minio-go/v7</code></td><td>MinIO S3-compatible client (state storage)</td></tr>
+    <tr><td><code>github.com/open-policy-agent/opa</code></td><td>Embedded OPA engine for Rego evaluation</td></tr>
+    <tr><td><code>github.com/gorilla/websocket</code></td><td>WebSocket (run output streaming)</td></tr>
+    <tr><td><code>github.com/golang-jwt/jwt/v5</code></td><td>JWT authentication</td></tr>
+    <tr><td><code>github.com/google/uuid</code></td><td>UUID generation</td></tr>
+    <tr><td><code>github.com/go-git/go-git/v5</code></td><td>Git clone for Terraform source checkout</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<!-- ── 6.1 Performance ──────────────────────────────────── -->
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Operation</th><th>Target</th><th>Strategy</th></tr></thead>
+  <tbody>
+    <tr><td>Run dispatch</td><td>&lt; 5 s</td><td>Temporal workflow start is near-instant; worker picks up from task queue within seconds</td></tr>
+    <tr><td>Output streaming</td><td>&lt; 500 ms lag</td><td>Activities publish Terraform stdout lines to Redis pub/sub; WebSocket handler subscribes and forwards to client</td></tr>
+    <tr><td>Policy evaluation</td><td>&lt; 500 ms</td><td>Embedded OPA library evaluates Rego in-process; no network round-trip</td></tr>
+    <tr><td>State upload (500 MB)</td><td>Streamed</td><td>MinIO PutObject accepts io.Reader; never loads full state into memory</td></tr>
+    <tr><td>Dashboard API</td><td>&lt; 200 ms</td><td>Redis caching for stack listings and run counts; PostgreSQL indexes on (org_id, status, created_at)</td></tr>
+    <tr><td>Approval signal delivery</td><td>&lt; 100 ms</td><td>Temporal SignalWorkflow is a direct gRPC call; workflow resumes immediately</td></tr>
+    <tr><td>DAG level execution</td><td>Parallel</td><td>Independent stacks at the same DAG level execute as parallel child workflows</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Output Streaming Architecture</h4>
+
+<p>Terraform output is streamed in real-time from worker to browser using Redis pub/sub as the bridge:</p>
+
+<pre>
+// Worker side: activity streams output lines to Redis
+func PlanActivity(ctx context.Context, params PlanParams) (PlanResult, error) {
+    cmd := exec.CommandContext(ctx, "terraform", "plan", "-json", "-out=plan.tfplan")
+    cmd.Dir = params.WorkDir
+
+    stdout, _ := cmd.StdoutPipe()
+    cmd.Start()
+
+    scanner := bufio.NewScanner(stdout)
+    for scanner.Scan() {
+        line := scanner.Text()
+        // Publish each line to Redis pub/sub channel
+        redis.Publish(ctx, fmt.Sprintf("run-output:%s", params.RunID), line)
+        // Also buffer for final storage
+        activity.RecordHeartbeat(ctx, line)
+    }
+    cmd.Wait()
+    // ...
+}
+
+// API side: WebSocket handler subscribes to Redis channel
+func (h *WSHandler) StreamRunOutput(w http.ResponseWriter, r *http.Request) {
+    runID := chi.URLParam(r, "id")
+    conn, _ := upgrader.Upgrade(w, r, nil)
+    defer conn.Close()
+
+    pubsub := h.redis.Subscribe(r.Context(), fmt.Sprintf("run-output:%s", runID))
+    defer pubsub.Close()
+
+    for msg := range pubsub.Channel() {
+        conn.WriteMessage(websocket.TextMessage, []byte(msg.Payload))
+    }
+}
+</pre>
+
+<!-- ── 6.2 Rate Limiting ────────────────────────────────── -->
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Endpoint Class</th><th>Free Tier</th><th>Enterprise</th><th>Key</th></tr></thead>
+  <tbody>
+    <tr><td>Concurrent runs / org</td><td>100</td><td>1,000</td><td><code>runs:concurrent:{org_id}</code></td></tr>
+    <tr><td>API requests / user</td><td>200/min</td><td>1,000/min</td><td><code>api:{user_id}</code></td></tr>
+    <tr><td>Webhook processing / org</td><td>50/sec</td><td>200/sec</td><td><code>webhook:{org_id}</code></td></tr>
+    <tr><td>Worker registrations / pool</td><td>10/min</td><td>50/min</td><td><code>worker-reg:{pool_id}</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Rate limiting uses a Redis sliding window implementation, same pattern as other projects in the repo. Concurrent run limits use <code>SCARD</code> on a Redis set of active run IDs per organization, cleaned up when runs complete.</p>
+
+<!-- ── 6.3 Scalability ──────────────────────────────────── -->
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Component</th><th>Scaling Strategy</th><th>10&times; Growth Plan</th></tr></thead>
+  <tbody>
+    <tr><td>Temporal Workers</td><td>Horizontal &mdash; add more worker instances polling the same task queue</td><td>Scale to 50+ worker instances; Temporal handles task distribution</td></tr>
+    <tr><td>Temporal Server</td><td>Horizontal &mdash; multiple history/matching/frontend shards</td><td>Shard by namespace (one per large org) or workflow ID range</td></tr>
+    <tr><td>PostgreSQL</td><td>Vertical + read replicas; partition audit_logs by month</td><td>Read replicas for dashboard queries; archive old runs</td></tr>
+    <tr><td>MinIO</td><td>Distributed mode (4+ nodes)</td><td>Erasure coding across nodes; tiered storage for old state</td></tr>
+    <tr><td>Redis</td><td>Cluster mode for sharding</td><td>Shard pub/sub channels across cluster nodes</td></tr>
+    <tr><td>API Server</td><td>Horizontal &mdash; stateless instances behind Nginx</td><td>Scale to 10+ instances; Nginx round-robin</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ── 6.4 Reliability ──────────────────────────────────── -->
+<h3 id="nfr-integrity">6.4 Reliability &amp; Data Integrity</h3>
+
+<ul>
+  <li><strong>No duplicate applies</strong> &mdash; Temporal&rsquo;s exactly-once execution guarantee combined with Terraform state locking ensures that even if workers crash, no apply runs twice.</li>
+  <li><strong>State locking</strong> &mdash; Redis distributed locks with TTL prevent concurrent modifications. The TTL (30 min) ensures deadlock recovery if a worker crashes while holding the lock.</li>
+  <li><strong>Webhook reliability</strong> &mdash; GitHub retries failed webhook deliveries with exponential backoff for up to 3 days. Our webhook handler is idempotent: duplicate events are detected via commit SHA and deduplicated.</li>
+  <li><strong>Temporal persistence</strong> &mdash; Temporal&rsquo;s backend (PostgreSQL) persists all workflow state. If the entire Temporal server restarts, all running workflows resume from their last checkpoint.</li>
+  <li><strong>MinIO durability</strong> &mdash; erasure coding (default: 4 data + 2 parity) survives up to 2 disk failures. State files are the most critical asset &mdash; they represent the truth of deployed infrastructure.</li>
+  <li><strong>Audit trail</strong> &mdash; every run trigger, approval, policy evaluation, and state change is recorded in the AuditLog table. The table is append-only with no UPDATE/DELETE operations.</li>
+  <li><strong>Worker heartbeats</strong> &mdash; self-hosted workers send heartbeats via Redis every 30 seconds. Workers that miss 3 consecutive heartbeats are marked offline. Temporal also monitors activity heartbeats and reassigns stuck activities.</li>
+</ul>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="docker">7. Docker Compose &mdash; Local Dev Environment</h2>
+
+<pre>
+version: "3.8"
+
+services:
+  # ── PostgreSQL ────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: spacelift
+      POSTGRES_PASSWORD: spacelift
+      POSTGRES_DB: spacelift
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spacelift"]
+      interval: 5s
+      retries: 5
+
+  # ── Temporal Server ───────────────────────────────
+  temporal:
+    image: temporalio/auto-setup:1.24
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: spacelift
+      POSTGRES_PWD: spacelift
+      POSTGRES_SEEDS: temporal-db
+      DYNAMIC_CONFIG_FILE_PATH: config/dynamicconfig/development.yaml
+    ports:
+      - "7233:7233"    # gRPC
+    depends_on:
+      temporal-db:
+        condition: service_healthy
+
+  # ── Temporal Database (separate from app DB) ──────
+  temporal-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: spacelift
+      POSTGRES_PASSWORD: spacelift
+      POSTGRES_DB: temporal
+    volumes:
+      - temporal-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U spacelift"]
+      interval: 5s
+      retries: 5
+
+  # ── Temporal UI ───────────────────────────────────
+  temporal-ui:
+    image: temporalio/ui:2.26
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CORS_ORIGINS: http://localhost:3000
+    ports:
+      - "8080:8080"
+    depends_on:
+      - temporal
+
+  # ── Redis ─────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 3
+
+  # ── MinIO (S3-compatible state storage) ───────────
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"    # API
+      - "9001:9001"    # Console
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      retries: 3
+
+  # ── Go API Server ─────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      PORT: "8000"
+      DATABASE_URL: postgres://spacelift:spacelift@postgres:5432/spacelift?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      TEMPORAL_ADDRESS: temporal:7233
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET: spacelift-state
+      JWT_SECRET: dev-secret-change-in-production
+      WEBHOOK_SECRET: dev-webhook-secret
+      GITHUB_APP_PRIVATE_KEY: ""
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      temporal:
+        condition: service_started
+      minio:
+        condition: service_healthy
+
+  # ── Temporal Worker ───────────────────────────────
+  temporal-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+      TASK_QUEUE: default-workers
+      DATABASE_URL: postgres://spacelift:spacelift@postgres:5432/spacelift?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_BUCKET: spacelift-state
+    depends_on:
+      temporal:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  # ── Nginx ─────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  temporal-pgdata:
+  minio-data:
+</pre>
+
+<h4>Dockerfile (API)</h4>
+<pre>
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o server ./cmd/server
+
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates
+COPY --from=build /app/server /server
+EXPOSE 8000
+CMD ["/server"]
+</pre>
+
+<h4>Dockerfile (Worker)</h4>
+<pre>
+FROM golang:1.22-alpine AS build
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o worker ./cmd/worker
+
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates terraform
+COPY --from=build /app/worker /worker
+CMD ["/worker"]
+</pre>
+
+<h4>Makefile</h4>
+<pre>
+.PHONY: up down logs test migrate seed
+
+up:
+	docker compose up -d
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f api temporal-worker
+
+test:
+	go test ./...
+
+temporal-ui:
+	@echo "Temporal UI: http://localhost:8080"
+	@echo "MinIO Console: http://localhost:9001"
+</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> &mdash; Docker Compose &amp; Core Backend</h4>
+  <p>Foundation: PostgreSQL schema, Go API skeleton, authentication, organization and user management.</p>
+  <ol>
+    <li>Set up Docker Compose with PostgreSQL, Redis, MinIO, Temporal, Nginx</li>
+    <li>Domain types: Organization, User, Stack, Context, ContextVariable</li>
+    <li>PostgreSQL repositories with pgx connection pooling</li>
+    <li>JWT authentication (register, login, refresh)</li>
+    <li>Stack CRUD with label filtering</li>
+    <li>Context management: create, attach to stacks, merge variables by priority</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> &mdash; Temporal Integration &amp; RunWorkflow</h4>
+  <p>Core pipeline: Temporal server connection, RunWorkflow definition, Init and Plan activities.</p>
+  <ol>
+    <li>Temporal client setup and worker registration</li>
+    <li>RunWorkflow skeleton: Init &rarr; Plan activities</li>
+    <li>InitActivity: clone repo via go-git, set up Terraform workspace, inject context variables</li>
+    <li>PlanActivity: execute <code>terraform plan -json</code>, parse resource changes, stream output to Redis pub/sub</li>
+    <li>Run entity: create on trigger, update status as workflow progresses</li>
+    <li>WebSocket endpoint for real-time output streaming</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> &mdash; State Management &amp; Apply</h4>
+  <p>Terraform state storage in MinIO with versioning, locking, and encryption.</p>
+  <ol>
+    <li>ApplyActivity: execute <code>terraform apply</code>, stream output</li>
+    <li>StoreStateActivity: encrypt and upload state to MinIO</li>
+    <li>Redis state locking (SETNX with TTL)</li>
+    <li>StateVersion records in PostgreSQL</li>
+    <li>State download endpoint (streamed from MinIO)</li>
+    <li>State rollback: restore previous version</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> &mdash; Policy Engine (OPA / Rego)</h4>
+  <p>Embedded OPA evaluation as a Temporal activity.</p>
+  <ol>
+    <li>Policy CRUD endpoints (create, update, list, delete)</li>
+    <li>PolicyEvalActivity: load org policies, evaluate against plan JSON</li>
+    <li>Plan policies: deny rules with reasons</li>
+    <li>Store PolicyEvaluation records for audit</li>
+    <li>Policy testing endpoint (evaluate against sample plan)</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> &mdash; Approval Flow</h4>
+  <p>Human approval gates using Temporal signals.</p>
+  <ol>
+    <li>Approval policies: determine if approval is required and minimum count</li>
+    <li>Temporal signal handling in RunWorkflow (waitForApproval)</li>
+    <li>Approve/reject API endpoints that send Temporal signals</li>
+    <li>Approval timeout (72 hours default, configurable)</li>
+    <li>Approval entity: record decisions with comments</li>
+    <li>WebSocket notification when run awaits approval</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> &mdash; VCS Integration</h4>
+  <p>GitHub and GitLab webhook processing for automated triggers.</p>
+  <ol>
+    <li>GitHub webhook receiver with HMAC-SHA256 signature verification</li>
+    <li>Push event handling: find affected stacks, trigger runs</li>
+    <li>PR event handling: plan-only runs, post plan summary as PR comment</li>
+    <li>Commit status updates (pending/success/failure)</li>
+    <li>GitLab webhook support (token header verification)</li>
+    <li>Changed-file detection: only trigger stacks whose working directory is affected</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> &mdash; Stack Dependencies &amp; DAG Execution</h4>
+  <p>Directed acyclic graph of stack dependencies with topological execution.</p>
+  <ol>
+    <li>StackDependency entity: output-to-input variable mappings</li>
+    <li>Cycle detection on dependency creation (DFS-based)</li>
+    <li>DAGWorkflow: topological sort, parallel child workflows per level</li>
+    <li>Output collection: pass parent stack outputs as child input variables</li>
+    <li>Cascade triggering: when a parent applies, automatically plan dependents</li>
+    <li>TriggerDependentsActivity: find downstream stacks and trigger them</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> &mdash; Drift Detection</h4>
+  <p>Scheduled plan-only runs to detect configuration drift.</p>
+  <ol>
+    <li>DriftDetectionSchedule entity with Temporal schedule reference</li>
+    <li>Temporal cron schedule creation/deletion</li>
+    <li>Plan-only RunWorkflow variant (skip apply step)</li>
+    <li>Drift detection reporting: resource changes summary</li>
+    <li>Drift notification via WebSocket push</li>
+    <li>Audit log integration for drift events</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 9</span> &mdash; Frontend &amp; Polish</h4>
+  <p>React dashboard with real-time run viewer and DAG visualization.</p>
+  <ol>
+    <li>Stack list with label filtering and health indicators</li>
+    <li>Run viewer: real-time output streaming, plan diff, resource changes summary</li>
+    <li>Approval UI: review plan, approve/reject with comment</li>
+    <li>DAG visualization: interactive dependency graph with run status per stack</li>
+    <li>Policy editor with syntax highlighting and test runner</li>
+    <li>Worker pool management with health status indicators</li>
+    <li>Audit log viewer with filters</li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead><tr><th>Decision</th><th>Choice</th><th>Alternatives Considered</th><th>Rationale</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Workflow orchestration</td>
+      <td>Temporal</td>
+      <td>Apache Airflow, AWS Step Functions, Custom Redis + goroutines</td>
+      <td>IaC runs are long-running workflows (minutes to hours) with human approval gates. Temporal&rsquo;s durable execution guarantees no Terraform apply is duplicated or lost. Signals enable instant approval without polling. Task queue routing maps naturally to self-hosted worker pools. Airflow&rsquo;s static DAG model doesn&rsquo;t support dynamic approval gates. <strong>Tradeoff:</strong> Temporal adds operational complexity (its own cluster with PostgreSQL backend).</td>
+    </tr>
+    <tr>
+      <td>Policy engine</td>
+      <td>OPA / Rego (embedded)</td>
+      <td>Custom rule engine, Sentinel (HashiCorp)</td>
+      <td>OPA/Rego is the industry standard for policy-as-code in infrastructure. Teams already know Rego from Kubernetes admission controllers. The Go library embeds evaluation without an external service. Rego is purpose-built for declarative deny/allow rules over JSON. <strong>Tradeoff:</strong> Rego has a learning curve, but far more expressive than a custom UI builder.</td>
+    </tr>
+    <tr>
+      <td>State storage</td>
+      <td>MinIO (S3-compatible)</td>
+      <td>PostgreSQL BYTEA, Local filesystem</td>
+      <td>Terraform state files range from 1 KB to 500 MB. Large blobs in PostgreSQL degrade query performance and bloat WAL/backups. MinIO provides streaming upload/download, versioning, and S3-compatible API. Workers upload state directly to MinIO. <strong>Tradeoff:</strong> adds another service, but MinIO is lightweight and S3 tools work out of the box.</td>
+    </tr>
+    <tr>
+      <td>Worker pool routing</td>
+      <td>Temporal task queues</td>
+      <td>VPN/tunnel infrastructure, SSH tunnels</td>
+      <td>Self-hosted workers in private networks poll their Temporal task queue from inside the network. No inbound connectivity required &mdash; only outbound HTTPS to the Temporal server. Terraform executes with direct access to private cloud APIs. <strong>Tradeoff:</strong> workers must have Temporal SDK, but simpler than VPN/tunnel infrastructure.</td>
+    </tr>
+    <tr>
+      <td>Drift detection scheduling</td>
+      <td>Temporal cron schedules</td>
+      <td>OS cron, Dedicated scheduler service</td>
+      <td>Temporal schedules are durable (survive restarts), handle overlap policies (skip if previous still running), and are queryable through the same API. OS cron is a SPOF. A separate scheduler service duplicates Temporal&rsquo;s built-in capability. <strong>Tradeoff:</strong> couples drift detection to Temporal availability.</td>
+    </tr>
+    <tr>
+      <td>Output streaming</td>
+      <td>Redis pub/sub + WebSocket</td>
+      <td>Server-Sent Events, gRPC streaming, Polling</td>
+      <td>Redis pub/sub bridges the gap between Temporal workers (producers) and API servers (consumers) without tight coupling. WebSocket provides bidirectional communication for future interactive features (cancel from UI). <strong>Tradeoff:</strong> Redis pub/sub is fire-and-forget (no persistence), but output is also buffered in the Run record for replay.</td>
+    </tr>
+    <tr>
+      <td>Secret encryption</td>
+      <td>AES-256-GCM with per-org master key</td>
+      <td>HashiCorp Vault, AWS KMS, Application-level encryption</td>
+      <td>Context variables and state files contain sensitive data. AES-256-GCM provides authenticated encryption without an external key management service. Each org has its own master key. <strong>Tradeoff:</strong> key rotation requires re-encrypting all variables, but simpler to operate than Vault for a local dev environment.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
