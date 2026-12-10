@@ -1,0 +1,2733 @@
+<meta charset="utf-8">
+<title>Instagram Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #be185d;
+  --accent-soft: #fce7f3;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #f472b6;
+    --accent-soft: #500724;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #f472b6;
+  --accent-soft: #500724;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol, .phase-card ul {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+
+.store-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 1px 8px;
+  border-radius: 3px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.store-badge.pg { background: #dbeafe; color: #1e40af; }
+.store-badge.neo { background: #fce7f3; color: #be185d; }
+.store-badge.redis { background: #fee2e2; color: #991b1b; }
+.store-badge.minio { background: #dcfce7; color: #166534; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .store-badge.pg { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .store-badge.neo { background: #500724; color: #f472b6; }
+  :root:not([data-theme="light"]) .store-badge.redis { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .store-badge.minio { background: #052e16; color: #86efac; }
+}
+:root[data-theme="dark"] .store-badge.pg { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .store-badge.neo { background: #500724; color: #f472b6; }
+:root[data-theme="dark"] .store-badge.redis { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .store-badge.minio { background: #052e16; color: #86efac; }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>Instagram Clone Architecture</h1>
+<p class="subtitle">Full-stack system design — React, Go, PostgreSQL, Neo4j, Redis, MinIO, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag primary">Neo4j</span>
+  <span class="tag">Redis</span>
+  <span class="tag">MinIO</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-posts"><span class="num">4.1</span> Posts &amp; Media</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-social"><span class="num">4.2</span> Social Graph &amp; Feed</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-stories"><span class="num">4.3</span> Stories</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-explore"><span class="num">4.4</span> Explore &amp; Search</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-social"><span class="num">5.1</span> Social Graph with Neo4j</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-media"><span class="num">5.2</span> Posts &amp; Media Pipeline</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-feed"><span class="num">5.3</span> Feed Generation</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-stories"><span class="num">5.4</span> Stories</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose &mdash; Local Dev Environment</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 1. REQUIREMENTS                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view public user profiles and their photo grid so I can browse content without signing up.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register with email so I can start sharing photos and following people.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can upload photos with captions and hashtags so my followers can see them.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can follow and unfollow other users so I can curate my feed.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can see a personalized feed of posts from people I follow, with the latest photos first.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can like and comment on posts so I can engage with content.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can see who liked a post and who follows a user so I can discover people.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can see mutual followers with another user so I know our shared connections.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can get follow suggestions based on my social graph so I can find interesting people.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can post stories that disappear after 24 hours so I can share ephemeral moments.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can see who viewed my story so I know who is watching.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can explore trending posts and hashtags so I can discover new content.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can search for users by username and posts by hashtag so I can find specific content.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can edit my profile — bio, display name, and avatar — so I can present myself.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Posts &amp; Media</h4>
+    <ul>
+      <li>Upload photos (JPEG, PNG, WebP up to 10 MB) with captions and hashtags</li>
+      <li>Async image processing: generate thumbnail (150×150), small (320px), medium (640px), large (1080px)</li>
+      <li>Nginx CDN layer caches processed images for fast serving</li>
+      <li>Like and unlike posts (one like per user per post)</li>
+      <li>Threaded comments on posts</li>
+      <li>Delete own posts (cascade: comments, likes, images, feed entries)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Social Graph &amp; Feed</h4>
+    <ul>
+      <li>Follow/unfollow users — directed edges in Neo4j</li>
+      <li>Mutual followers — graph traversal: users both A and B follow</li>
+      <li>Follow suggestions — 2nd-degree connections ranked by mutual count</li>
+      <li>Personalized feed — hybrid fan-out: push for &lt; 10K followers, pull for celebrities</li>
+      <li>Feed stored as Redis sorted sets (post IDs scored by timestamp)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Stories</h4>
+    <ul>
+      <li>Upload ephemeral photos/videos that expire after 24 hours</li>
+      <li>Story feed — ring of active stories from followed users</li>
+      <li>View tracking — see who watched each story</li>
+      <li>Stories live in Redis + MinIO only — never persisted to PostgreSQL</li>
+      <li>Background worker prunes expired stories and deletes media</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Explore &amp; Search</h4>
+    <ul>
+      <li>Trending hashtags — Redis sorted set with time-decay scoring</li>
+      <li>Explore page — popular recent posts from outside the user's follow graph</li>
+      <li>Search users by username (PostgreSQL ILIKE with trigram index)</li>
+      <li>Search posts by hashtag (PostgreSQL GIN index on <code>hashtags text[]</code>)</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Feed load &lt; 100ms (Redis sorted set + batch PG fetch)</li>
+      <li>Follow operation &lt; 50ms (Neo4j edge creation)</li>
+      <li>Image serve &lt; 20ms (Nginx cache hit)</li>
+      <li>Mutual followers &lt; 100ms (Neo4j traversal)</li>
+      <li>Suggestions &lt; 200ms (2-degree Neo4j traversal)</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Post upload: 20/hour per user</li>
+      <li>Like: 200/min per user</li>
+      <li>Follow: 60/hour per user</li>
+      <li>Comment: 60/min per user</li>
+      <li>Sliding window counter (Redis-backed) with <code>X-RateLimit-*</code> headers</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Neo4j handles billions of edges with index-free adjacency — consistent O(edges) traversals</li>
+      <li>Redis feed caches scale linearly with user count</li>
+      <li>MinIO scales horizontally for image storage</li>
+      <li>Stateless Go API servers behind Nginx load balancer</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL is source of truth for all persistent data (users, posts, comments, likes)</li>
+      <li>Neo4j is source of truth for follow relationships (dual-write with PG denormalized counts)</li>
+      <li>Redis feed degradation: on cache miss, rebuild from PG (slower but correct)</li>
+      <li>MinIO replication for image durability</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Users</td><td>~1M</td><td>JWT stateless — no session store needed</td></tr>
+        <tr><td>Posts</td><td>~10M</td><td>~40M processed images in MinIO (4 sizes per post)</td></tr>
+        <tr><td>Follow relationships</td><td>~50M edges</td><td>Neo4j handles millions of edges with sub-100ms traversals</td></tr>
+        <tr><td>Avg follows per user</td><td>~500</td><td>Fan-out on write pushes to ~500 feeds per post</td></tr>
+        <tr><td>Daily active users</td><td>~100K</td><td>Peak 50K feed loads/min, 200K likes/min</td></tr>
+        <tr><td>Post uploads</td><td>~5K/hour peak</td><td>Image processing workers handle async resizing pipeline</td></tr>
+        <tr><td>Image storage</td><td>~2 TB</td><td>Avg 500 KB per processed set × 10M posts</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 2. ENTITIES                                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">username</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">display_name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">bio</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">is_private</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">post_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">follower_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">following_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (username), (email)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>User Node <span class="store-badge neo">Neo4j</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">STRING (UUID)</span></div>
+      <div class="field"><span class="field-name">username</span> <span class="field-type">STRING</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name" style="font-size: 0.78rem; color: var(--fg-muted);">Label: :User</span></div>
+    </div>
+    <div class="constraint">INDEX ON :User(id), :User(username)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>FOLLOWS <span class="store-badge neo">Neo4j</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name">(:User)-[:FOLLOWS]->(:User)</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">since</span> <span class="field-type">DATETIME</span></div>
+    </div>
+    <div class="constraint">Directed edge — follower → following</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Post <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">caption</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">hashtags</span> <span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name">image_key</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">image_width</span> <span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">image_height</span> <span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">VARCHAR</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">like_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">comment_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (user_id, created_at DESC), GIN(hashtags)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Comment <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">post_id</span> <span class="field-type">UUID FK → posts</span></div>
+      <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">body</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (post_id, created_at DESC)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Like <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">post_id</span> <span class="field-type">UUID FK → posts</span></div>
+      <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PK: (post_id, user_id) — one like per user per post</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Story <span class="store-badge redis">Redis</span> <span class="store-badge minio">MinIO</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">user_id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">media_key</span> <span class="field-type">STRING</span></div>
+      <div class="field"><span class="field-name">media_type</span> <span class="field-type">image | video</span></div>
+      <div class="field"><span class="field-name">expires_at</span> <span class="field-type">UNIX TS (score)</span></div>
+    </div>
+    <div class="constraint">Redis sorted set: stories:{user_id} scored by expires_at</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Feed <span class="store-badge redis">Redis</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name">feed:{user_id}</span> <span class="field-type">ZSET</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">member</span> <span class="field-type">post_id (UUID)</span></div>
+      <div class="field"><span class="field-name">score</span> <span class="field-type">created_at (UNIX)</span></div>
+    </div>
+    <div class="constraint">Pre-computed timeline — last 1000 posts per user</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+                    ┌─────────────────────────────┐
+                    │      Neo4j Graph              │
+                    │                               │
+                    │  (User)──[:FOLLOWS]──>(User)  │
+                    │                               │
+                    │  Mutual followers, suggestions │
+                    │  2nd-degree connections        │
+                    └───────────────┬───────────────┘
+                                    │ user.id
+                    ┌───────────────┴───────────────┐
+                    │          PostgreSQL             │
+                    │                                │
+  ┌──────────┐     │  ┌──────┐    ┌────────┐        │     ┌───────────┐
+  │  MinIO   │◄────│──│ Post │───►│Comment │        │     │   Redis   │
+  │ (images) │     │  └──┬───┘    └────────┘        │     │           │
+  └──────────┘     │     │                          │     │ feed:uid  │
+                   │     ▼                          │     │ stories:  │
+                   │  ┌──────┐    ┌──────┐          │     │ likes:    │
+                   │  │ Like │    │ User │          │     │ trending  │
+                   │  └──────┘    └──────┘          │     └───────────┘
+                   └────────────────────────────────┘
+</div>
+
+<h4>Key Design Decisions</h4>
+<ul>
+  <li><strong>Social graph in Neo4j, NOT PostgreSQL</strong> — a <code>follows</code> table in PG works for simple follow/unfollow but becomes a performance nightmare for graph traversals. Mutual followers requires a self-join on a potentially huge table; suggestions require recursive CTEs. Neo4j was built for exactly this.</li>
+  <li><strong>Dual write: PostgreSQL + Neo4j</strong> — user creation writes to both PG (profile data) and Neo4j (lightweight node). Follow/unfollow writes to Neo4j (graph) and updates PG denormalized counts. PG is source of truth for user data; Neo4j is source of truth for relationships.</li>
+  <li><strong>Feed in Redis sorted sets</strong> — the feed is a materialized view that changes with every post from every followed user. Redis ZADD/ZREVRANGE is O(log N) and returns results in &lt; 1ms. PostgreSQL would require complex joins on every feed load.</li>
+  <li><strong>Stories in Redis + MinIO only</strong> — ephemeral by design (24hr TTL). No PostgreSQL durability needed for content that disappears. Redis sorted sets with score = expiry timestamp enable instant expiry checks.</li>
+</ul>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 3. API DESIGN                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="api">3. API Design</h2>
+
+<p>REST API with JWT authentication. All authenticated endpoints require <code>Authorization: Bearer &lt;token&gt;</code>. Responses are JSON. Pagination uses cursor-based approach (opaque cursors encoded from <code>created_at</code> + <code>id</code>).</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/register</span>
+    <span class="endpoint-desc">— Register with email, username, password</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/login</span>
+    <span class="endpoint-desc">— Returns JWT token (24h expiry, HMAC-SHA256)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Users</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/users/:username</span>
+    <span class="endpoint-desc">— Public profile with counts (posts, followers, following)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/users/me</span>
+    <span class="endpoint-desc">— Update bio, display_name, avatar (Auth)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/users/:username/posts?cursor=</span>
+    <span class="endpoint-desc">— User's posts grid (20 per page)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Posts</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/posts</span>
+    <span class="endpoint-desc">— Upload post (multipart: image + JSON caption/hashtags) (Auth)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/posts/:id</span>
+    <span class="endpoint-desc">— Post detail with image URLs, like count, comments preview</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/posts/:id</span>
+    <span class="endpoint-desc">— Delete own post (cascade: images, likes, comments, feed entries) (Auth)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Likes</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/posts/:id/like</span>
+    <span class="endpoint-desc">— Like a post (idempotent — 200 if already liked) (Auth)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/posts/:id/like</span>
+    <span class="endpoint-desc">— Unlike a post (Auth)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/posts/:id/likes?cursor=</span>
+    <span class="endpoint-desc">— Users who liked this post (paginated)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Comments</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/posts/:id/comments</span>
+    <span class="endpoint-desc">— Add a comment (Auth)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/posts/:id/comments?cursor=</span>
+    <span class="endpoint-desc">— Comments on a post (newest first, paginated)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/posts/:id/comments/:commentId</span>
+    <span class="endpoint-desc">— Delete own comment (Auth)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Social (Neo4j-powered)</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/users/:id/follow</span>
+    <span class="endpoint-desc">— Follow user → Neo4j MERGE edge + PG count update (Auth)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/users/:id/follow</span>
+    <span class="endpoint-desc">— Unfollow user → Neo4j DELETE edge + PG count update (Auth)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/users/:username/followers?cursor=</span>
+    <span class="endpoint-desc">— Followers list from Neo4j traversal</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/users/:username/following?cursor=</span>
+    <span class="endpoint-desc">— Following list from Neo4j traversal</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/users/:username/mutual-followers?with=</span>
+    <span class="endpoint-desc">— Mutual followers between two users (Neo4j graph query)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/suggestions/follow</span>
+    <span class="endpoint-desc">— Follow suggestions: 2nd-degree connections ranked by mutual count (Neo4j)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Feed</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/feed?cursor=</span>
+    <span class="endpoint-desc">— Personalized feed (Redis sorted set + PG enrichment)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Stories</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/stories</span>
+    <span class="endpoint-desc">— Upload story (multipart: image/video) (Auth)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/stories/feed</span>
+    <span class="endpoint-desc">— Active stories from followed users (Redis)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/stories/:id/viewers</span>
+    <span class="endpoint-desc">— Users who viewed this story (Auth, own stories only)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/stories/:id/view</span>
+    <span class="endpoint-desc">— Record story view (Auth)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Explore &amp; Search</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/explore</span>
+    <span class="endpoint-desc">— Trending posts from outside follow graph</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/explore/tags/:tag</span>
+    <span class="endpoint-desc">— Posts with specific hashtag (PG GIN index)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/explore/tags/trending</span>
+    <span class="endpoint-desc">— Trending hashtags (Redis sorted set with time decay)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/search?q=&amp;type=user|hashtag</span>
+    <span class="endpoint-desc">— Search users (trigram) or hashtags (GIN)</span>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 4. HIGH-LEVEL DESIGN                                            -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="hld">4. High-Level Design</h2>
+
+<h3>System Architecture</h3>
+
+<svg viewBox="0 0 820 580" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:820px;margin:1.5rem auto;display:block;">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .box-neo { fill: #fce7f3; stroke: #be185d; stroke-width: 2; rx: 8; }
+    .label { fill: var(--fg); font-family: 'Inter', system-ui; font-size: 12px; font-weight: 600; text-anchor: middle; }
+    .label-xs { fill: var(--fg-muted); font-family: 'Inter', system-ui; font-size: 10px; text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 2; fill: none; marker-end: url(#arrowhead-accent); }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .box-neo { fill: #500724; stroke: #f472b6; }
+    }
+    :root[data-theme="dark"] .box-neo { fill: #500724; stroke: #f472b6; }
+  </style>
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="arrowhead-accent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <!-- Client tier -->
+  <rect x="310" y="10" width="200" height="45" class="box"/>
+  <text x="410" y="37" class="label">React SPA (mobile-first)</text>
+
+  <!-- Nginx -->
+  <rect x="310" y="85" width="200" height="45" class="box"/>
+  <text x="410" y="108" class="label">Nginx</text>
+  <text x="410" y="122" class="label-xs">CDN · proxy · rate limit</text>
+
+  <!-- API Server -->
+  <rect x="280" y="165" width="260" height="50" class="box-accent"/>
+  <text x="410" y="190" class="label">Go API Server</text>
+  <text x="410" y="205" class="label-xs">chi router · JWT · middleware</text>
+
+  <!-- Services row -->
+  <rect x="20" y="250" width="110" height="50" class="box"/>
+  <text x="75" y="273" class="label">Post Svc</text>
+  <text x="75" y="288" class="label-xs">CRUD + media</text>
+
+  <rect x="145" y="250" width="110" height="50" class="box"/>
+  <text x="200" y="273" class="label">Feed Svc</text>
+  <text x="200" y="288" class="label-xs">hybrid fan-out</text>
+
+  <rect x="270" y="250" width="130" height="50" class="box-neo"/>
+  <text x="335" y="273" class="label">Social Graph Svc</text>
+  <text x="335" y="288" class="label-xs">Neo4j traversals</text>
+
+  <rect x="415" y="250" width="110" height="50" class="box"/>
+  <text x="470" y="273" class="label">Story Svc</text>
+  <text x="470" y="288" class="label-xs">ephemeral</text>
+
+  <rect x="540" y="250" width="110" height="50" class="box"/>
+  <text x="595" y="273" class="label">Explore Svc</text>
+  <text x="595" y="288" class="label-xs">trending + search</text>
+
+  <rect x="665" y="250" width="110" height="50" class="box"/>
+  <text x="720" y="273" class="label">Auth Svc</text>
+  <text x="720" y="288" class="label-xs">JWT + bcrypt</text>
+
+  <!-- Workers row -->
+  <rect x="20" y="340" width="145" height="45" class="box"/>
+  <text x="93" y="363" class="label">Image Processor</text>
+  <text x="93" y="377" class="label-xs">resize · 4 sizes</text>
+
+  <rect x="180" y="340" width="145" height="45" class="box"/>
+  <text x="253" y="363" class="label">Feed Fan-out Worker</text>
+  <text x="253" y="377" class="label-xs">push to followers</text>
+
+  <rect x="340" y="340" width="145" height="45" class="box"/>
+  <text x="413" y="363" class="label">Story Expiry Worker</text>
+  <text x="413" y="377" class="label-xs">prune + delete media</text>
+
+  <!-- Data stores -->
+  <rect x="20" y="430" width="150" height="55" class="box"/>
+  <text x="95" y="455" class="label">PostgreSQL</text>
+  <text x="95" y="472" class="label-xs">users · posts · comments · likes</text>
+
+  <rect x="195" y="430" width="150" height="55" class="box-neo"/>
+  <text x="270" y="455" class="label">Neo4j</text>
+  <text x="270" y="472" class="label-xs">social graph · 50M+ edges</text>
+
+  <rect x="370" y="430" width="150" height="55" class="box"/>
+  <text x="445" y="455" class="label">Redis</text>
+  <text x="445" y="472" class="label-xs">feed · stories · counters · cache</text>
+
+  <rect x="545" y="430" width="130" height="55" class="box"/>
+  <text x="610" y="455" class="label">MinIO</text>
+  <text x="610" y="472" class="label-xs">images · originals + processed</text>
+
+  <!-- Arrows -->
+  <line x1="410" y1="55" x2="410" y2="85" class="arrow"/>
+  <line x1="410" y1="130" x2="410" y2="165" class="arrow"/>
+  <line x1="410" y1="215" x2="75" y2="250" class="arrow"/>
+  <line x1="410" y1="215" x2="200" y2="250" class="arrow"/>
+  <line x1="410" y1="215" x2="335" y2="250" class="arrow-accent"/>
+  <line x1="410" y1="215" x2="470" y2="250" class="arrow"/>
+  <line x1="410" y1="215" x2="595" y2="250" class="arrow"/>
+  <line x1="410" y1="215" x2="720" y2="250" class="arrow"/>
+
+  <line x1="75" y1="300" x2="93" y2="340" class="arrow"/>
+  <line x1="200" y1="300" x2="253" y2="340" class="arrow"/>
+  <line x1="470" y1="300" x2="413" y2="340" class="arrow"/>
+
+  <line x1="95" y1="385" x2="95" y2="430" class="arrow"/>
+  <line x1="270" y1="385" x2="270" y2="430" class="arrow-accent"/>
+  <line x1="413" y1="385" x2="445" y2="430" class="arrow"/>
+  <line x1="93" y1="385" x2="610" y2="430" class="arrow"/>
+
+  <!-- MinIO → Nginx (CDN cache) -->
+  <path d="M 675 455 Q 750 455 750 108 L 510 108" class="arrow" style="stroke-dasharray: 4;"/>
+  <text x="760" y="280" class="label-xs" transform="rotate(90, 760, 280)">CDN cache</text>
+</svg>
+
+<h4>Request Flows</h4>
+
+<p><strong>Read path (load feed)</strong>: Client → Nginx → Go API → Feed Svc → Redis <code>ZREVRANGE feed:{user_id} 0 19</code> → returns 20 post IDs → batch fetch post data from PostgreSQL + like counts from Redis → merge celebrity posts at read time (fan-out on read for &gt; 10K follower users) → assemble response with image URLs → return.</p>
+
+<p><strong>Write path (new post)</strong>: Client uploads image (multipart) → Nginx → Go API → Post Svc validates image → uploads original to MinIO <code>originals/{post_id}.jpg</code> → PostgreSQL INSERT post (status = processing) → enqueues Image Processor worker → returns 201 with post ID. Async: Image Processor downloads original → generates 4 sizes → uploads to MinIO <code>processed/{post_id}/</code> → updates post status to <code>published</code> → triggers Feed Fan-out Worker → queries Neo4j for followers → <code>ZADD feed:{follower_id} timestamp post_id</code> for each follower.</p>
+
+<p><strong>Social path (follow)</strong>: Client → Go API → Social Graph Svc → Neo4j <code>MERGE (a)-[:FOLLOWS]->(b)</code> → PostgreSQL UPDATE <code>follower_count</code> and <code>following_count</code> → Redis DEL suggestion cache → return 201.</p>
+
+<p><strong>Media path</strong>: Nginx receives <code>/media/processed/{post_id}/medium.jpg</code> → checks proxy_cache → cache MISS: proxies to MinIO → caches response → returns image. Subsequent requests: cache HIT → returns instantly (never hits MinIO).</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Choice</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>Go API Server</strong></td><td>HTTP routing, auth, request coordination</td><td>chi router for clean middleware chain; stateless for horizontal scaling</td></tr>
+    <tr><td><strong>PostgreSQL</strong></td><td>Users, posts, comments, likes — structured persistent data</td><td>ACID for financial-grade consistency on likes, comments; GIN indexes for hashtag search; trigram for username search</td></tr>
+    <tr><td><strong>Neo4j</strong></td><td>Social graph — follows, mutual followers, suggestions</td><td>Graph traversals in O(edges), not O(table). 3-line Cypher replaces pages of recursive CTEs. Index-free adjacency for consistent perf at scale.</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Feed cache, like counters, stories, trending hashtags, rate limiting</td><td>Sub-ms sorted set ops for feed. Natural TTL for ephemeral stories. INCR for atomic like counters.</td></tr>
+    <tr><td><strong>MinIO</strong></td><td>Image/video object storage (originals + 4 processed sizes)</td><td>S3-compatible API. Separates media from application database. Scales independently.</td></tr>
+    <tr><td><strong>Nginx</strong></td><td>Reverse proxy, CDN-style image caching, rate limiting</td><td>proxy_cache serves hot images without touching MinIO. Immutable keys = trivial cache strategy.</td></tr>
+    <tr><td><strong>Image Processor</strong></td><td>Async resize: original → thumbnail + small + medium + large</td><td>Decouples upload latency from processing. User gets instant response; images available within seconds.</td></tr>
+    <tr><td><strong>Feed Fan-out Worker</strong></td><td>Push new post IDs to followers' Redis feed sorted sets</td><td>Background fan-out avoids blocking the post upload. Skips celebrities (&gt; 10K followers) for read-time merge.</td></tr>
+    <tr><td><strong>Story Expiry Worker</strong></td><td>Prunes expired stories from Redis, deletes media from MinIO</td><td>Runs every minute. Sorted set scores are expiry timestamps → ZRANGEBYSCORE finds all expired entries in O(log N + M).</td></tr>
+  </tbody>
+</table>
+</div>
+
+
+<!-- 4.1 Posts & Media -->
+<h3 id="hld-posts">4.1 Posts &amp; Media — Component View</h3>
+
+<svg viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;margin:1rem auto;display:block;">
+  <style>
+    .c-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.2; rx: 6; }
+    .c-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; rx: 6; }
+    .c-label { fill: var(--fg); font-family: 'Inter', system-ui; font-size: 11px; font-weight: 600; text-anchor: middle; }
+    .c-sub { fill: var(--fg-muted); font-family: 'Inter', system-ui; font-size: 9px; text-anchor: middle; }
+    .c-arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah); }
+    .c-arrow-a { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#aha); }
+  </style>
+  <defs>
+    <marker id="ah" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="var(--fg-muted)"/></marker>
+    <marker id="aha" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="var(--accent)"/></marker>
+  </defs>
+
+  <rect x="10" y="40" width="100" height="40" class="c-box"/>
+  <text x="60" y="60" class="c-label">Client</text>
+  <text x="60" y="72" class="c-sub">multipart upload</text>
+
+  <rect x="140" y="40" width="100" height="40" class="c-accent"/>
+  <text x="190" y="60" class="c-label">Go API</text>
+  <text x="190" y="72" class="c-sub">validate + route</text>
+
+  <rect x="280" y="10" width="100" height="40" class="c-box"/>
+  <text x="330" y="30" class="c-label">MinIO</text>
+  <text x="330" y="42" class="c-sub">originals/</text>
+
+  <rect x="280" y="70" width="120" height="40" class="c-box"/>
+  <text x="340" y="90" class="c-label">PostgreSQL</text>
+  <text x="340" y="102" class="c-sub">INSERT post</text>
+
+  <rect x="440" y="10" width="120" height="40" class="c-box"/>
+  <text x="500" y="30" class="c-label">Image Processor</text>
+  <text x="500" y="42" class="c-sub">4 sizes async</text>
+
+  <rect x="440" y="70" width="120" height="40" class="c-box"/>
+  <text x="500" y="90" class="c-label">MinIO</text>
+  <text x="500" y="102" class="c-sub">processed/</text>
+
+  <rect x="590" y="40" width="100" height="40" class="c-box"/>
+  <text x="640" y="60" class="c-label">Nginx CDN</text>
+  <text x="640" y="72" class="c-sub">proxy_cache</text>
+
+  <!-- Fan-out row -->
+  <rect x="280" y="140" width="130" height="40" class="c-box"/>
+  <text x="345" y="160" class="c-label">Fan-out Worker</text>
+  <text x="345" y="172" class="c-sub">Neo4j followers → Redis</text>
+
+  <rect x="440" y="140" width="120" height="40" class="c-box"/>
+  <text x="500" y="160" class="c-label">Redis Feeds</text>
+  <text x="500" y="172" class="c-sub">ZADD feed:{uid}</text>
+
+  <!-- Arrows -->
+  <line x1="110" y1="60" x2="140" y2="60" class="c-arrow"/>
+  <line x1="240" y1="50" x2="280" y2="30" class="c-arrow"/>
+  <line x1="240" y1="70" x2="280" y2="90" class="c-arrow"/>
+  <line x1="380" y1="30" x2="440" y2="30" class="c-arrow"/>
+  <line x1="500" y1="50" x2="500" y2="70" class="c-arrow"/>
+  <line x1="560" y1="90" x2="640" y2="80" class="c-arrow"/>
+  <line x1="340" y1="110" x2="345" y2="140" class="c-arrow"/>
+  <line x1="410" y1="160" x2="440" y2="160" class="c-arrow-a"/>
+</svg>
+
+
+<!-- 4.2 Social Graph & Feed -->
+<h3 id="hld-social">4.2 Social Graph &amp; Feed — Component View</h3>
+
+<svg viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;margin:1rem auto;display:block;">
+  <rect x="10" y="30" width="100" height="40" class="c-box"/>
+  <text x="60" y="50" class="c-label">Client</text>
+  <text x="60" y="62" class="c-sub">follow / feed</text>
+
+  <rect x="140" y="30" width="100" height="40" class="c-accent"/>
+  <text x="190" y="50" class="c-label">Go API</text>
+  <text x="190" y="62" class="c-sub">Social Graph Svc</text>
+
+  <!-- Follow path (top) -->
+  <rect x="290" y="10" width="120" height="40" class="c-box" style="fill: #fce7f3; stroke: #be185d;"/>
+  <text x="350" y="30" class="c-label">Neo4j</text>
+  <text x="350" y="42" class="c-sub">MERGE [:FOLLOWS]</text>
+
+  <rect x="450" y="10" width="120" height="40" class="c-box"/>
+  <text x="510" y="30" class="c-label">PostgreSQL</text>
+  <text x="510" y="42" class="c-sub">UPDATE counts</text>
+
+  <!-- Feed path (bottom) -->
+  <rect x="290" y="70" width="120" height="40" class="c-box"/>
+  <text x="350" y="90" class="c-label">Redis</text>
+  <text x="350" y="102" class="c-sub">ZREVRANGE feed</text>
+
+  <rect x="450" y="70" width="120" height="40" class="c-box"/>
+  <text x="510" y="90" class="c-label">PostgreSQL</text>
+  <text x="510" y="102" class="c-sub">batch post data</text>
+
+  <rect x="600" y="70" width="90" height="40" class="c-box"/>
+  <text x="645" y="90" class="c-label">Redis</text>
+  <text x="645" y="102" class="c-sub">like counts</text>
+
+  <!-- Suggestions path -->
+  <rect x="290" y="140" width="180" height="40" class="c-box" style="fill: #fce7f3; stroke: #be185d;"/>
+  <text x="380" y="160" class="c-label">Neo4j — 2nd-degree traversal</text>
+  <text x="380" y="172" class="c-sub">friend-of-friend ranked by mutual count</text>
+
+  <!-- Arrows -->
+  <line x1="110" y1="40" x2="140" y2="40" class="c-arrow"/>
+  <line x1="240" y1="40" x2="290" y2="30" class="c-arrow-a"/>
+  <line x1="410" y1="30" x2="450" y2="30" class="c-arrow"/>
+  <line x1="240" y1="55" x2="290" y2="90" class="c-arrow"/>
+  <line x1="410" y1="90" x2="450" y2="90" class="c-arrow"/>
+  <line x1="570" y1="90" x2="600" y2="90" class="c-arrow"/>
+  <line x1="240" y1="65" x2="290" y2="160" class="c-arrow-a"/>
+</svg>
+
+
+<!-- 4.3 Stories -->
+<h3 id="hld-stories">4.3 Stories — Component View</h3>
+
+<svg viewBox="0 0 700 160" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;margin:1rem auto;display:block;">
+  <rect x="10" y="30" width="100" height="40" class="c-box"/>
+  <text x="60" y="50" class="c-label">Client</text>
+  <text x="60" y="62" class="c-sub">upload / view</text>
+
+  <rect x="140" y="30" width="100" height="40" class="c-accent"/>
+  <text x="190" y="50" class="c-label">Go API</text>
+  <text x="190" y="62" class="c-sub">Story Svc</text>
+
+  <rect x="280" y="10" width="100" height="40" class="c-box"/>
+  <text x="330" y="30" class="c-label">MinIO</text>
+  <text x="330" y="42" class="c-sub">stories/ bucket</text>
+
+  <rect x="280" y="70" width="120" height="40" class="c-box"/>
+  <text x="340" y="90" class="c-label">Redis</text>
+  <text x="340" y="102" class="c-sub">stories:{uid} ZSET</text>
+
+  <rect x="440" y="70" width="120" height="40" class="c-box"/>
+  <text x="500" y="90" class="c-label">Redis</text>
+  <text x="500" y="102" class="c-sub">story_views:{id} SET</text>
+
+  <rect x="440" y="10" width="140" height="40" class="c-box"/>
+  <text x="510" y="30" class="c-label">Story Expiry Worker</text>
+  <text x="510" y="42" class="c-sub">prune every 60s</text>
+
+  <line x1="110" y1="50" x2="140" y2="50" class="c-arrow"/>
+  <line x1="240" y1="40" x2="280" y2="30" class="c-arrow"/>
+  <line x1="240" y1="60" x2="280" y2="90" class="c-arrow"/>
+  <line x1="400" y1="90" x2="440" y2="90" class="c-arrow"/>
+  <line x1="510" y1="50" x2="400" y2="70" class="c-arrow" style="stroke-dasharray: 4;"/>
+  <line x1="510" y1="50" x2="380" y2="10" class="c-arrow" style="stroke-dasharray: 4;"/>
+</svg>
+
+
+<!-- 4.4 Explore & Search -->
+<h3 id="hld-explore">4.4 Explore &amp; Search — Component View</h3>
+
+<svg viewBox="0 0 700 160" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;margin:1rem auto;display:block;">
+  <rect x="10" y="30" width="100" height="40" class="c-box"/>
+  <text x="60" y="50" class="c-label">Client</text>
+  <text x="60" y="62" class="c-sub">explore / search</text>
+
+  <rect x="140" y="30" width="100" height="40" class="c-accent"/>
+  <text x="190" y="50" class="c-label">Go API</text>
+  <text x="190" y="62" class="c-sub">Explore Svc</text>
+
+  <rect x="280" y="10" width="140" height="40" class="c-box"/>
+  <text x="350" y="30" class="c-label">Redis</text>
+  <text x="350" y="42" class="c-sub">trending:{hashtag} ZSET</text>
+
+  <rect x="280" y="70" width="140" height="40" class="c-box"/>
+  <text x="350" y="90" class="c-label">PostgreSQL</text>
+  <text x="350" y="102" class="c-sub">GIN(hashtags) · trigram(username)</text>
+
+  <rect x="460" y="40" width="140" height="40" class="c-box" style="fill: #fce7f3; stroke: #be185d;"/>
+  <text x="530" y="60" class="c-label">Neo4j</text>
+  <text x="530" y="72" class="c-sub">explore: liked-by-friends</text>
+
+  <line x1="110" y1="50" x2="140" y2="50" class="c-arrow"/>
+  <line x1="240" y1="40" x2="280" y2="30" class="c-arrow"/>
+  <line x1="240" y1="60" x2="280" y2="90" class="c-arrow"/>
+  <line x1="240" y1="50" x2="460" y2="60" class="c-arrow-a"/>
+</svg>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5. DEEP DIVES                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<div class="deep-dive-intro">
+  <a href="#dd-social" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Social Graph with Neo4j</span><br><span class="dd-desc">Cypher queries, mutual followers, suggestions, PG comparison</span></span>
+  </a>
+  <a href="#dd-media" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Posts &amp; Media Pipeline</span><br><span class="dd-desc">Upload, async resize, MinIO, Nginx CDN cache</span></span>
+  </a>
+  <a href="#dd-feed" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Feed Generation</span><br><span class="dd-desc">Hybrid fan-out, Redis sorted sets, celebrity merge</span></span>
+  </a>
+  <a href="#dd-stories" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Stories</span><br><span class="dd-desc">Ephemeral Redis + MinIO, TTL-based expiry</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Hexagonal layers, file tree, dependencies</span></span>
+  </a>
+</div>
+
+
+<!-- ── 5.1 Social Graph ────────────────────────────────────────── -->
+<div class="dd-section" id="dd-social">
+<h3>5.1 Social Graph with Neo4j</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Social Graph &amp; Feed</b> — Follow/unfollow, mutual followers, follow suggestions, 2nd-degree connections</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Sub-100ms graph traversals for mutual followers and suggestions</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Index-free adjacency means consistent O(edges) regardless of total graph size</li>
+  </ul>
+</div>
+
+<p>This is the core system design lesson of the Instagram clone: using a <strong>graph database for social relationships</strong>. Every user is a <code>:User</code> node in Neo4j, and every follow relationship is a directed <code>[:FOLLOWS]</code> edge. Graph queries that would require complex joins, self-joins, or recursive CTEs in PostgreSQL become simple, readable Cypher traversals that execute in constant time relative to the edges traversed.</p>
+
+<h4>Neo4j Data Model</h4>
+
+<pre>
+// Schema constraints (run once)
+CREATE CONSTRAINT user_id IF NOT EXISTS FOR (u:User) REQUIRE u.id IS UNIQUE;
+CREATE INDEX user_username IF NOT EXISTS FOR (u:User) ON (u.username);
+
+// Create user nodes (on registration)
+CREATE (u:User {id: "550e8400-...", username: "alice"})
+CREATE (u:User {id: "6ba7b810-...", username: "bob"})
+
+// Create follow relationship
+MATCH (a:User {id: $followerId}), (b:User {id: $followingId})
+MERGE (a)-[:FOLLOWS {since: datetime()}]->(b)
+</pre>
+
+<h4>Core Cypher Queries</h4>
+
+<p><strong>Follow a user</strong> — creates the directed edge if it doesn't exist (MERGE is idempotent):</p>
+<pre>
+MATCH (a:User {id: $myId}), (b:User {id: $theirId})
+MERGE (a)-[:FOLLOWS {since: datetime()}]->(b)
+</pre>
+
+<p><strong>Unfollow</strong> — deletes the specific edge:</p>
+<pre>
+MATCH (a:User {id: $myId})-[r:FOLLOWS]->(b:User {id: $theirId})
+DELETE r
+</pre>
+
+<p><strong>Is following?</strong> — O(1) existence check:</p>
+<pre>
+MATCH (a:User {id: $myId})-[:FOLLOWS]->(b:User {id: $theirId})
+RETURN COUNT(*) > 0 AS isFollowing
+</pre>
+
+<p><strong>Followers list</strong> — paginated with SKIP/LIMIT:</p>
+<pre>
+MATCH (u:User {id: $userId})<-[:FOLLOWS]-(follower:User)
+RETURN follower.id, follower.username
+ORDER BY follower.username
+SKIP $offset LIMIT $limit
+</pre>
+
+<p><strong>Following list</strong>:</p>
+<pre>
+MATCH (u:User {id: $userId})-[:FOLLOWS]->(following:User)
+RETURN following.id, following.username
+ORDER BY following.username
+SKIP $offset LIMIT $limit
+</pre>
+
+<p><strong>Mutual followers</strong> — THE NEO4J SHOWCASE. Find all users that both me and another user follow:</p>
+<pre>
+MATCH (me:User {id: $myId})-[:FOLLOWS]->(mutual:User)<-[:FOLLOWS]-(them:User {id: $theirId})
+RETURN mutual.id, mutual.username
+</pre>
+<p>This is a single graph traversal that touches only the edges of the two users. In PostgreSQL, this requires a self-join on the <code>follows</code> table:</p>
+<pre>
+-- PostgreSQL equivalent (much slower at scale)
+SELECT f1.following_id
+FROM follows f1
+JOIN follows f2 ON f1.following_id = f2.following_id
+WHERE f1.follower_id = $myId
+  AND f2.follower_id = $theirId;
+</pre>
+
+<p><strong>Follow suggestions</strong> — 2nd-degree connections ranked by mutual friend count. "People followed by people you follow, that you don't yet follow":</p>
+<pre>
+MATCH (me:User {id: $myId})-[:FOLLOWS]->(friend:User)-[:FOLLOWS]->(suggestion:User)
+WHERE NOT (me)-[:FOLLOWS]->(suggestion)
+  AND suggestion.id <> $myId
+WITH suggestion, COUNT(DISTINCT friend) AS mutualCount
+ORDER BY mutualCount DESC
+LIMIT 20
+RETURN suggestion.id, suggestion.username, mutualCount
+</pre>
+<p>This traverses me → friends → their follows, filters out people I already follow, and ranks by overlap. In PostgreSQL this requires a recursive CTE or multiple self-joins — complex, slow, and hard to optimize.</p>
+
+<p><strong>Explore recommendations</strong> — 3rd-degree: posts liked by friends of friends:</p>
+<pre>
+MATCH (me:User {id: $myId})-[:FOLLOWS]->(friend:User)-[:FOLLOWS]->(fof:User)
+WHERE NOT (me)-[:FOLLOWS]->(fof) AND fof.id <> $myId
+WITH DISTINCT fof
+LIMIT 100
+RETURN fof.id
+</pre>
+
+<h4>Why Neo4j (not PostgreSQL) for Social Graph</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Query</th><th>PostgreSQL</th><th>Neo4j</th><th>Difference</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Follow / unfollow</td>
+      <td>INSERT / DELETE — O(1)</td>
+      <td>MERGE / DELETE — O(1)</td>
+      <td>Equivalent</td>
+    </tr>
+    <tr>
+      <td>Is following?</td>
+      <td>SELECT with composite PK — O(1)</td>
+      <td>Pattern match — O(1)</td>
+      <td>Equivalent</td>
+    </tr>
+    <tr>
+      <td>Followers list</td>
+      <td>INDEX scan on follower_id — O(log N)</td>
+      <td>Traverse incoming edges — O(degree)</td>
+      <td>Similar at modest scale</td>
+    </tr>
+    <tr>
+      <td>Mutual followers</td>
+      <td>Self-join on follows — O(followers₁ × followers₂)</td>
+      <td>Graph traversal — O(degree₁ + degree₂)</td>
+      <td><strong>10-100× faster</strong></td>
+    </tr>
+    <tr>
+      <td>Follow suggestions</td>
+      <td>Recursive CTE or 3-way join — O(N²) worst case</td>
+      <td>2-hop traversal — O(edges traversed)</td>
+      <td><strong>Orders of magnitude</strong></td>
+    </tr>
+    <tr>
+      <td>3rd-degree connections</td>
+      <td>Practically impossible (CTE depth 3)</td>
+      <td>3-hop traversal — still fast</td>
+      <td><strong>Feasible vs infeasible</strong></td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p>The key insight: PostgreSQL stores relationships as rows in a table with foreign keys. Finding "friends of friends" requires joining the table against itself — the cost grows with table size. Neo4j stores relationships as direct pointers between nodes (<strong>index-free adjacency</strong>). Traversing "friends of friends" follows pointers — the cost depends only on the number of edges traversed, not the total graph size.</p>
+
+<h4>Dual-Write Consistency</h4>
+
+<p>Two databases hold complementary data: PostgreSQL owns user profiles, Neo4j owns relationships. The dual-write pattern:</p>
+
+<ul>
+  <li><strong>User registration</strong>: INSERT into PostgreSQL → CREATE <code>:User</code> node in Neo4j. If Neo4j write fails, enqueue a retry (eventual consistency is acceptable — the user can still use the app, they just can't follow anyone until the node exists).</li>
+  <li><strong>Follow</strong>: MERGE edge in Neo4j → UPDATE PostgreSQL <code>follower_count</code> and <code>following_count</code> (denormalized counters). Neo4j is the source of truth for the relationship; PG counts are best-effort.</li>
+  <li><strong>Unfollow</strong>: DELETE edge in Neo4j → UPDATE PG counts (decrement).</li>
+  <li><strong>User deletion</strong>: DELETE from PostgreSQL → <code>MATCH (u:User {id: $id}) DETACH DELETE u</code> in Neo4j (removes node and all connected edges).</li>
+</ul>
+
+<p>Go implementation using the official <code>neo4j-go-driver</code>:</p>
+
+<pre>
+func (r *Neo4jSocialRepo) Follow(ctx context.Context, followerID, followingID uuid.UUID) error {
+    session := r.driver.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeWrite})
+    defer session.Close(ctx)
+
+    _, err := session.ExecuteWrite(ctx, func(tx neo4j.ManagedTransaction) (any, error) {
+        _, err := tx.Run(ctx,
+            `MATCH (a:User {id: $followerId}), (b:User {id: $followingId})
+             MERGE (a)-[:FOLLOWS {since: datetime()}]->(b)`,
+            map[string]any{
+                "followerId":  followerID.String(),
+                "followingId": followingID.String(),
+            })
+        return nil, err
+    })
+    return err
+}
+
+func (r *Neo4jSocialRepo) MutualFollowers(ctx context.Context, myID, theirID uuid.UUID) ([]SocialUser, error) {
+    session := r.driver.NewSession(ctx, neo4j.SessionConfig{AccessMode: neo4j.AccessModeRead})
+    defer session.Close(ctx)
+
+    result, err := session.Run(ctx,
+        `MATCH (me:User {id: $myId})-[:FOLLOWS]->(mutual:User)<-[:FOLLOWS]-(them:User {id: $theirId})
+         RETURN mutual.id AS id, mutual.username AS username`,
+        map[string]any{"myId": myID.String(), "theirId": theirID.String()})
+    if err != nil {
+        return nil, err
+    }
+
+    var users []SocialUser
+    for result.Next(ctx) {
+        record := result.Record()
+        id, _ := record.Get("id")
+        username, _ := record.Get("username")
+        users = append(users, SocialUser{ID: id.(string), Username: username.(string)})
+    }
+    return users, nil
+}
+</pre>
+
+</div>
+
+
+<!-- ── 5.2 Posts & Media Pipeline ──────────────────────────────── -->
+<div class="dd-section" id="dd-media">
+<h3>5.2 Posts &amp; Media Pipeline</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Posts &amp; Media</b> — Upload photos, async processing to 4 sizes, CDN-cached serving</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Image serve &lt; 20ms from Nginx cache; upload returns instantly while processing is async</li>
+  </ul>
+</div>
+
+<p>Every Instagram post has an image that must be served in multiple resolutions — a thumbnail for the grid view, a small size for the feed on mobile, medium for desktop, and full resolution for zoom. Processing these synchronously during upload would add 200-500ms of latency. Instead, we use an async pipeline: upload the original, return immediately, process in the background.</p>
+
+<h4>Image Upload Flow</h4>
+
+<ol>
+  <li><strong>Client uploads</strong> — multipart POST to <code>/api/posts</code> with image file + JSON payload (caption, hashtags). API validates: file size &lt; 10 MB, format is JPEG/PNG/WebP, dimensions are reasonable.</li>
+  <li><strong>Generate post ID</strong> — UUID created before any writes. This ID becomes the namespace for all image sizes.</li>
+  <li><strong>Upload original to MinIO</strong> — <code>originals/{post_id}.{ext}</code>. MinIO returns the ETag confirming storage.</li>
+  <li><strong>Insert post record</strong> — PostgreSQL INSERT with <code>status = 'processing'</code>, <code>image_key = originals/{post_id}.jpg</code>.</li>
+  <li><strong>Enqueue processing</strong> — Redis LPUSH <code>image_jobs</code> with post_id. The API returns 201 immediately.</li>
+  <li><strong>Image Processor Worker</strong> — BRPOP from <code>image_jobs</code>. Downloads original from MinIO.</li>
+  <li><strong>Generate 4 sizes</strong>:
+    <ul>
+      <li><strong>thumbnail</strong> (150×150) — center crop, for profile grid</li>
+      <li><strong>small</strong> (320px wide) — proportional resize, for mobile feed</li>
+      <li><strong>medium</strong> (640px wide) — proportional resize, for desktop feed</li>
+      <li><strong>large</strong> (1080px wide) — proportional resize, for full-screen view</li>
+    </ul>
+    All output as JPEG with quality 85 for size/quality balance.
+  </li>
+  <li><strong>Upload processed to MinIO</strong> — <code>processed/{post_id}/thumb.jpg</code>, <code>processed/{post_id}/small.jpg</code>, <code>processed/{post_id}/medium.jpg</code>, <code>processed/{post_id}/large.jpg</code>.</li>
+  <li><strong>Update post status</strong> — PostgreSQL UPDATE <code>status = 'published'</code>. Post is now visible in feeds and search.</li>
+  <li><strong>Trigger feed fan-out</strong> — enqueue fan-out job for the feed worker.</li>
+</ol>
+
+<h4>MinIO Bucket Structure</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Bucket</th><th>Key Pattern</th><th>Purpose</th><th>Lifecycle</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>originals</code></td><td><code>{post_id}.jpg</code></td><td>Raw uploads — backup, re-processing</td><td>Permanent</td></tr>
+    <tr><td><code>processed</code></td><td><code>{post_id}/{size}.jpg</code></td><td>Resized images served to clients</td><td>Permanent</td></tr>
+    <tr><td><code>avatars</code></td><td><code>{user_id}.jpg</code></td><td>User profile pictures (single size)</td><td>Overwritten on update</td></tr>
+    <tr><td><code>stories</code></td><td><code>{story_id}.jpg</code></td><td>Ephemeral story media</td><td>Deleted after 24h by expiry worker</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Nginx CDN Cache Layer</h4>
+
+<p>Nginx sits in front of MinIO and caches all <code>/media/</code> requests using <code>proxy_cache</code>:</p>
+
+<pre>
+# nginx.conf — image CDN cache
+proxy_cache_path /var/cache/nginx/images levels=1:2 keys_zone=images:50m
+                 max_size=5g inactive=7d use_temp_path=off;
+
+server {
+    listen 80;
+
+    # CDN-cached image serving
+    location /media/ {
+        proxy_pass http://minio:9000/;
+        proxy_cache images;
+        proxy_cache_valid 200 7d;
+        proxy_cache_use_stale error timeout updating;
+        add_header X-Cache-Status $upstream_cache_status;
+        add_header Cache-Control "public, max-age=604800";
+    }
+
+    # API proxy (no caching)
+    location /api/ {
+        proxy_pass http://api:8080;
+    }
+}
+</pre>
+
+<p>Images are immutable — the same key always serves the same image. This makes caching trivial: no invalidation needed except on post deletion (purge the specific keys). The <code>X-Cache-Status</code> header reveals HIT/MISS for debugging.</p>
+
+<h4>Image Processing Implementation</h4>
+
+<pre>
+func (w *ImageWorker) processImage(ctx context.Context, postID uuid.UUID) error {
+    obj, err := w.minio.GetObject(ctx, "originals", postID.String()+".jpg", minio.GetObjectOptions{})
+    if err != nil {
+        return err
+    }
+
+    src, err := imaging.Decode(obj)
+    if err != nil {
+        return err
+    }
+
+    sizes := map[string]image.Image{
+        "thumb":  imaging.Fill(src, 150, 150, imaging.Center, imaging.Lanczos),
+        "small":  imaging.Resize(src, 320, 0, imaging.Lanczos),
+        "medium": imaging.Resize(src, 640, 0, imaging.Lanczos),
+        "large":  imaging.Resize(src, 1080, 0, imaging.Lanczos),
+    }
+
+    for name, img := range sizes {
+        var buf bytes.Buffer
+        if err := imaging.Encode(&buf, img, imaging.JPEG, imaging.JPEGQuality(85)); err != nil {
+            return err
+        }
+        key := fmt.Sprintf("%s/%s.jpg", postID, name)
+        _, err := w.minio.PutObject(ctx, "processed", key,
+            bytes.NewReader(buf.Bytes()), int64(buf.Len()),
+            minio.PutObjectOptions{ContentType: "image/jpeg"})
+        if err != nil {
+            return err
+        }
+    }
+
+    return w.postRepo.UpdateStatus(ctx, postID, "published")
+}
+</pre>
+
+</div>
+
+
+<!-- ── 5.3 Feed Generation ─────────────────────────────────────── -->
+<div class="dd-section" id="dd-feed">
+<h3>5.3 Feed Generation</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Social Graph &amp; Feed</b> — Personalized timeline from followed users</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Feed load &lt; 100ms from Redis sorted set + batch PG fetch</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Hybrid fan-out caps write amplification for celebrity accounts</li>
+  </ul>
+</div>
+
+<p>The feed is a personalized timeline of posts from users you follow, sorted by newest first. The challenge: when a user with 1M followers posts, pushing that post to 1M Redis sorted sets is expensive. We use the same hybrid strategy proven at Twitter.</p>
+
+<h4>Hybrid Fan-Out Strategy</h4>
+
+<ul>
+  <li><strong>Regular users (&lt; 10K followers)</strong> — fan-out on write. When they post, the Fan-out Worker queries Neo4j for their followers and does <code>ZADD feed:{follower_id} {timestamp} {post_id}</code> for each. With avg 500 followers, this means ~500 Redis ZADD operations per post — trivial.</li>
+  <li><strong>Celebrity users (&gt; 10K followers)</strong> — fan-out on read. Their posts are NOT pushed to individual feeds. Instead, when a user loads their feed, the Feed Svc identifies followed celebrities, fetches their recent posts from PostgreSQL, and merges them into the Redis feed results at read time.</li>
+</ul>
+
+<h4>Fan-Out Worker</h4>
+
+<pre>
+func (w *FeedFanoutWorker) fanOut(ctx context.Context, postID uuid.UUID, authorID uuid.UUID) error {
+    // Check if author is a celebrity
+    author, err := w.userRepo.GetByID(ctx, authorID)
+    if err != nil {
+        return err
+    }
+    if author.FollowerCount > 10000 {
+        return nil // Celebrity — skip fan-out, merge at read time
+    }
+
+    // Query Neo4j for all followers
+    followers, err := w.socialRepo.GetFollowerIDs(ctx, authorID)
+    if err != nil {
+        return err
+    }
+
+    pipe := w.redis.Pipeline()
+    ts := float64(time.Now().UnixMilli())
+
+    for _, followerID := range followers {
+        key := fmt.Sprintf("feed:%s", followerID)
+        pipe.ZAdd(ctx, key, redis.Z{Score: ts, Member: postID.String()})
+        // Trim to last 1000 entries
+        pipe.ZRemRangeByRank(ctx, key, 0, -1001)
+    }
+    _, err = pipe.Exec(ctx)
+    return err
+}
+</pre>
+
+<h4>Feed Load (Read Path)</h4>
+
+<pre>
+func (s *FeedService) GetFeed(ctx context.Context, userID uuid.UUID, cursor float64, limit int) ([]FeedItem, error) {
+    key := fmt.Sprintf("feed:%s", userID)
+
+    // 1. Get post IDs from Redis sorted set (newest first)
+    var postIDs []string
+    if cursor == 0 {
+        postIDs = s.redis.ZRevRange(ctx, key, 0, int64(limit-1)).Val()
+    } else {
+        postIDs = s.redis.ZRevRangeByScore(ctx, key, &redis.ZRangeBy{
+            Max: fmt.Sprintf("(%f", cursor), // exclusive
+            Min: "-inf", Count: int64(limit),
+        }).Val()
+    }
+
+    // 2. Merge celebrity posts at read time
+    celebIDs, _ := s.socialRepo.GetFollowedCelebrities(ctx, userID)
+    if len(celebIDs) > 0 {
+        celebPosts, _ := s.postRepo.GetRecentByUsers(ctx, celebIDs, limit)
+        postIDs = mergeSorted(postIDs, celebPosts)
+        if len(postIDs) > limit {
+            postIDs = postIDs[:limit]
+        }
+    }
+
+    // 3. Batch fetch post data from PostgreSQL
+    posts, _ := s.postRepo.GetByIDs(ctx, postIDs)
+
+    // 4. Enrich with like counts and "did I like" from Redis
+    for i := range posts {
+        posts[i].LikeCount = s.redis.HGet(ctx, "like_counts", posts[i].ID.String()).Val()
+        posts[i].Liked = s.redis.SIsMember(ctx, fmt.Sprintf("liked:%s", posts[i].ID), userID.String()).Val()
+    }
+
+    return posts, nil
+}
+</pre>
+
+<h4>Feed Size Management</h4>
+
+<p>Each user's feed sorted set is capped at 1000 entries via <code>ZREMRANGEBYRANK</code> after every ZADD. This keeps Redis memory bounded: 1M users × 1000 entries × ~40 bytes per entry = ~40 GB — fits in a single Redis instance. For users who follow many active accounts, the feed naturally rotates as new posts push out older ones. Users who haven't opened the app in weeks get a stale feed that refreshes on the next visit.</p>
+
+</div>
+
+
+<!-- ── 5.4 Stories ──────────────────────────────────────────────── -->
+<div class="dd-section" id="dd-stories">
+<h3>5.4 Stories</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Stories</b> — Ephemeral 24-hour content, view tracking, story feed</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — Story feed loads from Redis in &lt; 10ms</li>
+  </ul>
+</div>
+
+<p>Stories are ephemeral — they exist for exactly 24 hours, then disappear. This is a perfect fit for Redis: no ACID guarantees needed, natural TTL support, fast reads for the story ring that appears on every app open.</p>
+
+<h4>Story Data Model in Redis</h4>
+
+<pre>
+# Story creation — sorted set with score = expiry timestamp
+ZADD stories:user_123 1702425600 "story_abc"
+# story_abc expires at UNIX timestamp 1702425600 (24h from now)
+
+# Story metadata — hash per story
+HSET story:story_abc user_id "user_123" media_key "stories/story_abc.jpg" \
+     media_type "image" created_at "1702339200"
+
+# Story view tracking — set per story
+SADD story_views:story_abc "viewer_user_456" "viewer_user_789"
+
+# Check if user has active stories
+ZRANGEBYSCORE stories:user_123 1702339200 +inf
+# Returns all story IDs with expiry > now (i.e., still active)
+</pre>
+
+<h4>Story Feed</h4>
+
+<p>When a user opens the app, they see a horizontal ring of avatars for followed users who have active stories. Building this feed:</p>
+
+<ol>
+  <li>Query Neo4j for followed user IDs: <code>MATCH (me:User {id: $myId})-[:FOLLOWS]->(f) RETURN f.id</code></li>
+  <li>For each followed user, check Redis: <code>ZRANGEBYSCORE stories:{user_id} {now} +inf</code></li>
+  <li>If non-empty, include user in story ring (with their oldest unseen story first)</li>
+  <li>Sort story ring: users with unseen stories first, then by recency</li>
+</ol>
+
+<p>This requires one Neo4j query + N Redis lookups (one per followed user). With avg 500 follows, that's 500 Redis commands — easily pipelined into a single round-trip using Redis PIPELINE, completing in &lt; 5ms.</p>
+
+<h4>Story Expiry Worker</h4>
+
+<pre>
+func (w *StoryExpiryWorker) Run(ctx context.Context) {
+    ticker := time.NewTicker(60 * time.Second)
+    for {
+        select {
+        case <-ctx.Done():
+            return
+        case <-ticker.C:
+            w.pruneExpiredStories(ctx)
+        }
+    }
+}
+
+func (w *StoryExpiryWorker) pruneExpiredStories(ctx context.Context) {
+    now := float64(time.Now().Unix())
+
+    // Scan all stories:* keys
+    iter := w.redis.Scan(ctx, 0, "stories:*", 100).Iterator()
+    for iter.Next(ctx) {
+        key := iter.Val()
+        expired := w.redis.ZRangeByScore(ctx, key, &redis.ZRangeBy{
+            Min: "0", Max: fmt.Sprintf("%f", now),
+        }).Val()
+
+        for _, storyID := range expired {
+            // Delete media from MinIO
+            w.minio.RemoveObject(ctx, "stories", storyID+".jpg", minio.RemoveObjectOptions{})
+            // Remove story metadata
+            w.redis.Del(ctx, "story:"+storyID)
+            // Remove view tracking
+            w.redis.Del(ctx, "story_views:"+storyID)
+        }
+        // Remove expired entries from sorted set
+        w.redis.ZRemRangeByScore(ctx, key, "0", fmt.Sprintf("%f", now))
+    }
+}
+</pre>
+
+</div>
+
+
+<!-- ── 5.5 Service Architecture ─────────────────────────────────── -->
+<div class="dd-section" id="dd-architecture">
+<h3>5.5 Service Architecture</h3>
+
+<div class="fulfills">
+  <strong>Fulfills</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — Hexagonal architecture separates concerns for independent scaling</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — Repository interfaces allow swapping implementations (e.g., PG fallback for Neo4j)</li>
+  </ul>
+</div>
+
+<h4>Directory Structure</h4>
+
+<div class="file-tree"><span class="dir">instagram/</span>
+├── <span class="dir">cmd/</span>
+│   └── <span class="dir">server/</span>
+│       └── main.go                <span class="comment"># entry point, wiring, graceful shutdown</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go              <span class="comment"># env-based config (PG, Neo4j, Redis, MinIO)</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── user.go                <span class="comment"># User entity + UserRepository interface</span>
+│   │   ├── post.go                <span class="comment"># Post entity + PostRepository interface</span>
+│   │   ├── comment.go             <span class="comment"># Comment entity + CommentRepository</span>
+│   │   ├── like.go                <span class="comment"># Like + LikeRepository</span>
+│   │   └── social.go              <span class="comment"># SocialRepository interface (Neo4j operations)</span>
+│   ├── <span class="dir">repository/</span>
+│   │   ├── <span class="dir">postgres/</span>
+│   │   │   ├── user.go            <span class="comment"># pgx implementation</span>
+│   │   │   ├── post.go
+│   │   │   ├── comment.go
+│   │   │   └── like.go
+│   │   └── <span class="dir">neo4j/</span>
+│   │       └── social.go          <span class="comment"># neo4j-go-driver: follow, mutual, suggestions</span>
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go                <span class="comment"># bcrypt + JWT (HMAC-SHA256, 24h)</span>
+│   │   ├── post.go                <span class="comment"># create, delete, with MinIO upload</span>
+│   │   ├── social.go              <span class="comment"># follow, unfollow, dual-write PG+Neo4j</span>
+│   │   ├── feed.go                <span class="comment"># hybrid fan-out, Redis sorted sets</span>
+│   │   ├── story.go               <span class="comment"># Redis-only ephemeral stories</span>
+│   │   ├── explore.go             <span class="comment"># trending, search, recommendations</span>
+│   │   └── cache.go               <span class="comment"># Redis cache interface</span>
+│   ├── <span class="dir">cache/</span>
+│   │   └── redis.go               <span class="comment"># go-redis wrapper</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── helpers.go             <span class="comment"># writeJSON, writeError, parseUUID, queryParam</span>
+│   │   ├── auth.go
+│   │   ├── user.go
+│   │   ├── post.go
+│   │   ├── social.go              <span class="comment"># follow/unfollow, followers, mutual, suggestions</span>
+│   │   ├── feed.go
+│   │   ├── story.go
+│   │   ├── explore.go
+│   │   └── comment.go
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go                <span class="comment"># JWT extraction + context</span>
+│   │   └── ratelimit.go           <span class="comment"># Redis sliding window</span>
+│   └── <span class="dir">worker/</span>
+│       ├── image_processor.go     <span class="comment"># MinIO download → resize → upload</span>
+│       ├── feed_fanout.go         <span class="comment"># Neo4j followers → Redis ZADD</span>
+│       └── story_expiry.go        <span class="comment"># Prune expired stories + delete media</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql
+│   └── 002_seed.sql
+├── <span class="dir">neo4j/</span>
+│   └── init.cypher                <span class="comment"># constraints + indexes</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf
+├── <span class="dir">web/</span>                           <span class="comment"># React SPA (mobile-first)</span>
+├── docker-compose.yml
+├── Dockerfile
+├── Makefile
+├── go.mod
+└── .gitignore</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Role</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>HTTP router with middleware chain</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver with connection pooling</td></tr>
+    <tr><td><code>neo4j/neo4j-go-driver/v5</code></td><td>Official Neo4j Bolt driver — sessions, transactions, Cypher</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (pipelining, sorted sets, pub/sub)</td></tr>
+    <tr><td><code>minio/minio-go/v7</code></td><td>S3-compatible object storage client</td></tr>
+    <tr><td><code>disintegration/imaging</code></td><td>Image processing — resize, crop, encode</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT creation and validation</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID v4 generation</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Multi-Store Data Mapping</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Data</th><th>Store</th><th>Why</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>User profiles</td><td>PostgreSQL</td><td>ACID, structured, source of truth</td></tr>
+    <tr><td>Posts, comments, likes</td><td>PostgreSQL</td><td>ACID, foreign keys, complex queries</td></tr>
+    <tr><td>Follow relationships</td><td>Neo4j</td><td>Graph traversals for mutual, suggestions</td></tr>
+    <tr><td>Follower/following counts</td><td>PostgreSQL (denorm)</td><td>Fast profile display without counting edges</td></tr>
+    <tr><td>Feed (timelines)</td><td>Redis (ZSET)</td><td>Sub-ms reads, easy fan-out with ZADD</td></tr>
+    <tr><td>Like counters</td><td>Redis (HASH)</td><td>Atomic INCR, fast reads for feed display</td></tr>
+    <tr><td>Stories</td><td>Redis (ZSET + HASH)</td><td>Ephemeral, natural TTL, fast story ring</td></tr>
+    <tr><td>Story views</td><td>Redis (SET)</td><td>Fast SADD/SCARD, no durability needed</td></tr>
+    <tr><td>Trending hashtags</td><td>Redis (ZSET)</td><td>ZINCRBY with time decay for real-time trending</td></tr>
+    <tr><td>Images</td><td>MinIO</td><td>S3-compatible, scales independently</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 6. NFR DEEP DIVES                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+
+<div class="dd-section" id="nfr-performance">
+<h3>6.1 Performance</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Target</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Feed load</td><td>&lt; 100ms</td><td>Redis ZREVRANGE (~1ms) + batch PG fetch (~30ms) + Redis like counts (~5ms)</td></tr>
+    <tr><td>Image serve</td><td>&lt; 20ms</td><td>Nginx proxy_cache HIT — never touches MinIO or Go</td></tr>
+    <tr><td>Follow</td><td>&lt; 50ms</td><td>Neo4j MERGE (~10ms) + PG UPDATE counters (~10ms)</td></tr>
+    <tr><td>Mutual followers</td><td>&lt; 100ms</td><td>Neo4j graph traversal — O(degree₁ + degree₂)</td></tr>
+    <tr><td>Suggestions</td><td>&lt; 200ms</td><td>Neo4j 2-hop traversal with count + sort</td></tr>
+    <tr><td>Like</td><td>&lt; 20ms</td><td>PG INSERT + Redis INCR + Redis SADD (pipelined)</td></tr>
+    <tr><td>Post upload</td><td>&lt; 500ms</td><td>MinIO upload (~200ms) + PG INSERT (~10ms). Processing is async.</td></tr>
+    <tr><td>Story feed</td><td>&lt; 50ms</td><td>Neo4j followers (~20ms) + Redis PIPELINE stories checks (~5ms)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Image upload returns a 201 within 500ms even though the image isn't fully processed. The post appears in the user's profile immediately with a placeholder; once the Image Processor finishes (typically 2-5 seconds), the processed images become available and Nginx begins caching them on first request.</p>
+</div>
+
+
+<div class="dd-section" id="nfr-rate-limiting">
+<h3>6.2 Rate Limiting</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint</th><th>Limit</th><th>Window</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Post upload</td><td>20</td><td>1 hour</td><td>Prevent spam accounts flooding the platform</td></tr>
+    <tr><td>Like</td><td>200</td><td>1 minute</td><td>High natural rate but cap bots</td></tr>
+    <tr><td>Follow</td><td>60</td><td>1 hour</td><td>Prevent follow/unfollow spam for growth hacking</td></tr>
+    <tr><td>Comment</td><td>60</td><td>1 minute</td><td>Cap comment spam bots</td></tr>
+    <tr><td>Search</td><td>100</td><td>1 minute</td><td>Prevent scraping</td></tr>
+    <tr><td>Feed load</td><td>60</td><td>1 minute</td><td>Generous — normal browsing is ~10/min</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Implemented as Redis sliding window counters: <code>INCR rate:{user_id}:{endpoint} EX {window}</code>. Middleware checks the counter before routing to the handler. Returns <code>429 Too Many Requests</code> with <code>X-RateLimit-Remaining</code> and <code>X-RateLimit-Reset</code> headers.</p>
+</div>
+
+
+<div class="dd-section" id="nfr-scalability">
+<h3>6.3 Scalability</h3>
+
+<p><strong>Neo4j</strong> — the graph database handles billions of edges with consistent traversal performance thanks to <strong>index-free adjacency</strong>: each node physically stores pointers to its neighbors, so traversing a relationship is a single pointer dereference, not an index lookup. Adding more users and relationships doesn't slow down existing queries. For read scaling: Neo4j read replicas can serve follower/following/suggestion queries while the leader handles writes.</p>
+
+<p><strong>Redis</strong> — feed sorted sets scale linearly. 1M users × 1000 feed entries × 40 bytes ≈ 40 GB — fits in a single instance. For 10M users, partition by user_id hash across Redis Cluster nodes.</p>
+
+<p><strong>MinIO</strong> — object storage scales horizontally by adding drives and nodes. Each image is an independent object — no cross-object coordination needed.</p>
+
+<p><strong>PostgreSQL</strong> — shard by user_id for posts and comments. Read replicas for the feed enrichment queries (batch post data fetch). Connection pooling via pgBouncer for high concurrency.</p>
+
+<p><strong>Go API</strong> — stateless. Scale horizontally behind Nginx load balancer. Each instance holds no session state; JWT is verified locally.</p>
+
+<p><strong>Feed fan-out</strong> — the bottleneck. For regular users (avg 500 followers), fan-out completes in &lt; 100ms. The celebrity threshold (10K followers) caps the per-post write amplification. At 10× scale, increase the threshold or add more fan-out worker instances.</p>
+</div>
+
+
+<div class="dd-section" id="nfr-reliability">
+<h3>6.4 Reliability &amp; Data Integrity</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Recovery</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>Neo4j down</strong></td>
+      <td>Follow/unfollow fails; mutual followers and suggestions unavailable; feed fan-out can't query followers</td>
+      <td>Follow operations fail gracefully with 503. Feed still loads from Redis cache. Fallback: store follow intent in PG queue, replay to Neo4j on recovery. PG denormalized counts remain correct since they were updated separately.</td>
+    </tr>
+    <tr>
+      <td><strong>Redis down</strong></td>
+      <td>Feed loads fail; stories unavailable; like counters stale; rate limiting bypassed</td>
+      <td>Feed fallback: query PG directly for recent posts from followed users (slower, ~500ms). Like counts fall back to PG denormalized column. Stories are lost (ephemeral — acceptable). Rate limiting falls open (allow requests).</td>
+    </tr>
+    <tr>
+      <td><strong>MinIO down</strong></td>
+      <td>Image uploads fail; uncached images can't load</td>
+      <td>Nginx cache serves all previously accessed images. New uploads queue with retry. Post creation returns 503 for image upload while allowing text-only operations.</td>
+    </tr>
+    <tr>
+      <td><strong>PostgreSQL down</strong></td>
+      <td>All writes fail; most reads fail</td>
+      <td>Read replicas handle read traffic. Writes fail with 503. Redis feed cache serves stale but usable feed. No data loss on recovery (WAL).</td>
+    </tr>
+    <tr>
+      <td><strong>Image Processor down</strong></td>
+      <td>New posts stuck in "processing" status — not visible in feeds</td>
+      <td>Redis job queue retains unprocessed jobs. Worker restarts and processes backlog. Users see their post appear after a delay.</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+
+<p><strong>Dual-write consistency</strong>: Neo4j and PostgreSQL can diverge during failures. The mitigation: Neo4j is source of truth for relationships; PG denormalized counts are recalculated on a schedule (hourly) by counting Neo4j edges. If Neo4j fails during a follow, the PG count update is also skipped, keeping them consistent. If PG fails during the count update, Neo4j has the correct relationship and the count is corrected on the next reconciliation pass.</p>
+
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 7. DOCKER COMPOSE                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="docker">7. Docker Compose &mdash; Local Dev Environment</h2>
+
+<h3>Service Stack (7 containers)</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Image</th><th>Port</th><th>Role</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>postgres</strong></td><td>postgres:16-alpine</td><td>5432</td><td>Users, posts, comments, likes</td></tr>
+    <tr><td><strong>neo4j</strong></td><td>neo4j:5-community</td><td>7474 / 7687</td><td>Social graph (browser UI + Bolt protocol)</td></tr>
+    <tr><td><strong>redis</strong></td><td>redis:7-alpine</td><td>6379</td><td>Feed, stories, counters, cache, rate limits</td></tr>
+    <tr><td><strong>minio</strong></td><td>minio/minio</td><td>9000 / 9001</td><td>Image storage (API + console UI)</td></tr>
+    <tr><td><strong>api</strong></td><td>Custom (Go)</td><td>8080</td><td>HTTP API + background workers</td></tr>
+    <tr><td><strong>createbuckets</strong></td><td>minio/mc</td><td>—</td><td>Init: create MinIO buckets on startup</td></tr>
+    <tr><td><strong>nginx</strong></td><td>nginx:alpine</td><td>80</td><td>Reverse proxy + CDN image cache</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>docker-compose.yml</h3>
+
+<pre>
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: instagram
+      POSTGRES_USER: instagram
+      POSTGRES_PASSWORD: instagram
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U instagram"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  neo4j:
+    image: neo4j:5-community
+    environment:
+      NEO4J_AUTH: neo4j/instagram
+      NEO4J_PLUGINS: '["apoc"]'
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    volumes:
+      - neo4jdata:/data
+      - ./neo4j/init.cypher:/var/lib/neo4j/import/init.cypher
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "instagram", "RETURN 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  createbuckets:
+    image: minio/mc
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 minioadmin minioadmin;
+      mc mb local/originals --ignore-existing;
+      mc mb local/processed --ignore-existing;
+      mc mb local/avatars --ignore-existing;
+      mc mb local/stories --ignore-existing;
+      mc anonymous set download local/processed;
+      mc anonymous set download local/avatars;
+      exit 0;
+      "
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgres://instagram:instagram@postgres:5432/instagram?sslmode=disable
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: instagram
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+      MINIO_USE_SSL: "false"
+      JWT_SECRET: dev-secret-change-in-production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      createbuckets:
+        condition: service_completed_successfully
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - nginx_cache:/var/cache/nginx
+    depends_on:
+      - api
+      - minio
+
+volumes:
+  pgdata:
+  neo4jdata:
+  redisdata:
+  miniodata:
+  nginx_cache:
+</pre>
+
+<h3>Dockerfile (multi-stage)</h3>
+
+<pre>
+FROM golang:1.22-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /bin/api ./cmd/server
+
+FROM alpine:3.19
+RUN apk add --no-cache ca-certificates tzdata
+COPY --from=builder /bin/api /bin/api
+EXPOSE 8080
+CMD ["/bin/api"]
+</pre>
+
+<h3>Makefile</h3>
+
+<pre>
+.PHONY: up down logs restart seed neo4j-init
+
+up:
+	docker compose up -d
+
+down:
+	docker compose down
+
+logs:
+	docker compose logs -f api
+
+restart:
+	docker compose restart api
+
+neo4j-init:
+	docker compose exec neo4j cypher-shell -u neo4j -p instagram -f /var/lib/neo4j/import/init.cypher
+
+seed:
+	docker compose exec postgres psql -U instagram -d instagram -f /docker-entrypoint-initdb.d/002_seed.sql
+</pre>
+
+<h3>Getting Started</h3>
+
+<pre>
+git clone &lt;repo&gt; &amp;&amp; cd instagram
+make up                          # starts all 7 services
+make neo4j-init                  # create Neo4j constraints + indexes
+
+# Create a user
+curl -X POST http://localhost/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"alice@example.com","username":"alice","password":"pass1234","display_name":"Alice"}'
+
+# Upload a post
+TOKEN="..."
+curl -X POST http://localhost/api/posts \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "image=@photo.jpg" \
+  -F 'data={"caption":"Hello world!","hashtags":["hello","world"]}'
+
+# Follow another user
+curl -X POST http://localhost/api/users/$BOB_ID/follow \
+  -H "Authorization: Bearer $TOKEN"
+
+# Get follow suggestions
+curl http://localhost/api/suggestions/follow \
+  -H "Authorization: Bearer $TOKEN"
+
+# Load feed
+curl http://localhost/api/feed \
+  -H "Authorization: Bearer $TOKEN"
+
+# Neo4j browser UI: http://localhost:7474 (neo4j/instagram)
+# MinIO console: http://localhost:9001 (minioadmin/minioadmin)
+</pre>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 8. IMPLEMENTATION PHASES                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Foundation: all data stores running, user CRUD, JWT auth.</p>
+  <ul>
+    <li>Docker Compose with PostgreSQL, Neo4j, Redis, MinIO, Nginx</li>
+    <li>Domain types: User, Post, Comment, Like</li>
+    <li>PostgreSQL repositories (pgx): user CRUD</li>
+    <li>Auth service: bcrypt registration, JWT login</li>
+    <li>Neo4j init script: constraints + indexes</li>
+    <li>MinIO bucket creation init container</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Social Graph (Neo4j)</h4>
+  <p>The core differentiator: graph-based social features.</p>
+  <ul>
+    <li>Neo4j repository: follow, unfollow, is-following, followers list, following list</li>
+    <li>Mutual followers query (the Neo4j showcase)</li>
+    <li>Follow suggestions — 2nd-degree connections ranked by mutual count</li>
+    <li>Dual-write: Neo4j edge + PostgreSQL denormalized counts</li>
+    <li>Social handler endpoints</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Media Pipeline</h4>
+  <p>Image upload, async processing, CDN caching.</p>
+  <ul>
+    <li>Post creation with multipart image upload → MinIO originals/</li>
+    <li>Image Processor worker: download → 4 sizes → MinIO processed/</li>
+    <li>Post status lifecycle: processing → published</li>
+    <li>Nginx proxy_cache for processed images</li>
+    <li>Avatar upload endpoint</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Feed Generation</h4>
+  <p>Personalized timeline with hybrid fan-out.</p>
+  <ul>
+    <li>Redis sorted set feed: ZADD on new post, ZREVRANGE on load</li>
+    <li>Feed Fan-out Worker: Neo4j followers → Redis ZADD pipeline</li>
+    <li>Celebrity detection: skip fan-out for &gt; 10K followers</li>
+    <li>Read-time celebrity merge in Feed Svc</li>
+    <li>Feed size cap: ZREMRANGEBYRANK to 1000 entries</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Likes &amp; Comments</h4>
+  <p>Engagement features with Redis fast counters + PG durability.</p>
+  <ul>
+    <li>Like: PG INSERT + Redis HINCRBY like_counts + Redis SADD liked:{post_id}</li>
+    <li>Unlike: PG DELETE + Redis HINCRBY -1 + Redis SREM</li>
+    <li>"Did I like" check: Redis SISMEMBER (fast) with PG fallback</li>
+    <li>Comments CRUD with pagination</li>
+    <li>Post denormalized count updates (like_count, comment_count)</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Stories</h4>
+  <p>Ephemeral content in Redis + MinIO.</p>
+  <ul>
+    <li>Story upload → MinIO stories/ + Redis ZADD stories:{user_id}</li>
+    <li>Story feed: Neo4j followed users → Redis pipeline story checks</li>
+    <li>View tracking: Redis SET per story</li>
+    <li>Story Expiry Worker: prune Redis + delete MinIO objects</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Explore &amp; Search</h4>
+  <p>Discovery features using PostgreSQL indexes + Redis trending.</p>
+  <ul>
+    <li>Trending hashtags: Redis ZINCRBY on post creation, time-decay background job</li>
+    <li>Hashtag search: PostgreSQL GIN index on <code>hashtags text[]</code></li>
+    <li>Username search: PostgreSQL trigram index (pg_trgm) for ILIKE</li>
+    <li>Explore page: popular recent posts from outside follow graph</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Frontend</h4>
+  <p>React mobile-first SPA.</p>
+  <ul>
+    <li>Mobile-first responsive layout</li>
+    <li>Photo grid (3-column) for user profiles</li>
+    <li>Infinite scroll feed with lazy image loading</li>
+    <li>Story ring component</li>
+    <li>Follow suggestions carousel</li>
+    <li>Image upload with preview</li>
+  </ul>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 9. KEY ARCHITECTURE DECISIONS                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th><th>Tradeoff</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Social graph store</td>
+      <td>Neo4j (not PostgreSQL)</td>
+      <td>Graph traversals (mutual followers, suggestions, 2nd-degree connections) are O(edges) in Neo4j vs O(table) in PostgreSQL. Cypher expresses graph queries naturally. Index-free adjacency means consistent performance regardless of total graph size.</td>
+      <td>Another database to operate. Dual-write complexity between PG and Neo4j. Eventual consistency on the relationship data.</td>
+    </tr>
+    <tr>
+      <td>Feed strategy</td>
+      <td>Hybrid fan-out</td>
+      <td>Fan-out on write for regular users (&lt; 10K followers) keeps feed loads fast — just Redis ZREVRANGE. Celebrity posts merged at read time to cap write amplification.</td>
+      <td>Celebrity followers see slightly stale feeds (read-time merge adds ~20ms). Fan-out worker adds background complexity.</td>
+    </tr>
+    <tr>
+      <td>Stories storage</td>
+      <td>Redis + MinIO only</td>
+      <td>Stories are ephemeral (24hr). Redis sorted sets with TTL-scored entries provide instant expiry detection. No ACID guarantees needed for disappearing content.</td>
+      <td>Stories lost on Redis crash. Acceptable — users expect ephemeral content to be unreliable.</td>
+    </tr>
+    <tr>
+      <td>Image serving</td>
+      <td>MinIO + Nginx proxy_cache</td>
+      <td>MinIO optimized for durability, not HTTP perf. Nginx proxy_cache gives CDN-like perf for hot images. Immutable keys (same path = same image) make caching trivial.</td>
+      <td>Cache warmup on new images (first request hits MinIO). 5 GB cache disk per Nginx instance.</td>
+    </tr>
+    <tr>
+      <td>Image processing</td>
+      <td>Async background worker</td>
+      <td>Resizing takes 200-500ms per image. Async worker decouples upload latency from processing. User gets instant 201; images available within 2-5 seconds.</td>
+      <td>Brief window where post exists but images aren't ready. Mitigated by "processing" status flag.</td>
+    </tr>
+    <tr>
+      <td>Like counters</td>
+      <td>Redis INCR + PostgreSQL</td>
+      <td>Redis INCR for real-time counts in feed display (sub-ms). PostgreSQL <code>likes</code> table for durability, "did I like" history, and unlike correctness.</td>
+      <td>Counts can drift if Redis INCR succeeds but PG INSERT fails. Reconciliation job fixes drift hourly.</td>
+    </tr>
+    <tr>
+      <td>Primary database</td>
+      <td>PostgreSQL</td>
+      <td>ACID for user data, posts, comments, and likes. GIN indexes for hashtag search. Trigram indexes for username search. Mature ecosystem, pgx driver.</td>
+      <td>Four data stores total (PG, Neo4j, Redis, MinIO) is operationally complex. Each justified by its specific role.</td>
+    </tr>
+  </tbody>
+</table>
+</div>

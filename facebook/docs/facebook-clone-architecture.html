@@ -1,0 +1,2627 @@
+<meta charset="utf-8">
+<title>Facebook Feed Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #1877f2;
+  --accent-soft: #e7f0ff;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #4599ff;
+    --accent-soft: #0a1e3d;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #4599ff;
+  --accent-soft: #0a1e3d;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol, .phase-card ul {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #2e1065; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #2e1065; color: #d8b4fe; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+
+.store-badge {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+  letter-spacing: 0.03em;
+}
+.store-badge.pg { background: #dbeafe; color: #1e40af; }
+.store-badge.ch { background: #fef9c3; color: #854d0e; }
+.store-badge.redis { background: #fee2e2; color: #991b1b; }
+.store-badge.kafka { background: #dcfce7; color: #166534; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .store-badge.pg { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .store-badge.ch { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .store-badge.redis { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .store-badge.kafka { background: #052e16; color: #86efac; }
+}
+:root[data-theme="dark"] .store-badge.pg { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .store-badge.ch { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .store-badge.redis { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .store-badge.kafka { background: #052e16; color: #86efac; }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>Facebook News Feed Clone Architecture</h1>
+<p class="subtitle">Ranked feed system design — React, Go, PostgreSQL, ClickHouse, Kafka, Redis, Nginx</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">PostgreSQL</span>
+  <span class="tag primary">ClickHouse</span>
+  <span class="tag">Kafka</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-posts"><span class="num">4.1</span> Posts &amp; Content</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-feed"><span class="num">4.2</span> Ranked News Feed</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-social"><span class="num">4.3</span> Social Graph</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-engagement"><span class="num">4.4</span> Notifications &amp; Engagement</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-ranking"><span class="num">5.1</span> Feed Ranking Algorithm</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-engagement"><span class="num">5.2</span> Engagement Pipeline (ClickHouse)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-social"><span class="num">5.3</span> Social Graph &amp; Privacy</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-notifications"><span class="num">5.4</span> Notifications &amp; Real-Time</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose &mdash; Local Dev Environment</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 1. REQUIREMENTS                                                 -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can view public posts and user profiles so I can browse content without signing up.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register an account so I can participate in the social network.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create posts with text, photos, and links with configurable visibility.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can see a ranked news feed of posts from friends, groups, and pages I follow.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can react to posts with six reaction types: like, love, haha, wow, sad, and angry.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can comment on posts and reply to comments in threaded conversations.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can share posts to my own timeline so my friends can see them.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can send and accept friend requests to build my social graph.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can see mutual friends with another user to understand shared connections.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can create and join groups to discuss topics with like-minded people.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can follow pages to see their content in my feed.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can receive friend suggestions based on mutual friends in my network.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can receive real-time notifications for reactions, comments, and shares on my content.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a user,</span>
+  <span class="action">I can search for people, posts, and groups across the platform.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Posts &amp; Content</h4>
+    <ul>
+      <li>Create posts with text, photos (URLs), and links</li>
+      <li>Post visibility: public, friends, friends-of-friends, only-me, custom list</li>
+      <li>Share posts to own timeline (creates a new post referencing the original)</li>
+      <li>Edit and delete own posts</li>
+      <li>Threaded comments with nested replies</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Ranked News Feed</h4>
+    <ul>
+      <li>Personalized feed ranked by relevance, not chronological</li>
+      <li>Scoring: engagement × recency × affinity × content type</li>
+      <li>Engagement signals aggregated in ClickHouse (OLAP)</li>
+      <li>Social affinity: how often viewer interacts with author</li>
+      <li>Pull-based: candidate collection → scoring → ranking → cache</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Social Graph (Friends / Groups / Pages)</h4>
+    <ul>
+      <li>Bidirectional friendships with request/accept/block flow</li>
+      <li>Mutual friend detection and friend-of-friend suggestions</li>
+      <li>Create/join groups — group posts appear in member feeds</li>
+      <li>Follow pages — page posts appear in follower feeds</li>
+      <li>Canonical friendship ordering prevents duplicate rows</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Notifications &amp; Engagement</h4>
+    <ul>
+      <li>Six reaction types: like, love, haha, wow, sad, angry</li>
+      <li>Engagement events streamed to Kafka → ClickHouse</li>
+      <li>Real-time notifications via WebSocket</li>
+      <li>Notification deduplication ("5 people reacted to your post")</li>
+      <li>Online presence indicators</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Feed load &lt; 200ms from cache (Redis ZREVRANGE + PG batch fetch)</li>
+      <li>Feed re-ranking &lt; 500ms (ClickHouse queries + Go scoring)</li>
+      <li>Reaction &lt; 50ms (PG INSERT + Redis INCR + Kafka async)</li>
+      <li>ClickHouse aggregation over 1000 posts &lt; 100ms</li>
+      <li>Engagement ingest: 500K events/min into ClickHouse</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>Posts: 50/day per user</li>
+      <li>Reactions: 200/min per user</li>
+      <li>Comments: 60/min per user</li>
+      <li>Friend requests: 100/day per user</li>
+      <li>Redis sliding window counter with <code>X-RateLimit-*</code> headers</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>ClickHouse scales horizontally (shard by time + user_id)</li>
+      <li>PostgreSQL sharding by user_id</li>
+      <li>Redis feed cache scales per user</li>
+      <li>Kafka partitions scale linearly</li>
+      <li>Feed ranking is CPU-bound — scale API instances</li>
+    </ul>
+  </div>
+
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>PostgreSQL is source of truth for all persistent data (ACID)</li>
+      <li>ClickHouse failure degrades ranking, not core functionality</li>
+      <li>Kafka ensures no engagement events are lost</li>
+      <li>Redis cache miss triggers on-demand re-ranking</li>
+      <li>Graceful degradation: fall back to chronological feed</li>
+    </ul>
+  </div>
+
+  <div class="req-card full-width">
+    <h4>Capacity Estimates (design target)</h4>
+    <div class="table-wrap" style="border: none; margin: 0.5rem 0;">
+    <table class="scale-table" style="margin: 0;">
+      <thead>
+        <tr><th>Metric</th><th>Estimate</th><th>Implications</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Users</td><td>~2M</td><td>JWT stateless — no session store needed</td></tr>
+        <tr><td>Posts</td><td>~50M</td><td>PostgreSQL with user_id partitioning for feed candidate queries</td></tr>
+        <tr><td>Friendships</td><td>~200M</td><td>Canonical ordering + composite PK keeps table compact</td></tr>
+        <tr><td>Reactions</td><td>~500M</td><td>Aggregated in ClickHouse — PG stores individual, CH aggregates</td></tr>
+        <tr><td>Daily active users</td><td>~100K</td><td>~100K feed re-ranks per day, cached 5 min each</td></tr>
+        <tr><td>Engagement events/min</td><td>~500K</td><td>ClickHouse handles millions/min — massive headroom</td></tr>
+        <tr><td>Feed ranking</td><td>&lt; 500ms/user</td><td>2 ClickHouse queries + Go scoring loop + Redis cache write</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 2. ENTITIES                                                     -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>User <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span> <span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">avatar_url</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">bio</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">is_active</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">friend_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (email)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Post <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">author_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">content</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">media_urls</span> <span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name">post_type</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">visibility</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name fk">original_post_id</span> <span class="field-type">UUID FK nullable</span></div>
+      <div class="field"><span class="field-name fk">group_id</span> <span class="field-type">UUID FK nullable</span></div>
+      <div class="field"><span class="field-name fk">page_id</span> <span class="field-type">UUID FK nullable</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">reaction_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">comment_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">share_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (author_id, created_at DESC), (group_id, created_at DESC)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Friendship <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">user_a_id</span> <span class="field-type">UUID PK (a &lt; b)</span></div>
+      <div class="field"><span class="field-name pk">user_b_id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">status</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name fk">requested_by</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">CHECK (user_a_id &lt; user_b_id), IDX: (user_b_id)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Reaction <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">post_id</span> <span class="field-type">UUID FK → posts</span></div>
+      <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name">type</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">UNIQUE (post_id, user_id) — one reaction per user per post</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Comment <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">post_id</span> <span class="field-type">UUID FK → posts</span></div>
+      <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK → users</span></div>
+      <div class="field"><span class="field-name fk">parent_comment_id</span> <span class="field-type">UUID FK nullable</span></div>
+      <div class="field"><span class="field-name">body</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (post_id, created_at DESC)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Group <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span> <span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span> <span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name fk">creator_id</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">is_public</span> <span class="field-type">BOOLEAN</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">member_count</span> <span class="field-type">INT (denorm)</span></div>
+      <div class="field"><span class="field-name">created_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">IDX: (name)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>GroupMembership <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">group_id</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">role</span> <span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">joined_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PK: (group_id, user_id)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>PageFollow <span class="store-badge pg">PostgreSQL</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name fk">page_id</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span> <span class="field-type">UUID FK</span></div>
+      <div class="field"><span class="field-name">followed_at</span> <span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PK: (page_id, user_id)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>EngagementEvent <span class="store-badge ch">ClickHouse</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">event_id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">user_id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">post_id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">author_id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">event_type</span> <span class="field-type">Enum8</span></div>
+      <div class="field"><span class="field-name">reaction_type</span> <span class="field-type">Nullable(Enum8)</span></div>
+      <div class="field"><span class="field-name">event_time</span> <span class="field-type">DateTime</span></div>
+    </div>
+    <div class="constraint">MergeTree ORDER BY (event_time, post_id, user_id) TTL 90 DAY</div>
+  </div>
+
+  <div class="entity-card">
+    <header>PostEngagementHourly <span class="store-badge ch">ClickHouse MV</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name">post_id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">hour</span> <span class="field-type">DateTime</span></div>
+      <div class="field"><span class="field-name">reaction_count</span> <span class="field-type">UInt64</span></div>
+      <div class="field"><span class="field-name">comment_count</span> <span class="field-type">UInt64</span></div>
+      <div class="field"><span class="field-name">share_count</span> <span class="field-type">UInt64</span></div>
+      <div class="field"><span class="field-name">view_count</span> <span class="field-type">UInt64</span></div>
+    </div>
+    <div class="constraint">SummingMergeTree ORDER BY (post_id, hour) — auto-aggregated</div>
+  </div>
+
+  <div class="entity-card">
+    <header>UserAffinityDaily <span class="store-badge ch">ClickHouse MV</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name">user_id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">target_user_id</span> <span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">day</span> <span class="field-type">Date</span></div>
+      <div class="field"><span class="field-name">interaction_count</span> <span class="field-type">UInt64</span></div>
+    </div>
+    <div class="constraint">SummingMergeTree ORDER BY (user_id, target_user_id, day)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Feed <span class="store-badge redis">Redis</span></header>
+    <div class="fields">
+      <div class="field"><span class="field-name">feed:{user_id}</span> <span class="field-type">Sorted Set</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">score</span> <span class="field-type">ranking score</span></div>
+      <div class="field"><span class="field-name">member</span> <span class="field-type">post_id</span></div>
+    </div>
+    <div class="constraint">TTL: 5 min — re-ranked periodically or on demand</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+                            ┌─────────────────────────────────────────────────────────┐
+                            │                      PostgreSQL (OLTP)                   │
+                            │                                                         │
+  ┌──────────┐    1:N     ┌─┴──────────┐    N:1     ┌──────────┐                     │
+  │   User   │◄──────────►│    Post    │◄───────────│ Reaction │                     │
+  │          │            │            │            │  (typed) │                     │
+  │ id       │    N:N     │ author_id  │    1:N     └──────────┘                     │
+  │ email    │◄──────────►│ visibility │◄───────────┐                                │
+  │ name     │ Friendship │ post_type  │            │ Comment                        │
+  └────┬─────┘            │ group_id?  │            │ (threaded)                     │
+       │                  │ page_id?   │            └──────────┘                     │
+       │  N:N             └────────────┘                                             │
+       ├──────────► GroupMembership ──► Group                                        │
+       └──────────► PageFollow ──────► Page                                          │
+                            └─────────────────────────────────────────────────────────┘
+                                           │ Kafka CDC
+                                           ▼
+                            ┌─────────────────────────────────────────────────────────┐
+                            │                     ClickHouse (OLAP)                    │
+                            │                                                         │
+                            │  engagement_events ──► post_engagement_hourly (MV)      │
+                            │                    ──► user_affinity_daily (MV)          │
+                            └─────────────────────────────────────────────────────────┘
+</div>
+
+<h3>Key Design Decisions</h3>
+<ul>
+  <li><strong>Bidirectional friendships with canonical ordering</strong> — <code>user_a_id &lt; user_b_id</code> prevents duplicate rows and simplifies "are we friends?" checks to a single indexed query.</li>
+  <li><strong>ClickHouse for engagement, NOT PostgreSQL</strong> — engagement events are high-volume (500K/min), append-only, and queried with aggregations. ClickHouse's columnar storage + MergeTree engine is 10-100× faster for these queries.</li>
+  <li><strong>Reactions as a separate table</strong> — allows per-user reaction tracking, type-specific aggregation, and the UNIQUE constraint prevents double-reacting.</li>
+  <li><strong>Threaded comments via parent_comment_id</strong> — nullable self-referential FK enables nested replies without a separate table.</li>
+  <li><strong>Denormalized counts on Post</strong> — reaction_count, comment_count, share_count avoid COUNT(*) queries on hot paths. Updated via PostgreSQL triggers or application-level increment.</li>
+</ul>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 3. API DESIGN                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="api">3. API Design</h2>
+
+<p>REST API with JWT authentication. All authenticated endpoints require <code>Authorization: Bearer &lt;token&gt;</code>. Pagination uses cursor-based approach (opaque cursors encoded from <code>created_at</code> + <code>id</code>). The feed endpoint uses score-based cursors for ranked pagination.</p>
+
+<div class="endpoint-group">
+  <h4>Auth</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/register</span> <span class="endpoint-desc">— Create account</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/auth/login</span> <span class="endpoint-desc">— Get JWT token</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Users</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/users/:id</span> <span class="endpoint-desc">— User profile</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/users/me</span> <span class="endpoint-desc">— Update own profile</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Posts</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/posts</span> <span class="endpoint-desc">— Create post (with visibility)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/posts/:id</span> <span class="endpoint-desc">— Post detail with reactions/comments</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/posts/:id</span> <span class="endpoint-desc">— Edit post</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/posts/:id</span> <span class="endpoint-desc">— Delete post</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/posts/:id/share</span> <span class="endpoint-desc">— Share post to own timeline</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Feed</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/feed?cursor=</span> <span class="endpoint-desc">— Ranked news feed (THE CORE ENDPOINT)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/feed/refresh</span> <span class="endpoint-desc">— Force re-rank (bypass cache)</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Reactions</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/posts/:id/reactions</span> <span class="endpoint-desc">— React (body: {type: "like"|"love"|...})</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/posts/:id/reactions</span> <span class="endpoint-desc">— Remove reaction</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/posts/:id/reactions?type=</span> <span class="endpoint-desc">— Who reacted (with type filter)</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Comments</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/posts/:id/comments</span> <span class="endpoint-desc">— Add comment (body: {body, parent_comment_id?})</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/posts/:id/comments?cursor=</span> <span class="endpoint-desc">— Threaded comment list</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/comments/:id</span> <span class="endpoint-desc">— Edit comment</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/comments/:id</span> <span class="endpoint-desc">— Delete comment</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Friends</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/friends/request/:userId</span> <span class="endpoint-desc">— Send friend request</span></div>
+  <div class="endpoint"><span class="method put">PUT</span> <span class="endpoint-path">/api/friends/request/:userId/accept</span> <span class="endpoint-desc">— Accept request</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/friends/request/:userId</span> <span class="endpoint-desc">— Decline or cancel request</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/friends/:userId</span> <span class="endpoint-desc">— Unfriend</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/friends?cursor=</span> <span class="endpoint-desc">— Friends list</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/friends/mutual/:userId</span> <span class="endpoint-desc">— Mutual friends</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/friends/suggestions</span> <span class="endpoint-desc">— Friend suggestions (mutual-based)</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/friends/requests</span> <span class="endpoint-desc">— Pending friend requests</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Groups</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/groups</span> <span class="endpoint-desc">— Create group</span></div>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/groups/:id/join</span> <span class="endpoint-desc">— Join group</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/groups/:id/leave</span> <span class="endpoint-desc">— Leave group</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/groups/:id/posts?cursor=</span> <span class="endpoint-desc">— Group feed</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Pages</h4>
+  <div class="endpoint"><span class="method post">POST</span> <span class="endpoint-path">/api/pages/:id/follow</span> <span class="endpoint-desc">— Follow page</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span> <span class="endpoint-path">/api/pages/:id/follow</span> <span class="endpoint-desc">— Unfollow page</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Search &amp; Notifications</h4>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/search?q=&amp;type=</span> <span class="endpoint-desc">— Search people, posts, groups</span></div>
+  <div class="endpoint"><span class="method get">GET</span> <span class="endpoint-path">/api/notifications?cursor=</span> <span class="endpoint-desc">— Notification list</span></div>
+  <div class="endpoint"><span class="method ws">WS</span> <span class="endpoint-path">/ws</span> <span class="endpoint-desc">— Real-time notifications &amp; presence</span></div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 4. HIGH-LEVEL DESIGN                                            -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="hld">4. High-Level Design</h2>
+
+<h3>System Architecture</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 820 580" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:820px;font-family:'Inter',system-ui,sans-serif;">
+  <style>
+    .box { stroke: var(--border); fill: var(--bg-raised); rx: 8; }
+    .box-accent { stroke: var(--accent); fill: var(--accent-soft); rx: 8; }
+    .box-ch { stroke: #ca8a04; fill: #fefce8; rx: 8; }
+    .box-kafka { stroke: #16a34a; fill: #f0fdf4; rx: 8; }
+    .box-redis { stroke: #dc2626; fill: #fef2f2; rx: 8; }
+    .label { font-size: 11px; font-weight: 600; fill: var(--fg); text-anchor: middle; }
+    .label-sm { font-size: 9px; fill: var(--fg-muted); text-anchor: middle; }
+    .label-xs { font-size: 8px; fill: var(--fg-muted); text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.5; fill: none; marker-end: url(#arrowhead); }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .box-ch { stroke: #eab308; fill: #422006; }
+      :root:not([data-theme="light"]) .box-kafka { stroke: #22c55e; fill: #052e16; }
+      :root:not([data-theme="light"]) .box-redis { stroke: #f87171; fill: #450a0a; }
+    }
+    :root[data-theme="dark"] .box-ch { stroke: #eab308; fill: #422006; }
+    :root[data-theme="dark"] .box-kafka { stroke: #22c55e; fill: #052e16; }
+    :root[data-theme="dark"] .box-redis { stroke: #f87171; fill: #450a0a; }
+  </style>
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker></defs>
+
+  <!-- Client -->
+  <rect x="330" y="10" width="160" height="40" class="box" stroke-width="1.5"/>
+  <text x="410" y="35" class="label">React SPA</text>
+
+  <!-- Nginx -->
+  <rect x="345" y="80" width="130" height="35" class="box" stroke-width="1.5"/>
+  <text x="410" y="102" class="label">Nginx</text>
+
+  <!-- API + WebSocket -->
+  <rect x="230" y="150" width="150" height="40" class="box-accent" stroke-width="2"/>
+  <text x="305" y="175" class="label">Go API Server</text>
+
+  <rect x="440" y="150" width="150" height="40" class="box-accent" stroke-width="2"/>
+  <text x="515" y="175" class="label">Go WebSocket</text>
+
+  <!-- Services -->
+  <rect x="30" y="230" width="100" height="35" class="box" stroke-width="1"/>
+  <text x="80" y="252" class="label-sm">Post Svc</text>
+
+  <rect x="145" y="230" width="100" height="35" class="box" stroke-width="1"/>
+  <text x="195" y="252" class="label-sm">Social Svc</text>
+
+  <rect x="260" y="230" width="130" height="35" class="box-accent" stroke-width="1.5"/>
+  <text x="325" y="248" class="label-sm">Feed Svc</text>
+  <text x="325" y="260" class="label-xs">(Ranking Engine)</text>
+
+  <rect x="405" y="230" width="100" height="35" class="box" stroke-width="1"/>
+  <text x="455" y="252" class="label-sm">Group Svc</text>
+
+  <rect x="520" y="230" width="110" height="35" class="box" stroke-width="1"/>
+  <text x="575" y="252" class="label-sm">Notification Svc</text>
+
+  <rect x="645" y="230" width="90" height="35" class="box" stroke-width="1"/>
+  <text x="690" y="252" class="label-sm">Auth Svc</text>
+
+  <!-- Kafka -->
+  <rect x="250" y="310" width="300" height="45" class="box-kafka" stroke-width="2"/>
+  <text x="400" y="330" class="label">Apache Kafka</text>
+  <text x="400" y="345" class="label-xs">engagement.events · post.events · notification.events</text>
+
+  <!-- Data Stores -->
+  <rect x="30" y="410" width="170" height="55" class="box" stroke-width="1.5"/>
+  <text x="115" y="435" class="label">PostgreSQL</text>
+  <text x="115" y="452" class="label-xs">Users · Posts · Friends · Reactions</text>
+
+  <rect x="230" y="410" width="190" height="55" class="box-ch" stroke-width="2"/>
+  <text x="325" y="435" class="label">ClickHouse</text>
+  <text x="325" y="452" class="label-xs">Engagement analytics · Affinity · Trending</text>
+
+  <rect x="450" y="410" width="160" height="55" class="box-redis" stroke-width="1.5"/>
+  <text x="530" y="435" class="label">Redis</text>
+  <text x="530" y="452" class="label-xs">Feed cache · Counters · Presence</text>
+
+  <!-- Background Workers -->
+  <rect x="640" y="390" width="140" height="35" class="box" stroke-width="1"/>
+  <text x="710" y="412" class="label-sm">Feed Ranker</text>
+
+  <rect x="640" y="440" width="140" height="35" class="box" stroke-width="1"/>
+  <text x="710" y="462" class="label-sm">Engagement Ingester</text>
+
+  <!-- Arrows -->
+  <line x1="410" y1="50" x2="410" y2="80" class="arrow"/>
+  <line x1="370" y1="115" x2="305" y2="150" class="arrow"/>
+  <line x1="450" y1="115" x2="515" y2="150" class="arrow"/>
+
+  <!-- API to services -->
+  <line x1="280" y1="190" x2="80" y2="230" class="arrow"/>
+  <line x1="290" y1="190" x2="195" y2="230" class="arrow"/>
+  <line x1="305" y1="190" x2="325" y2="230" class="arrow"/>
+  <line x1="320" y1="190" x2="455" y2="230" class="arrow"/>
+  <line x1="330" y1="190" x2="575" y2="230" class="arrow"/>
+
+  <!-- Services to Kafka -->
+  <line x1="80" y1="265" x2="300" y2="310" class="arrow"/>
+  <line x1="325" y1="265" x2="380" y2="310" class="arrow"/>
+  <line x1="575" y1="265" x2="480" y2="310" class="arrow"/>
+
+  <!-- Kafka to data stores -->
+  <line x1="350" y1="355" x2="140" y2="410" class="arrow"/>
+  <line x1="400" y1="355" x2="325" y2="410" class="arrow"/>
+
+  <!-- Feed Svc to data stores -->
+  <line x1="260" y1="260" x2="115" y2="410" class="arrow"/>
+  <line x1="325" y1="265" x2="325" y2="410" class="arrow"/>
+  <line x1="390" y1="260" x2="510" y2="410" class="arrow"/>
+
+  <!-- Workers -->
+  <line x1="710" y1="425" x2="530" y2="435" class="arrow"/>
+  <line x1="710" y1="462" x2="420" y2="445" class="arrow"/>
+
+  <!-- WebSocket to Redis -->
+  <line x1="515" y1="190" x2="530" y2="410" class="arrow"/>
+
+  <!-- Labels -->
+  <text x="115" y="400" class="label-xs">OLTP writes</text>
+  <text x="325" y="400" class="label-xs">OLAP reads</text>
+  <text x="530" y="400" class="label-xs">Cache + Pub/Sub</text>
+</svg>
+</div>
+
+<h3>Request Flows</h3>
+
+<p><strong>Read path (load feed)</strong>: User → Nginx → Go API → Feed Svc checks Redis <code>ZREVRANGE feed:{user_id} 0 19</code> → cache hit: batch fetch post data from PostgreSQL → enrich with reaction counts → return. Cache miss: Feed Svc triggers on-demand ranking → candidate collection from PG → ClickHouse engagement + affinity queries → Go scoring loop → <code>ZADD</code> top 500 to Redis → return first page.</p>
+
+<p><strong>Write path (create post)</strong>: User → Go API → Post Svc → PostgreSQL <code>INSERT</code> post → publish to Kafka <code>post.events</code> → return 201. Kafka consumer asynchronously invalidates friends' feed caches in Redis (optional — feeds naturally expire in 5 min).</p>
+
+<p><strong>Engagement path (react)</strong>: User → Go API → PostgreSQL <code>INSERT</code> reaction + <code>UPDATE posts SET reaction_count = reaction_count + 1</code> → Redis <code>INCR</code> counter → Kafka publish to <code>engagement.events</code> → return 201. ClickHouse consumer ingests event → materialized views auto-aggregate engagement scores and affinity.</p>
+
+<h3>Component Responsibilities</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Component</th><th>Role</th><th>Why This Technology</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>PostgreSQL</strong></td><td>OLTP: users, posts, friendships, reactions, comments, groups</td><td>ACID transactions for social data; relational integrity (FKs); complex joins for candidate collection</td></tr>
+    <tr><td><strong>ClickHouse</strong></td><td>OLAP: engagement aggregation, affinity scores, trending</td><td>Columnar storage for 10-100× faster aggregations; MergeTree for time-series; materialized views for auto-aggregation; handles 500K+ events/min</td></tr>
+    <tr><td><strong>Kafka</strong></td><td>CDC pipeline: PG events → ClickHouse; engagement event streaming</td><td>Decouples OLTP from OLAP; durable event log; multiple consumers; ClickHouse can be rebuilt from replay</td></tr>
+    <tr><td><strong>Redis</strong></td><td>Feed cache (sorted sets), reaction counters, notifications, presence</td><td>Sub-millisecond reads for feed serving; sorted sets for ranked feed; Pub/Sub for WebSocket broadcasting</td></tr>
+    <tr><td><strong>Go API Server</strong></td><td>REST API, business logic, feed ranking computation</td><td>Low-latency HTTP handling; goroutines for concurrent ClickHouse + PG queries during ranking</td></tr>
+    <tr><td><strong>Go WebSocket Server</strong></td><td>Real-time notifications, online presence</td><td>Persistent connections; Redis Pub/Sub subscription per user</td></tr>
+    <tr><td><strong>Feed Ranker</strong></td><td>Background worker: periodic feed re-ranking for active users</td><td>Pre-computes ranked feeds to avoid on-demand ranking latency</td></tr>
+    <tr><td><strong>Engagement Ingester</strong></td><td>Kafka consumer: batch inserts events into ClickHouse</td><td>Bridges Kafka → ClickHouse with batch optimization</td></tr>
+  </tbody>
+</table>
+</div>
+
+
+<!-- Component Views -->
+<h3 id="hld-posts">4.1 Posts &amp; Content — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:700px;font-family:'Inter',system-ui,sans-serif;">
+  <style>
+    .c-box { stroke: var(--border); fill: var(--bg-raised); rx: 6; }
+    .c-accent { stroke: var(--accent); fill: var(--accent-soft); rx: 6; }
+    .c-label { font-size: 10px; font-weight: 600; fill: var(--fg); text-anchor: middle; }
+    .c-sub { font-size: 8px; fill: var(--fg-muted); text-anchor: middle; }
+    .c-arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah2); }
+  </style>
+  <defs><marker id="ah2" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="var(--fg-muted)"/></marker></defs>
+
+  <rect x="10" y="80" width="90" height="40" class="c-box"/>
+  <text x="55" y="105" class="c-label">Client</text>
+
+  <rect x="140" y="80" width="100" height="40" class="c-accent"/>
+  <text x="190" y="100" class="c-label">Post Svc</text>
+  <text x="190" y="112" class="c-sub">visibility check</text>
+
+  <rect x="290" y="40" width="110" height="35" class="c-box"/>
+  <text x="345" y="62" class="c-label">PostgreSQL</text>
+
+  <rect x="290" y="110" width="110" height="35" class="c-box"/>
+  <text x="345" y="128" class="c-label">Kafka</text>
+  <text x="345" y="140" class="c-sub">post.events</text>
+
+  <rect x="450" y="110" width="110" height="35" class="c-box"/>
+  <text x="505" y="132" class="c-label">ClickHouse</text>
+
+  <rect x="450" y="40" width="110" height="35" class="c-box"/>
+  <text x="505" y="58" class="c-label">Redis</text>
+  <text x="505" y="70" class="c-sub">cache invalidate</text>
+
+  <line x1="100" y1="100" x2="140" y2="100" class="c-arrow"/>
+  <line x1="240" y1="90" x2="290" y2="62" class="c-arrow"/>
+  <line x1="240" y1="110" x2="290" y2="125" class="c-arrow"/>
+  <line x1="400" y1="127" x2="450" y2="127" class="c-arrow"/>
+  <line x1="240" y1="85" x2="450" y2="58" class="c-arrow"/>
+</svg>
+</div>
+
+<h3 id="hld-feed">4.2 Ranked News Feed — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 760 280" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:760px;font-family:'Inter',system-ui,sans-serif;">
+  <defs><marker id="ah3" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="var(--fg-muted)"/></marker></defs>
+
+  <rect x="10" y="110" width="80" height="40" class="c-box"/>
+  <text x="50" y="135" class="c-label">Client</text>
+
+  <rect x="120" y="110" width="120" height="40" class="c-accent"/>
+  <text x="180" y="130" class="c-label">Feed Svc</text>
+  <text x="180" y="142" class="c-sub">Ranking Engine</text>
+
+  <!-- Step 1: Check cache -->
+  <rect x="280" y="30" width="110" height="35" class="c-box" style="stroke: #dc2626;"/>
+  <text x="335" y="52" class="c-label">Redis</text>
+  <text x="335" y="62" class="c-sub">feed:{user_id}</text>
+
+  <!-- Step 2: Candidates -->
+  <rect x="280" y="110" width="110" height="35" class="c-box"/>
+  <text x="335" y="132" class="c-label">PostgreSQL</text>
+  <text x="335" y="142" class="c-sub">candidates</text>
+
+  <!-- Step 3: Scoring -->
+  <rect x="280" y="190" width="130" height="45" class="c-box" style="stroke: #ca8a04;"/>
+  <text x="345" y="210" class="c-label">ClickHouse</text>
+  <text x="345" y="222" class="c-sub">engagement + affinity</text>
+
+  <!-- Step 4: Score in Go -->
+  <rect x="460" y="110" width="120" height="40" class="c-accent"/>
+  <text x="520" y="130" class="c-label">Go Scorer</text>
+  <text x="520" y="142" class="c-sub">E × R × A × C</text>
+
+  <!-- Step 5: Cache result -->
+  <rect x="620" y="110" width="110" height="40" class="c-box" style="stroke: #dc2626;"/>
+  <text x="675" y="130" class="c-label">Redis</text>
+  <text x="675" y="142" class="c-sub">ZADD cached</text>
+
+  <line x1="90" y1="130" x2="120" y2="130" class="c-arrow"/>
+  <text x="175" y="100" class="c-sub">1. check cache</text>
+  <line x1="200" y1="110" x2="280" y2="52" class="c-arrow"/>
+  <text x="295" y="90" class="c-sub">2. miss? pull candidates</text>
+  <line x1="200" y1="130" x2="280" y2="127" class="c-arrow"/>
+  <text x="295" y="176" class="c-sub">3. score signals</text>
+  <line x1="200" y1="150" x2="280" y2="208" class="c-arrow"/>
+  <line x1="390" y1="127" x2="460" y2="127" class="c-arrow"/>
+  <text x="430" y="100" class="c-sub">4. rank</text>
+  <line x1="410" y1="210" x2="460" y2="140" class="c-arrow"/>
+  <line x1="580" y1="130" x2="620" y2="130" class="c-arrow"/>
+  <text x="600" y="100" class="c-sub">5. cache</text>
+</svg>
+</div>
+
+<h3 id="hld-social">4.3 Social Graph — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 650 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:650px;font-family:'Inter',system-ui,sans-serif;">
+  <defs><marker id="ah4" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="var(--fg-muted)"/></marker></defs>
+
+  <rect x="10" y="70" width="80" height="40" class="c-box"/>
+  <text x="50" y="95" class="c-label">Client</text>
+
+  <rect x="130" y="70" width="110" height="40" class="c-accent"/>
+  <text x="185" y="90" class="c-label">Social Svc</text>
+  <text x="185" y="102" class="c-sub">friend logic</text>
+
+  <rect x="290" y="30" width="140" height="40" class="c-box"/>
+  <text x="360" y="50" class="c-label">PostgreSQL</text>
+  <text x="360" y="62" class="c-sub">friendships (a &lt; b)</text>
+
+  <rect x="290" y="110" width="140" height="40" class="c-box"/>
+  <text x="360" y="130" class="c-label">PostgreSQL</text>
+  <text x="360" y="142" class="c-sub">groups + pages</text>
+
+  <rect x="480" y="30" width="140" height="40" class="c-box"/>
+  <text x="550" y="50" class="c-label">Redis</text>
+  <text x="550" y="62" class="c-sub">friend list cache</text>
+
+  <rect x="480" y="110" width="140" height="40" class="c-box"/>
+  <text x="550" y="130" class="c-label">Kafka</text>
+  <text x="550" y="142" class="c-sub">social.events</text>
+
+  <line x1="90" y1="90" x2="130" y2="90" class="c-arrow"/>
+  <line x1="240" y1="80" x2="290" y2="52" class="c-arrow"/>
+  <line x1="240" y1="100" x2="290" y2="128" class="c-arrow"/>
+  <line x1="430" y1="50" x2="480" y2="50" class="c-arrow"/>
+  <line x1="240" y1="105" x2="480" y2="128" class="c-arrow"/>
+</svg>
+</div>
+
+<h3 id="hld-engagement">4.4 Notifications &amp; Engagement — Component View</h3>
+
+<div style="overflow-x: auto; margin: 1.5rem 0;">
+<svg viewBox="0 0 750 220" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:750px;font-family:'Inter',system-ui,sans-serif;">
+  <defs><marker id="ah5" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5" fill="var(--fg-muted)"/></marker></defs>
+
+  <rect x="10" y="80" width="80" height="40" class="c-box"/>
+  <text x="50" y="105" class="c-label">User acts</text>
+
+  <rect x="120" y="80" width="100" height="40" class="c-box"/>
+  <text x="170" y="100" class="c-label">PostgreSQL</text>
+  <text x="170" y="112" class="c-sub">INSERT reaction</text>
+
+  <rect x="260" y="80" width="120" height="40" class="c-box" style="stroke: #16a34a;"/>
+  <text x="320" y="100" class="c-label">Kafka</text>
+  <text x="320" y="112" class="c-sub">engagement.events</text>
+
+  <rect x="420" y="30" width="120" height="35" class="c-box" style="stroke: #ca8a04;"/>
+  <text x="480" y="52" class="c-label">ClickHouse</text>
+
+  <rect x="420" y="90" width="120" height="35" class="c-box"/>
+  <text x="480" y="108" class="c-label">Notification Svc</text>
+  <text x="480" y="118" class="c-sub">dedup + aggregate</text>
+
+  <rect x="420" y="150" width="120" height="35" class="c-box"/>
+  <text x="480" y="172" class="c-label">Feed Invalidator</text>
+
+  <rect x="590" y="90" width="100" height="35" class="c-box" style="stroke: #dc2626;"/>
+  <text x="640" y="108" class="c-label">Redis</text>
+  <text x="640" y="118" class="c-sub">notifications list</text>
+
+  <rect x="590" y="150" width="100" height="35" class="c-box"/>
+  <text x="640" y="172" class="c-label">WebSocket</text>
+
+  <line x1="90" y1="100" x2="120" y2="100" class="c-arrow"/>
+  <line x1="220" y1="100" x2="260" y2="100" class="c-arrow"/>
+  <line x1="380" y1="90" x2="420" y2="50" class="c-arrow"/>
+  <line x1="380" y1="100" x2="420" y2="107" class="c-arrow"/>
+  <line x1="380" y1="110" x2="420" y2="165" class="c-arrow"/>
+  <line x1="540" y1="107" x2="590" y2="107" class="c-arrow"/>
+  <line x1="540" y1="115" x2="590" y2="165" class="c-arrow"/>
+</svg>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 5. DEEP DIVES                                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<div class="deep-dive-intro">
+  <a href="#dd-ranking" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <span><span class="dd-title">Feed Ranking Algorithm</span><br><span class="dd-desc">EdgeRank-inspired scoring, ClickHouse queries, pipeline</span></span>
+  </a>
+  <a href="#dd-engagement" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <span><span class="dd-title">Engagement Pipeline</span><br><span class="dd-desc">Kafka → ClickHouse, MergeTree, materialized views</span></span>
+  </a>
+  <a href="#dd-social" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <span><span class="dd-title">Social Graph &amp; Privacy</span><br><span class="dd-desc">Bidirectional friendships, visibility, groups/pages</span></span>
+  </a>
+  <a href="#dd-notifications" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <span><span class="dd-title">Notifications</span><br><span class="dd-desc">WebSocket, deduplication, presence</span></span>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <span><span class="dd-title">Service Architecture</span><br><span class="dd-desc">Hexagonal layout, file tree, dependencies</span></span>
+  </a>
+</div>
+
+
+<!-- 5.1 FEED RANKING -->
+<div class="dd-section" id="dd-ranking">
+<h3>5.1 Feed Ranking Algorithm</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Ranked News Feed</b> — personalized, engagement-weighted, not chronological</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — feed load &lt; 200ms from cache, re-ranking &lt; 500ms</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — ClickHouse handles millions of engagement events</li>
+  </ul>
+</div>
+
+<p>This is the core system design lesson of the Facebook clone: <strong>ranked feeds require real-time analytics infrastructure</strong>. Unlike Twitter's chronological timeline (push post IDs to follower sorted sets), Facebook's feed must score every candidate post differently for every viewer based on their personal engagement history. This demands fast aggregation queries over engagement data — the job ClickHouse was built for.</p>
+
+<h4>The Ranking Formula</h4>
+
+<pre>score(post, viewer) = E(post) × R(post) × A(viewer, author) × C(post)
+
+where:
+  E(post) = engagement_score
+    = reactions × 1.0 + comments × 2.0 + shares × 3.0
+    — weighted sum of recent engagement signals
+
+  R(post) = recency_decay
+    = 1.0 / (1.0 + hours_since_posted × 0.1)
+    — exponential decay: 1h → 0.91, 6h → 0.63, 24h → 0.29, 48h → 0.17
+
+  A(viewer, author) = affinity_score
+    = interactions(viewer, author, 30d) / total_interactions(viewer, 30d)
+    — fraction of viewer's recent engagement directed at this author
+
+  C(post) = content_type_weight
+    = {video: 1.5, photo: 1.2, link: 1.0, text: 0.8, share: 0.7}</pre>
+
+<h4>Feed Generation Pipeline</h4>
+
+<p>The feed is generated in a 7-step pipeline. Steps 1-3 execute in parallel (Go goroutines), steps 4-7 are sequential.</p>
+
+<p><strong>Step 1 — Candidate Collection (PostgreSQL)</strong></p>
+
+<p>Pull post IDs from all content sources within a 48-hour window:</p>
+
+<pre>-- Friends' posts (visibility-filtered)
+SELECT p.id, p.author_id, p.post_type, p.created_at
+FROM posts p
+JOIN friends_view fv ON fv.user_id = $viewerId AND fv.friend_id = p.author_id
+WHERE p.created_at > now() - INTERVAL '48 hours'
+  AND p.visibility IN ('public', 'friends')
+  AND p.group_id IS NULL AND p.page_id IS NULL
+
+UNION ALL
+
+-- Group posts
+SELECT p.id, p.author_id, p.post_type, p.created_at
+FROM posts p
+JOIN group_memberships gm ON gm.group_id = p.group_id AND gm.user_id = $viewerId
+WHERE p.created_at > now() - INTERVAL '48 hours'
+
+UNION ALL
+
+-- Page posts
+SELECT p.id, p.author_id, p.post_type, p.created_at
+FROM posts p
+JOIN page_follows pf ON pf.page_id = p.page_id AND pf.user_id = $viewerId
+WHERE p.created_at > now() - INTERVAL '48 hours'</pre>
+
+<p>This typically yields 200-2,000 candidate posts. The <code>friends_view</code> is a PostgreSQL view that normalizes the bidirectional friendships table into a one-directional lookup.</p>
+
+<p><strong>Step 2 — Engagement Scoring (ClickHouse, concurrent with Step 3)</strong></p>
+
+<pre>SELECT
+  post_id,
+  sum(reaction_count) AS reactions,
+  sum(comment_count) AS comments,
+  sum(share_count) AS shares,
+  sum(view_count) AS views
+FROM post_engagement_hourly
+WHERE post_id IN ($candidateIds)
+  AND hour >= now() - INTERVAL 24 HOUR
+GROUP BY post_id</pre>
+
+<p>ClickHouse returns aggregated engagement for all candidates in ONE query. The <code>post_engagement_hourly</code> materialized view pre-aggregates data as it arrives — no expensive real-time <code>COUNT</code>. Sub-100ms even with millions of underlying events, because:</p>
+<ul>
+  <li><strong>Columnar scan</strong>: only reads the 5 columns needed (post_id, reaction_count, comment_count, share_count, view_count), not full rows</li>
+  <li><strong>SummingMergeTree</strong>: pre-aggregated by (post_id, hour) — ClickHouse just sums the already-summed hourly buckets</li>
+  <li><strong>Sorted by post_id</strong>: the IN clause becomes a range scan, not a hash lookup</li>
+</ul>
+
+<p><strong>Step 3 — Affinity Scoring (ClickHouse, concurrent with Step 2)</strong></p>
+
+<pre>SELECT
+  target_user_id,
+  sum(interaction_count) AS interactions
+FROM user_affinity_daily
+WHERE user_id = $viewerId
+  AND day >= today() - 30
+GROUP BY target_user_id</pre>
+
+<p>Returns how many times the viewer interacted with each author in the last 30 days. Combined with the viewer's total interaction count, this gives the affinity score per author.</p>
+
+<pre>-- Total interactions (for normalization)
+SELECT sum(interaction_count) AS total
+FROM user_affinity_daily
+WHERE user_id = $viewerId
+  AND day >= today() - 30</pre>
+
+<p><strong>Step 4 — Score Computation (Go)</strong></p>
+
+<pre>func (r *Ranker) ScoreCandidates(
+    candidates []Candidate,
+    engagement map[uuid.UUID]Engagement,
+    affinity   map[uuid.UUID]float64,
+    totalInteractions float64,
+) []ScoredPost {
+    scored := make([]ScoredPost, 0, len(candidates))
+    for _, c := range candidates {
+        e := engagement[c.PostID]
+        engagementScore := float64(e.Reactions)*1.0 +
+            float64(e.Comments)*2.0 +
+            float64(e.Shares)*3.0
+        if engagementScore == 0 {
+            engagementScore = 0.1 // baseline for new posts
+        }
+
+        hoursSince := time.Since(c.CreatedAt).Hours()
+        recencyDecay := 1.0 / (1.0 + hoursSince*0.1)
+
+        affinityScore := 0.1 // baseline for unknown authors
+        if totalInteractions > 0 {
+            if interactions, ok := affinity[c.AuthorID]; ok {
+                affinityScore = interactions / totalInteractions
+            }
+        }
+
+        contentWeight := contentWeights[c.PostType]
+
+        score := engagementScore * recencyDecay * affinityScore * contentWeight
+        scored = append(scored, ScoredPost{PostID: c.PostID, Score: score})
+    }
+    sort.Slice(scored, func(i, j int) bool {
+        return scored[i].Score > scored[j].Score
+    })
+    return scored
+}</pre>
+
+<p><strong>Step 5 — Truncate</strong>: keep top 500 scored posts.</p>
+
+<p><strong>Step 6 — Cache</strong>: <code>ZADD feed:{user_id} score1 post_id1 score2 post_id2 ...</code> into Redis sorted set with 5-minute TTL via <code>EXPIRE</code>.</p>
+
+<p><strong>Step 7 — Serve</strong>: <code>ZREVRANGE feed:{user_id} 0 19</code> returns the top 20 post IDs. Batch fetch from PostgreSQL for full post data (caption, media, author info). Enrich with reaction counts from Redis counters and "did I react?" from PostgreSQL.</p>
+
+<h4>Comparison with Twitter's Approach</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Aspect</th><th>Twitter (fan-out on write)</th><th>Facebook (pull + rank)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Feed model</td><td>Chronological</td><td>Ranked by relevance</td></tr>
+    <tr><td>Write path</td><td>O(followers) — push to each timeline</td><td>O(1) — just insert post</td></tr>
+    <tr><td>Read path</td><td>O(1) — read from pre-built timeline</td><td>O(candidates) — pull, score, rank</td></tr>
+    <tr><td>Personalization</td><td>None (everyone sees same order)</td><td>Per-viewer (affinity varies)</td></tr>
+    <tr><td>Celebrity problem</td><td>Write amplification (10M+ fan-outs)</td><td>No problem (pull-based)</td></tr>
+    <tr><td>Stale content</td><td>Never (real-time push)</td><td>Cache may be minutes stale</td></tr>
+    <tr><td>Key technology</td><td>Cassandra for timeline storage</td><td>ClickHouse for ranking signals</td></tr>
+    <tr><td>Best for</td><td>Real-time, chronological, text-heavy</td><td>Relevance-ranked, media-rich, social</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Feed Refresh Strategies</h4>
+
+<ul>
+  <li><strong>Background refresh</strong>: a cron-like Go worker re-ranks feeds for active users every 5 minutes. It queries Redis <code>SMEMBERS active_users</code> (users who loaded feed in the last 10 minutes) and re-runs the pipeline for each.</li>
+  <li><strong>On-demand refresh</strong>: <code>GET /api/feed/refresh</code> triggers a real-time re-ranking, bypassing the Redis cache. Used when user pulls-to-refresh.</li>
+  <li><strong>Incremental injection</strong>: when a close friend posts (high affinity), the new post can be injected directly into the cached feed via <code>ZADD</code> with an estimated score, without a full re-rank.</li>
+</ul>
+</div>
+
+
+<!-- 5.2 ENGAGEMENT PIPELINE -->
+<div class="dd-section" id="dd-engagement">
+<h3>5.2 Engagement Pipeline (ClickHouse Showcase)</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Notifications &amp; Engagement</b> — events streamed to Kafka → ClickHouse</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — ClickHouse aggregation over 1000 posts &lt; 100ms</li>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — 500K engagement events/min</li>
+  </ul>
+</div>
+
+<p>This deep dive showcases ClickHouse's strengths for real-time analytics: <strong>columnar storage</strong>, <strong>MergeTree engine</strong>, <strong>materialized views</strong>, and <strong>vectorized query execution</strong>. The engagement pipeline is the bridge between user actions (OLTP in PostgreSQL) and feed ranking signals (OLAP in ClickHouse).</p>
+
+<h4>ClickHouse Schema</h4>
+
+<pre>-- Raw engagement events (append-only, high-volume)
+CREATE TABLE engagement_events (
+    event_id UUID DEFAULT generateUUIDv4(),
+    user_id UUID,
+    post_id UUID,
+    author_id UUID,
+    event_type Enum8(
+        'view' = 1,
+        'reaction' = 2,
+        'comment' = 3,
+        'share' = 4,
+        'click' = 5
+    ),
+    reaction_type Nullable(Enum8(
+        'like' = 1, 'love' = 2, 'haha' = 3,
+        'wow' = 4, 'sad' = 5, 'angry' = 6
+    )),
+    event_time DateTime DEFAULT now()
+) ENGINE = MergeTree()
+ORDER BY (event_time, post_id, user_id)
+PARTITION BY toYYYYMM(event_time)
+TTL event_time + INTERVAL 90 DAY;</pre>
+
+<pre>-- Pre-aggregated post engagement (materialized view)
+-- Auto-updated as new events arrive — no manual ETL
+CREATE MATERIALIZED VIEW post_engagement_hourly
+ENGINE = SummingMergeTree()
+ORDER BY (post_id, hour)
+AS SELECT
+    post_id,
+    toStartOfHour(event_time) AS hour,
+    countIf(event_type = 'reaction') AS reaction_count,
+    countIf(event_type = 'comment') AS comment_count,
+    countIf(event_type = 'share') AS share_count,
+    countIf(event_type = 'view') AS view_count
+FROM engagement_events
+GROUP BY post_id, toStartOfHour(event_time);</pre>
+
+<pre>-- Pre-aggregated user affinity (materialized view)
+-- Tracks how often each user interacts with each author
+CREATE MATERIALIZED VIEW user_affinity_daily
+ENGINE = SummingMergeTree()
+ORDER BY (user_id, target_user_id, day)
+AS SELECT
+    user_id,
+    author_id AS target_user_id,
+    toDate(event_time) AS day,
+    count() AS interaction_count
+FROM engagement_events
+WHERE event_type IN ('reaction', 'comment', 'share')
+GROUP BY user_id, author_id, toDate(event_time);</pre>
+
+<h4>Why ClickHouse (Not PostgreSQL)</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Dimension</th><th>PostgreSQL</th><th>ClickHouse</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Insert throughput</td><td>~10K rows/sec (with indexes)</td><td>~1M+ rows/sec (batch insert)</td></tr>
+    <tr><td>"Reactions per post, last 24h, 1000 posts"</td><td>500ms-5s (B-tree index scan)</td><td>10-50ms (columnar scan)</td></tr>
+    <tr><td>"User affinity, 30 days, all friends"</td><td>1-10s (joins + aggregation)</td><td>20-100ms (pre-aggregated MV)</td></tr>
+    <tr><td>Storage for 1B events</td><td>~500 GB (row-based)</td><td>~50 GB (columnar + compression)</td></tr>
+    <tr><td>Auto-aggregation</td><td>Manual (triggers or ETL)</td><td>Materialized views, automatic</td></tr>
+    <tr><td>Data retention</td><td>Manual DELETE + VACUUM</td><td>TTL — automatic partition drop</td></tr>
+    <tr><td>UPDATE/DELETE rows</td><td>Full support (ACID)</td><td>Expensive (not designed for it)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The tradeoff is clear: ClickHouse is <strong>not suitable for OLTP</strong> (no row-level updates, eventually consistent). But for append-only analytics with time-window aggregations — exactly what engagement scoring needs — it's 10-100× faster than PostgreSQL.</p>
+
+<h4>Kafka → ClickHouse Pipeline</h4>
+
+<p>When a user performs an action (react, comment, share, view), the Go API does two things:</p>
+<ol>
+  <li><strong>PostgreSQL write</strong>: <code>INSERT INTO reactions</code> (durable, ACID)</li>
+  <li><strong>Kafka publish</strong>: event to <code>engagement.events</code> topic (async, non-blocking)</li>
+</ol>
+
+<pre>func (s *ReactionService) Create(ctx context.Context, postID, userID uuid.UUID, reactionType string) error {
+    // 1. PostgreSQL — source of truth
+    if err := s.reactionRepo.Create(ctx, postID, userID, reactionType); err != nil {
+        return err
+    }
+    _ = s.postRepo.IncrementReactionCount(ctx, postID)
+
+    // 2. Redis — real-time counter
+    _ = s.redis.Incr(ctx, fmt.Sprintf("reactions:%s", postID))
+
+    // 3. Kafka — async engagement event (non-blocking)
+    post, _ := s.postRepo.GetByID(ctx, postID)
+    s.kafka.Publish("engagement.events", EngagementEvent{
+        UserID:       userID,
+        PostID:       postID,
+        AuthorID:     post.AuthorID,
+        EventType:    "reaction",
+        ReactionType: &reactionType,
+    })
+
+    return nil
+}</pre>
+
+<p>The <strong>Engagement Ingester</strong> (background worker) consumes from Kafka and batch-inserts into ClickHouse:</p>
+
+<pre>func (w *EngagementIngester) Run(ctx context.Context) {
+    batch := make([]EngagementEvent, 0, 1000)
+    ticker := time.NewTicker(5 * time.Second)
+    for {
+        select {
+        case event := <-w.events:
+            batch = append(batch, event)
+            if len(batch) >= 1000 {
+                w.flushBatch(ctx, batch)
+                batch = batch[:0]
+            }
+        case <-ticker.C:
+            if len(batch) > 0 {
+                w.flushBatch(ctx, batch)
+                batch = batch[:0]
+            }
+        case <-ctx.Done():
+            return
+        }
+    }
+}</pre>
+
+<p>Batch inserts of 1,000 events are optimal for ClickHouse — it's designed for bulk writes, not single-row inserts. The 5-second ticker ensures events don't wait too long in the buffer. End-to-end latency: event → ClickHouse query-able: &lt; 10 seconds.</p>
+
+<h4>Trending Content Detection</h4>
+
+<pre>-- Posts with highest engagement velocity in the last hour
+SELECT
+    post_id,
+    sum(reaction_count + comment_count * 2 + share_count * 3) AS velocity
+FROM post_engagement_hourly
+WHERE hour >= now() - INTERVAL 1 HOUR
+GROUP BY post_id
+ORDER BY velocity DESC
+LIMIT 50</pre>
+
+<p>This query powers the "trending" feature and can also boost posts in the feed ranking by adding a trending multiplier to the score formula.</p>
+</div>
+
+
+<!-- 5.3 SOCIAL GRAPH & PRIVACY -->
+<div class="dd-section" id="dd-social">
+<h3>5.3 Social Graph &amp; Privacy</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Social Graph</b> — bidirectional friendships, groups, pages, mutual friends</li>
+    <li><span class="tag-fr">FR</span> <b>Posts &amp; Content</b> — visibility filtering (public, friends, custom)</li>
+  </ul>
+</div>
+
+<h4>Bidirectional Friendship Model</h4>
+
+<pre>CREATE TABLE friendships (
+    user_a_id UUID NOT NULL,
+    user_b_id UUID NOT NULL,
+    status VARCHAR(10) NOT NULL DEFAULT 'pending',  -- pending, accepted, blocked
+    requested_by UUID NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_a_id, user_b_id),
+    CHECK (user_a_id < user_b_id)
+);
+
+CREATE INDEX idx_friendships_b ON friendships (user_b_id, status);
+
+-- Normalized view for one-directional lookups
+CREATE VIEW friends_view AS
+    SELECT user_a_id AS user_id, user_b_id AS friend_id FROM friendships WHERE status = 'accepted'
+    UNION ALL
+    SELECT user_b_id AS user_id, user_a_id AS friend_id FROM friendships WHERE status = 'accepted';</pre>
+
+<p>The canonical ordering constraint (<code>user_a_id &lt; user_b_id</code>) guarantees exactly one row per friendship pair. The <code>friends_view</code> normalizes it into a one-directional lookup for joins.</p>
+
+<h4>Key Queries</h4>
+
+<pre>-- Are we friends?
+SELECT 1 FROM friendships
+WHERE user_a_id = LEAST($me, $them)
+  AND user_b_id = GREATEST($me, $them)
+  AND status = 'accepted';
+
+-- My friends list
+SELECT friend_id FROM friends_view WHERE user_id = $me;
+
+-- Mutual friends between me and another user
+SELECT fv1.friend_id
+FROM friends_view fv1
+JOIN friends_view fv2 ON fv1.friend_id = fv2.friend_id
+WHERE fv1.user_id = $me AND fv2.user_id = $them;
+
+-- Friend suggestions (friends of friends, ranked by mutual count)
+SELECT fof.friend_id AS suggested, COUNT(*) AS mutual_count
+FROM friends_view f
+JOIN friends_view fof ON f.friend_id = fof.user_id
+WHERE f.user_id = $me
+  AND fof.friend_id != $me
+  AND NOT EXISTS (
+    SELECT 1 FROM friends_view ex
+    WHERE ex.user_id = $me AND ex.friend_id = fof.friend_id
+  )
+GROUP BY fof.friend_id
+ORDER BY mutual_count DESC
+LIMIT 20;</pre>
+
+<h4>Privacy-Aware Feed Filtering</h4>
+
+<p>Post visibility filtering happens during candidate collection (Step 1 of the feed pipeline), not after ranking — prune early for efficiency.</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Visibility</th><th>Who Can See</th><th>Query Filter</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>public</code></td><td>Everyone</td><td>No filter needed</td></tr>
+    <tr><td><code>friends</code></td><td>Direct friends only</td><td><code>JOIN friends_view</code> (already in candidate query)</td></tr>
+    <tr><td><code>friends_of_friends</code></td><td>2nd-degree connections</td><td>Pre-computed in Redis set or approximate with mutual friend check</td></tr>
+    <tr><td><code>only_me</code></td><td>Author only</td><td><code>WHERE author_id = $viewerId</code></td></tr>
+    <tr><td><code>custom</code></td><td>Specific friend list</td><td><code>JOIN friend_list_members</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The "friends_of_friends" visibility is the most expensive check. For efficiency, we pre-compute a bloom filter or Redis set of friends-of-friends for each user, updated when friendships change. The 2-degree check is then a simple <code>SISMEMBER</code> in Redis.</p>
+
+<h4>Groups and Pages</h4>
+
+<p>Groups and pages are additional content sources for the feed. Group posts are visible to all group members; page posts are visible to all page followers. Both use simple membership/follow tables that join into the candidate collection query.</p>
+
+<pre>-- Friend request flow
+-- 1. Send request (always store with a_id < b_id)
+INSERT INTO friendships (user_a_id, user_b_id, status, requested_by)
+VALUES (LEAST($me, $them), GREATEST($me, $them), 'pending', $me);
+
+-- 2. Accept request
+UPDATE friendships SET status = 'accepted'
+WHERE user_a_id = LEAST($me, $them)
+  AND user_b_id = GREATEST($me, $them)
+  AND status = 'pending';
+-- Also: UPDATE users SET friend_count = friend_count + 1 for both users
+
+-- 3. Unfriend
+DELETE FROM friendships
+WHERE user_a_id = LEAST($me, $them)
+  AND user_b_id = GREATEST($me, $them);
+-- Also: decrement friend_count for both users</pre>
+</div>
+
+
+<!-- 5.4 NOTIFICATIONS -->
+<div class="dd-section" id="dd-notifications">
+<h3>5.4 Notifications &amp; Real-Time</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> <b>Notifications &amp; Engagement</b> — real-time push, deduplication</li>
+    <li><span class="tag-nfr">NFR</span> <b>Performance</b> — notification push &lt; 200ms via WebSocket</li>
+  </ul>
+</div>
+
+<h4>Notification Types</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Type</th><th>Trigger</th><th>Message</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>friend_request</td><td>User sends request</td><td>"Alice sent you a friend request"</td></tr>
+    <tr><td>friend_accepted</td><td>User accepts request</td><td>"Bob accepted your friend request"</td></tr>
+    <tr><td>reaction</td><td>User reacts to post</td><td>"Alice and 4 others reacted to your post"</td></tr>
+    <tr><td>comment</td><td>User comments on post</td><td>"Bob commented on your post"</td></tr>
+    <tr><td>share</td><td>User shares post</td><td>"Carol shared your post"</td></tr>
+    <tr><td>mention</td><td>User @mentions in comment</td><td>"Dave mentioned you in a comment"</td></tr>
+    <tr><td>group_invite</td><td>User invited to group</td><td>"Eve invited you to join 'Go Developers'"</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Notification Flow</h4>
+
+<pre>func (s *NotificationService) Notify(ctx context.Context, recipientID uuid.UUID, notif Notification) {
+    // 1. Persist to PostgreSQL
+    _ = s.notifRepo.Create(ctx, recipientID, notif)
+
+    // 2. Push to Redis list (for API polling fallback)
+    data, _ := json.Marshal(notif)
+    s.redis.LPush(ctx, fmt.Sprintf("notifications:%s", recipientID), data)
+    s.redis.LTrim(ctx, fmt.Sprintf("notifications:%s", recipientID), 0, 99)
+
+    // 3. Publish to Redis Pub/Sub (for WebSocket push)
+    s.redis.Publish(ctx, fmt.Sprintf("user:%s:notifications", recipientID), data)
+}</pre>
+
+<h4>Notification Deduplication</h4>
+
+<p>When 10 people react to a post within a few minutes, the user shouldn't get 10 separate notifications. Instead, the notification service aggregates within a time window:</p>
+
+<pre>// Check if there's a recent notification of the same type for the same post
+existing, _ := s.notifRepo.FindRecent(ctx, recipientID, "reaction", postID, 5*time.Minute)
+if existing != nil {
+    // Update existing: "Alice and 4 others reacted" → "Alice and 5 others reacted"
+    existing.ActorCount++
+    _ = s.notifRepo.Update(ctx, existing)
+} else {
+    // Create new notification
+    _ = s.notifRepo.Create(ctx, recipientID, notif)
+}</pre>
+
+<h4>Online Presence</h4>
+
+<pre>// On WebSocket connect
+s.redis.SAdd(ctx, "online_users", userID)
+s.redis.Set(ctx, fmt.Sprintf("last_seen:%s", userID), time.Now().Unix(), 10*time.Minute)
+
+// On WebSocket disconnect
+s.redis.SRem(ctx, "online_users", userID)
+
+// Check if user is online
+isOnline := s.redis.SIsMember(ctx, "online_users", userID).Val()</pre>
+
+<p>The 10-minute TTL on <code>last_seen</code> handles stale connections (browser crash without clean disconnect). A heartbeat every 60 seconds refreshes the key.</p>
+
+<h4>WebSocket Architecture</h4>
+
+<p>The Go WebSocket server maintains a connection map: <code>userID → *websocket.Conn</code>. Each connection subscribes to the user's Redis Pub/Sub channel. When a notification is published, the WebSocket server receives it via Redis and pushes to the connected client.</p>
+
+<p>For multi-instance scaling, Redis Pub/Sub ensures that a notification reaches the correct WebSocket instance — whichever instance holds the user's connection will receive the message on its subscription.</p>
+</div>
+
+
+<!-- 5.5 SERVICE ARCHITECTURE -->
+<div class="dd-section" id="dd-architecture">
+<h3>5.5 Service Architecture</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> <b>Scalability</b> — hexagonal layers, stateless API, background workers</li>
+    <li><span class="tag-nfr">NFR</span> <b>Reliability</b> — separation of concerns, graceful degradation</li>
+  </ul>
+</div>
+
+<h4>Directory Structure</h4>
+
+<div class="file-tree"><span class="dir">facebook/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">server/</span>
+│   │   └── main.go              <span class="comment"># HTTP + WebSocket API entry point</span>
+│   ├── <span class="dir">feed-ranker/</span>
+│   │   └── main.go              <span class="comment"># Background: periodic feed re-ranking</span>
+│   └── <span class="dir">engagement-ingester/</span>
+│       └── main.go              <span class="comment"># Kafka consumer → ClickHouse batch insert</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── user.go              <span class="comment"># User, Friendship entities</span>
+│   │   ├── post.go              <span class="comment"># Post, Reaction, Comment entities</span>
+│   │   ├── group.go             <span class="comment"># Group, GroupMembership entities</span>
+│   │   ├── notification.go      <span class="comment"># Notification entity</span>
+│   │   └── engagement.go        <span class="comment"># EngagementEvent (Kafka/ClickHouse)</span>
+│   ├── <span class="dir">repository/</span>
+│   │   ├── <span class="dir">postgres/</span>
+│   │   │   ├── user.go
+│   │   │   ├── post.go
+│   │   │   ├── friendship.go    <span class="comment"># Canonical ordering logic</span>
+│   │   │   ├── reaction.go
+│   │   │   ├── comment.go
+│   │   │   ├── group.go
+│   │   │   └── notification.go
+│   │   └── <span class="dir">clickhouse/</span>
+│   │       └── engagement.go    <span class="comment"># Engagement + affinity queries</span>
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go
+│   │   ├── post.go
+│   │   ├── feed.go              <span class="comment"># Ranking engine</span>
+│   │   ├── social.go            <span class="comment"># Friendships, groups, pages</span>
+│   │   ├── reaction.go
+│   │   ├── comment.go
+│   │   ├── notification.go
+│   │   └── engagement.go        <span class="comment"># Kafka publisher</span>
+│   ├── <span class="dir">cache/</span>
+│   │   └── redis.go             <span class="comment"># Feed cache, counters, presence</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go
+│   ├── <span class="dir">handler/</span>
+│   │   ├── helpers.go
+│   │   ├── auth.go
+│   │   ├── post.go
+│   │   ├── feed.go
+│   │   ├── social.go
+│   │   ├── reaction.go
+│   │   ├── comment.go
+│   │   ├── group.go
+│   │   ├── notification.go
+│   │   └── websocket.go
+│   └── <span class="dir">middleware/</span>
+│       ├── auth.go
+│       └── ratelimit.go
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql
+│   ├── 002_views.sql            <span class="comment"># friends_view</span>
+│   └── 003_seed.sql
+├── <span class="dir">clickhouse/</span>
+│   └── init.sql                 <span class="comment"># Tables + materialized views</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf
+├── docker-compose.yml
+├── Dockerfile
+├── Makefile
+├── go.mod
+└── .gitignore</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Package</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>go-chi/chi/v5</code></td><td>HTTP router with middleware chain</td></tr>
+    <tr><td><code>jackc/pgx/v5</code></td><td>PostgreSQL driver (native protocol, connection pooling)</td></tr>
+    <tr><td><code>ClickHouse/clickhouse-go/v2</code></td><td>ClickHouse driver (native protocol, batch insert)</td></tr>
+    <tr><td><code>segmentio/kafka-go</code></td><td>Kafka producer/consumer</td></tr>
+    <tr><td><code>redis/go-redis/v9</code></td><td>Redis client (sorted sets, Pub/Sub, pipelining)</td></tr>
+    <tr><td><code>gorilla/websocket</code></td><td>WebSocket connections for real-time push</td></tr>
+    <tr><td><code>golang-jwt/jwt/v5</code></td><td>JWT creation and validation</td></tr>
+    <tr><td><code>google/uuid</code></td><td>UUID generation for all entity IDs</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Dual Database Architecture</h4>
+
+<p>The OLTP + OLAP separation is the defining architectural pattern of this project:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Concern</th><th>PostgreSQL (OLTP)</th><th>ClickHouse (OLAP)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Writes</td><td>All user-facing writes (posts, reactions, friendships)</td><td>Append-only event ingestion from Kafka</td></tr>
+    <tr><td>Reads</td><td>Single-entity lookups, candidate collection joins</td><td>Aggregation queries for scoring + affinity</td></tr>
+    <tr><td>Consistency</td><td>Strong (ACID transactions)</td><td>Eventually consistent (seconds of lag)</td></tr>
+    <tr><td>Update pattern</td><td>Read-modify-write (UPDATE)</td><td>Append-only (no UPDATE/DELETE)</td></tr>
+    <tr><td>Data model</td><td>Normalized relational (3NF)</td><td>Denormalized time-series events</td></tr>
+  </tbody>
+</table>
+</div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 6. NFR DEEP DIVES                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Operation</th><th>Target</th><th>How</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Feed load (cache hit)</td><td>&lt; 200ms</td><td>Redis ZREVRANGE + PostgreSQL batch fetch by IDs</td></tr>
+    <tr><td>Feed re-ranking</td><td>&lt; 500ms</td><td>PG candidates + 2 concurrent ClickHouse queries + Go scoring</td></tr>
+    <tr><td>ClickHouse engagement query</td><td>&lt; 100ms</td><td>Columnar scan on pre-aggregated SummingMergeTree</td></tr>
+    <tr><td>Create reaction</td><td>&lt; 50ms</td><td>PG INSERT + Redis INCR + Kafka publish (async)</td></tr>
+    <tr><td>Friend check</td><td>&lt; 5ms</td><td>Indexed PK lookup with LEAST/GREATEST</td></tr>
+    <tr><td>Notification push</td><td>&lt; 200ms</td><td>Redis Pub/Sub → WebSocket</td></tr>
+    <tr><td>ClickHouse event ingest</td><td>500K/min</td><td>Batch insert 1000 rows at a time, Kafka consumer</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>The critical optimization: Steps 2 and 3 of the feed pipeline (ClickHouse engagement query and affinity query) run <strong>concurrently</strong> via Go goroutines with <code>errgroup</code>. This halves the ClickHouse latency contribution from ~200ms to ~100ms.</p>
+
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<p>Sliding window counter using Redis <code>INCR</code>/<code>EXPIRE</code>. Each endpoint class has its own limit:</p>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Endpoint Class</th><th>Limit</th><th>Window</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Posts</td><td>50</td><td>24 hours</td><td>Prevent spam posting</td></tr>
+    <tr><td>Reactions</td><td>200</td><td>1 minute</td><td>Generous — reacting is core engagement</td></tr>
+    <tr><td>Comments</td><td>60</td><td>1 minute</td><td>Balance engagement with spam prevention</td></tr>
+    <tr><td>Friend requests</td><td>100</td><td>24 hours</td><td>Prevent mass friend-request spam</td></tr>
+    <tr><td>Feed refresh</td><td>10</td><td>1 minute</td><td>Prevent re-ranking abuse (CPU-intensive)</td></tr>
+    <tr><td>Search</td><td>30</td><td>1 minute</td><td>Prevent scraping</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3 id="nfr-scalability">6.3 Scalability</h3>
+
+<ul>
+  <li><strong>ClickHouse</strong> — horizontal scaling via sharding. Partition by <code>toYYYYMM(event_time)</code> for time-based queries. Add shards for throughput. Each shard handles reads independently; queries are distributed across shards and merged.</li>
+  <li><strong>PostgreSQL</strong> — shard by <code>user_id</code> (Citus or application-level). Posts, reactions, comments all co-located with their author. Cross-shard queries (candidate collection for feed) use parallel queries + merge.</li>
+  <li><strong>Kafka</strong> — partition <code>engagement.events</code> by user_id. Add partitions + consumer instances for throughput. At 10× scale: 50 partitions with 10 consumer instances.</li>
+  <li><strong>Redis</strong> — feed caches are naturally partitioned by user_id. Use Redis Cluster for horizontal scaling. Each user's feed lives on one shard.</li>
+  <li><strong>API servers</strong> — stateless, behind Nginx load balancer. Feed ranking is CPU-bound (scoring loop); scale instances for concurrent ranking capacity.</li>
+</ul>
+
+<h3 id="nfr-reliability">6.4 Reliability &amp; Data Integrity</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Failure</th><th>Impact</th><th>Mitigation</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>ClickHouse down</td><td>Feed ranking degrades to chronological (PG-only)</td><td>Feed Svc detects CH timeout → falls back to <code>ORDER BY created_at DESC</code> from PostgreSQL candidates</td></tr>
+    <tr><td>Kafka down</td><td>Engagement events not ingested to CH</td><td>Events buffered in Go memory (bounded channel); PG still records reactions durably. Kafka resumes → consumer catches up.</td></tr>
+    <tr><td>Redis down</td><td>Feed cache miss on every load</td><td>On-demand ranking from PG + CH (slower but functional). Notifications fall back to polling <code>GET /api/notifications</code>.</td></tr>
+    <tr><td>PostgreSQL down</td><td>All writes fail — service is degraded</td><td>Read replicas serve feed candidates. Writes queue in memory briefly. Alert and failover.</td></tr>
+    <tr><td>Feed Ranker worker down</td><td>Cached feeds become stale (5+ min)</td><td>On-demand refresh still works. User experience: slightly stale feed until worker recovers.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>Key resilience principle: <strong>PostgreSQL is the only critical dependency</strong>. ClickHouse, Kafka, and Redis failures all degrade gracefully — the system continues to function with reduced ranking quality or higher latency.</p>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 7. DOCKER COMPOSE                                               -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="docker">7. Docker Compose &mdash; Local Dev Environment</h2>
+
+<h3>Service Stack (8 services)</h3>
+
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>Service</th><th>Image</th><th>Port</th><th>Purpose</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>postgres</strong></td><td>postgres:16-alpine</td><td>5432</td><td>OLTP: users, posts, friends, reactions</td></tr>
+    <tr><td><strong>clickhouse</strong></td><td>clickhouse/clickhouse-server</td><td>8123, 9000</td><td>OLAP: engagement analytics, affinity</td></tr>
+    <tr><td><strong>kafka</strong></td><td>bitnami/kafka:latest</td><td>9092</td><td>Event streaming (KRaft mode)</td></tr>
+    <tr><td><strong>redis</strong></td><td>redis:7-alpine</td><td>6379</td><td>Feed cache, counters, presence, Pub/Sub</td></tr>
+    <tr><td><strong>api</strong></td><td>Custom (Go)</td><td>8080</td><td>HTTP API + WebSocket server</td></tr>
+    <tr><td><strong>feed-ranker</strong></td><td>Custom (Go)</td><td>—</td><td>Background: periodic feed re-ranking</td></tr>
+    <tr><td><strong>engagement-ingester</strong></td><td>Custom (Go)</td><td>—</td><td>Kafka consumer → ClickHouse batch insert</td></tr>
+    <tr><td><strong>nginx</strong></td><td>nginx:alpine</td><td>80</td><td>Reverse proxy, static files</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>docker-compose.yml</h3>
+
+<pre>version: "3.8"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: facebook
+      POSTGRES_USER: facebook
+      POSTGRES_PASSWORD: facebook
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U facebook"]
+      interval: 5s
+      retries: 5
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    ports: ["8123:8123", "9000:9000"]
+    volumes:
+      - chdata:/var/lib/clickhouse
+      - ./clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 5s
+      retries: 5
+
+  kafka:
+    image: bitnami/kafka:latest
+    environment:
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_PROCESS_ROLES: broker,controller
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports: ["9092:9092"]
+    volumes:
+      - kafkadata:/bitnami/kafka
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    command: redis-server --appendonly yes
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      target: api
+    ports: ["8080:8080"]
+    environment:
+      DATABASE_URL: postgres://facebook:facebook@postgres:5432/facebook?sslmode=disable
+      CLICKHOUSE_URL: clickhouse://clickhouse:9000/default
+      KAFKA_BROKERS: kafka:9092
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: dev-secret-change-in-production
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  feed-ranker:
+    build:
+      context: .
+      target: feed-ranker
+    environment:
+      DATABASE_URL: postgres://facebook:facebook@postgres:5432/facebook?sslmode=disable
+      CLICKHOUSE_URL: clickhouse://clickhouse:9000/default
+      REDIS_URL: redis://redis:6379
+      RANK_INTERVAL: 300s
+    depends_on:
+      postgres: { condition: service_healthy }
+      clickhouse: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  engagement-ingester:
+    build:
+      context: .
+      target: engagement-ingester
+    environment:
+      CLICKHOUSE_URL: clickhouse://clickhouse:9000/default
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_GROUP_ID: engagement-ingester
+      BATCH_SIZE: 1000
+      FLUSH_INTERVAL: 5s
+    depends_on:
+      clickhouse: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  nginx:
+    image: nginx:alpine
+    ports: ["80:80"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  chdata:
+  kafkadata:
+  redisdata:</pre>
+
+<h3>Dockerfile (multi-stage)</h3>
+
+<pre>FROM golang:1.22-alpine AS builder
+WORKDIR /app
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+
+FROM builder AS api-build
+RUN CGO_ENABLED=0 go build -o /bin/api ./cmd/server
+
+FROM builder AS feed-ranker-build
+RUN CGO_ENABLED=0 go build -o /bin/feed-ranker ./cmd/feed-ranker
+
+FROM builder AS engagement-ingester-build
+RUN CGO_ENABLED=0 go build -o /bin/engagement-ingester ./cmd/engagement-ingester
+
+FROM alpine:3.19 AS api
+COPY --from=api-build /bin/api /bin/api
+EXPOSE 8080
+CMD ["/bin/api"]
+
+FROM alpine:3.19 AS feed-ranker
+COPY --from=feed-ranker-build /bin/feed-ranker /bin/feed-ranker
+CMD ["/bin/feed-ranker"]
+
+FROM alpine:3.19 AS engagement-ingester
+COPY --from=engagement-ingester-build /bin/engagement-ingester /bin/engagement-ingester
+CMD ["/bin/engagement-ingester"]</pre>
+
+<h3>Getting Started</h3>
+
+<pre># Start all services
+make up
+
+# Verify ClickHouse tables
+docker compose exec clickhouse clickhouse-client --query "SHOW TABLES"
+
+# Create test user
+curl -X POST http://localhost/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"alice@test.com","password":"secret123","name":"Alice"}'
+
+# Create a post
+TOKEN="..."  # from login response
+curl -X POST http://localhost/api/posts \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"content":"Hello Facebook!","visibility":"public","post_type":"text"}'
+
+# Load ranked feed
+curl http://localhost/api/feed \
+  -H "Authorization: Bearer $TOKEN"</pre>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 8. IMPLEMENTATION PHASES                                        -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Foundation: PostgreSQL schema, ClickHouse tables, Kafka topics, Redis setup.</p>
+  <ul>
+    <li>Docker Compose with all 8 services</li>
+    <li>PostgreSQL: users, posts, friendships, reactions, comments tables + views</li>
+    <li>ClickHouse: engagement_events table + materialized views</li>
+    <li>Go module, config, domain types</li>
+    <li>Auth service (bcrypt + JWT)</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Social Graph</h4>
+  <p>Friend requests, accept/block, mutual friends, friend suggestions.</p>
+  <ul>
+    <li>Friendship repository with canonical ordering</li>
+    <li>friends_view for normalized lookups</li>
+    <li>Mutual friends query, friend suggestions (friends-of-friends)</li>
+    <li>Friend request flow (send, accept, decline, block)</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Posts &amp; Engagement</h4>
+  <p>Create posts, reactions, comments. Kafka → ClickHouse engagement pipeline.</p>
+  <ul>
+    <li>Post CRUD with visibility setting</li>
+    <li>Six reaction types with UNIQUE constraint</li>
+    <li>Threaded comments (parent_comment_id)</li>
+    <li>Share posts (original_post_id reference)</li>
+    <li>Kafka publisher for engagement events</li>
+    <li>Engagement Ingester: Kafka consumer → ClickHouse batch insert</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Feed Ranking Algorithm</h4>
+  <p>THE CORE: candidate collection, ClickHouse scoring, Go ranking, Redis cache.</p>
+  <ul>
+    <li>Candidate collection query (friends + groups + pages)</li>
+    <li>ClickHouse engagement scoring query</li>
+    <li>ClickHouse affinity scoring query</li>
+    <li>Go scoring engine (E × R × A × C)</li>
+    <li>Redis sorted set cache (ZADD/ZREVRANGE)</li>
+    <li>Background Feed Ranker worker</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — Privacy Model</h4>
+  <p>Post visibility filtering in candidate collection.</p>
+  <ul>
+    <li>Friends-only visibility filter via friends_view join</li>
+    <li>Friends-of-friends with bloom filter or Redis set</li>
+    <li>Custom friend lists and visibility to list members</li>
+    <li>Only-me filtering (author_id = viewer_id)</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Groups &amp; Pages</h4>
+  <p>Groups and pages as additional feed content sources.</p>
+  <ul>
+    <li>Create/join/leave groups</li>
+    <li>Group posts visible to members</li>
+    <li>Follow/unfollow pages</li>
+    <li>Group and page posts in feed candidate collection</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — Notifications &amp; Real-Time</h4>
+  <p>WebSocket push, notification deduplication, online presence.</p>
+  <ul>
+    <li>WebSocket server with Redis Pub/Sub</li>
+    <li>Notification creation with deduplication</li>
+    <li>Online presence via Redis SET</li>
+    <li>Notification API with cursor pagination</li>
+  </ul>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Frontend</h4>
+  <p>React SPA with news feed, reaction picker, comment threads.</p>
+  <ul>
+    <li>News feed with infinite scroll (cursor-based)</li>
+    <li>Reaction picker (6 types with emoji)</li>
+    <li>Threaded comment display</li>
+    <li>Friend list, mutual friends, suggestions</li>
+    <li>Real-time notifications via WebSocket</li>
+    <li>Post creation with visibility selector</li>
+  </ul>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<!-- 9. KEY ARCHITECTURE DECISIONS                                   -->
+<!-- ═══════════════════════════════════════════════════════════════ -->
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th><th>Tradeoff</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Engagement analytics</td>
+      <td>ClickHouse (OLAP)</td>
+      <td>Columnar storage makes aggregation queries 10-100× faster than PostgreSQL. MergeTree handles 500K+ inserts/min. Materialized views auto-aggregate without ETL. TTL auto-expires old data. Built for exactly this workload.</td>
+      <td>Not suitable for OLTP (no UPDATE/DELETE). Eventually consistent (seconds of lag from PG). Another database to operate.</td>
+    </tr>
+    <tr>
+      <td>Feed strategy</td>
+      <td>Pull-based ranked feed</td>
+      <td>Ranking is per-viewer (same post, different score for different users based on affinity). Pre-computed push doesn't work for personalized ranking. No celebrity problem — write cost is O(1) regardless of friend count.</td>
+      <td>Read path is heavier than Twitter's O(1) timeline read. Requires caching (Redis) and background ranking to stay responsive. Feed may be minutes stale.</td>
+    </tr>
+    <tr>
+      <td>Friendship model</td>
+      <td>Bidirectional with canonical ordering</td>
+      <td>Facebook's social model is reciprocal. <code>user_a_id &lt; user_b_id</code> prevents duplicate rows, simplifies "are we friends?" to one indexed lookup, and halves storage vs. two rows per pair.</td>
+      <td>Friend request flow is more complex than unidirectional follow. Requires a VIEW for normalized one-directional queries.</td>
+    </tr>
+    <tr>
+      <td>Dual database</td>
+      <td>PostgreSQL + ClickHouse</td>
+      <td>Separation of concerns: PG handles ACID writes (reactions, friendships), ClickHouse handles analytical reads (aggregation over millions of events). Each database in its sweet spot.</td>
+      <td>Data pipeline complexity (Kafka CDC). Eventual consistency between PG and ClickHouse (seconds of lag). Two databases to monitor and maintain.</td>
+    </tr>
+    <tr>
+      <td>Event pipeline</td>
+      <td>Kafka between PG and ClickHouse</td>
+      <td>Kafka decouples the two databases. ClickHouse can be rebuilt from Kafka replay. Multiple consumers (ClickHouse, notifications, analytics) from same event stream. Kafka retains events if ClickHouse is temporarily down.</td>
+      <td>Additional infrastructure component. Adds latency (seconds) to event delivery. Requires consumer management and offset tracking.</td>
+    </tr>
+    <tr>
+      <td>Feed cache</td>
+      <td>Redis sorted set, 5-min TTL</td>
+      <td>Sub-millisecond feed reads. Sorted set preserves ranking order natively. TTL ensures feeds refresh periodically. ZADD/ZREVRANGE are O(log N).</td>
+      <td>Stale feed for up to 5 minutes (mitigated by on-demand refresh). Redis memory scales with active users × 500 posts × 16 bytes each ≈ 8KB per user.</td>
+    </tr>
+    <tr>
+      <td>Primary database</td>
+      <td>PostgreSQL</td>
+      <td>ACID transactions for social data. Rich query language for complex joins (candidate collection, friend suggestions). Battle-tested ecosystem. The only critical dependency — everything else degrades gracefully.</td>
+      <td>Not optimized for high-throughput analytics (why we add ClickHouse). Joins become expensive at extreme scale (why we shard by user_id).</td>
+    </tr>
+  </tbody>
+</table>
+</div>
