@@ -1,0 +1,3763 @@
+<meta charset="utf-8">
+<title>LSEG Workspace Clone Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+/* Layout: single-column document with sticky nav, code blocks in monospace panels */
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #1e3a8a;
+  --accent-soft: #dbeafe;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #60a5fa;
+    --accent-soft: #172554;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #60a5fa;
+  --accent-soft: #172554;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 2.2rem;
+  font-weight: 700;
+  margin: 2rem 0 0.5rem;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 2.8rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--accent);
+}
+
+h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 2rem 0 0.75rem;
+  color: var(--accent);
+}
+
+h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 1.5rem 0 0.5rem;
+}
+
+p { margin: 0.75rem 0; }
+
+.subtitle {
+  color: var(--fg-muted);
+  font-size: 1.05rem;
+  margin-bottom: 2rem;
+}
+
+.tech-stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 1rem 0 2rem;
+}
+
+.tag {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: var(--tag-bg);
+  color: var(--tag-fg);
+  border: 1px solid var(--border-light);
+}
+
+.tag.primary {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+pre {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+}
+
+code {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  font-size: 0.88em;
+}
+
+:not(pre) > code {
+  background: var(--tag-bg);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.85em;
+}
+
+.arch-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.7;
+  padding: 24px 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 1.5rem 0;
+  border: 1px solid var(--border);
+  white-space: pre;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+  font-size: 0.9rem;
+}
+
+th, td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-light);
+}
+
+th {
+  font-weight: 600;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-muted);
+  background: var(--tag-bg);
+}
+
+tr:last-child td { border-bottom: none; }
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border-light);
+  padding: 12px 0;
+  margin: 0 -24px;
+  padding-inline: 24px;
+  z-index: 10;
+  overflow-x: auto;
+  white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+
+.section-nav a {
+  display: inline-block;
+  color: var(--fg-muted);
+  text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+
+.section-nav a:hover,
+.section-nav a:focus-visible {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.phase-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 20px 24px;
+  margin: 1rem 0;
+}
+
+.phase-card h4 {
+  margin: 0 0 0.5rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.phase-card .phase-num {
+  color: var(--accent);
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+}
+
+.phase-card p {
+  color: var(--fg-muted);
+  font-size: 0.9rem;
+  margin: 0 0 0.75rem;
+}
+
+.phase-card ol {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.88rem;
+  color: var(--fg);
+}
+
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group {
+  margin: 1rem 0;
+}
+
+.endpoint-group h4 {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin: 1.2rem 0 0.5rem;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.endpoint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 0;
+  font-size: 0.88rem;
+  flex-wrap: wrap;
+}
+
+.method {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.78rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  min-width: 56px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.84rem;
+}
+
+.endpoint-desc {
+  color: var(--fg-muted);
+  font-size: 0.84rem;
+}
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.8;
+  background: var(--bg-code);
+  color: var(--fg-code);
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1rem 0;
+  white-space: pre;
+}
+
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child,
+.decision-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+}
+
+.req-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+@media (max-width: 600px) {
+  .req-grid { grid-template-columns: 1fr; }
+}
+
+.req-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  padding: 18px 20px;
+}
+
+.req-card h4 {
+  margin: 0 0 0.6rem;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+.req-card ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.88rem;
+  line-height: 1.7;
+}
+
+.req-card li { margin: 0.2rem 0; }
+
+.req-card.full-width {
+  grid-column: 1 / -1;
+}
+
+.user-story {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0 12px;
+  align-items: baseline;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+}
+
+.user-story .actor {
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.user-story .action { color: var(--fg); }
+
+.user-story .auth-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+
+.auth-badge.public {
+  background: var(--tag-bg);
+  color: var(--fg-muted);
+}
+
+.auth-badge.auth {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.scale-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.entity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+  margin: 1.2rem 0;
+}
+
+.entity-card {
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.entity-card header {
+  background: var(--accent-soft);
+  border-bottom: 2px solid var(--accent);
+  padding: 10px 16px;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: var(--accent);
+}
+
+.entity-card .fields {
+  padding: 12px 16px;
+  font-size: 0.84rem;
+  line-height: 1.8;
+}
+
+.entity-card .field {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.entity-card .field-name {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+}
+
+.entity-card .field-name.pk {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.entity-card .field-name.fk {
+  color: var(--fg-muted);
+  font-style: italic;
+}
+
+.entity-card .field-type {
+  color: var(--fg-muted);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+}
+
+.entity-card .divider {
+  border-top: 1px dashed var(--border-light);
+  margin: 6px 0;
+}
+
+.entity-card .constraint {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding: 0 16px 10px;
+  font-style: italic;
+}
+
+.er-diagram {
+  background: var(--bg-code);
+  color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  padding: 20px;
+  border-radius: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  margin: 1.2rem 0;
+  white-space: pre;
+}
+
+.deep-dive-intro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 1.2rem 0 2rem;
+}
+
+.dd-link {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--fg);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dd-link:hover, .dd-link:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.dd-link .dd-num {
+  font-family: 'Fraunces', serif;
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--accent);
+  min-width: 28px;
+}
+
+.dd-link .dd-title {
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.dd-link .dd-desc {
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+}
+
+.dd-section {
+  border-top: 3px solid var(--accent);
+  padding-top: 1.5rem;
+  margin-top: 2.5rem;
+}
+.fulfills {
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-raised));
+  border-left: 3px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0 1.25rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+}
+.fulfills strong { color: var(--accent); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 0.3rem; }
+.fulfills ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.fulfills li { margin: 0.2rem 0; }
+.fulfills .tag-fr, .fulfills .tag-nfr {
+  display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-right: 4px; vertical-align: middle;
+}
+.fulfills .tag-fr { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
+.fulfills .tag-nfr { background: color-mix(in srgb, var(--fg-muted) 20%, transparent); color: var(--fg-muted); }
+</style>
+
+<nav class="section-nav" aria-label="Sections">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">HLD</a>
+  <a href="#deep-dives">FR Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<h1>LSEG Workspace Clone Architecture</h1>
+<p class="subtitle">Enterprise multi-region financial data platform — React, Go, CockroachDB, Kafka, Redis, Nginx, WebSocket</p>
+
+<div class="tech-stack">
+  <span class="tag primary">React</span>
+  <span class="tag primary">Go</span>
+  <span class="tag primary">CockroachDB</span>
+  <span class="tag">Kafka</span>
+  <span class="tag">Redis</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">JWT</span>
+  <span class="tag">SAML 2.0</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav aria-label="Table of contents" style="margin-bottom: 2.5rem;">
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4</span> High-Level Design</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-market-data"><span class="num">4.1</span> Market Data &amp; Entitlements</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-data-platform"><span class="num">4.2</span> Data Platform &amp; Analytics</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-marketplace"><span class="num">4.3</span> App Marketplace &amp; Developer Platform</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#hld-collaboration"><span class="num">4.4</span> Collaboration &amp; AI</a></li>
+  <li><a href="#deep-dives"><span class="num">5</span> Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-cockroachdb"><span class="num">5.1</span> CockroachDB Multi-Region</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-entitlements"><span class="num">5.2</span> Entitlement System (DACS)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-market-data"><span class="num">5.3</span> Market Data Distribution (RTDS)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-marketplace"><span class="num">5.4</span> App Marketplace &amp; Developer Platform</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#dd-architecture"><span class="num">5.5</span> Service Architecture</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6</span> Non-Functional Requirement Deep Dives</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-performance"><span class="num">6.1</span> Performance</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-rate-limiting"><span class="num">6.2</span> Rate Limiting</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-scalability"><span class="num">6.3</span> Scalability (Multi-Region)</a></li>
+  <li style="padding-left: 1.4rem;"><a href="#nfr-reliability"><span class="num">6.4</span> Reliability &amp; Data Integrity</a></li>
+  <li><a href="#docker"><span class="num">7</span> Docker Compose</a></li>
+  <li><a href="#phases"><span class="num">8</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9</span> Key Architecture Decisions</a></li>
+</ul>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     1. REQUIREMENTS
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">As a visitor,</span>
+  <span class="action">I can register my firm and onboard users with role-based access so my organization can use the platform.</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a trader,</span>
+  <span class="action">I can view real-time streaming prices for entitled instruments across all asset classes so I can make trading decisions.</span>
+  <span class="auth-badge auth">Auth+Entitlement</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a trader,</span>
+  <span class="action">I can search instruments by name, ticker, ISIN, or natural language query so I can find securities quickly.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a trader,</span>
+  <span class="action">I can view interactive charts with technical indicators and multi-timeframe support so I can analyze price action.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a trader,</span>
+  <span class="action">I can set alerts on prices, economic events, and news for specific instruments so I never miss a move.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an analyst,</span>
+  <span class="action">I can access fundamental data (P/E, revenue, EPS, balance sheet) for screened instruments so I can perform research.</span>
+  <span class="auth-badge auth">Auth+Entitlement</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an analyst,</span>
+  <span class="action">I can run StarMine quantitative models and MarketPsych sentiment scores so I can generate alpha signals.</span>
+  <span class="auth-badge auth">Auth+Entitlement</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an analyst,</span>
+  <span class="action">I can use CodeBook (Jupyter) to query the Data Platform programmatically so I can build custom analytics.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a wealth_advisor,</span>
+  <span class="action">I can manage client portfolios with real-time P&amp;L and asset allocation so I can serve my clients effectively.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a wealth_advisor,</span>
+  <span class="action">I can generate client reports with performance attribution so I can communicate investment outcomes.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a trader,</span>
+  <span class="action">I can send and receive secure messages via LSEG Messenger so I can collaborate with counterparties.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As a trader,</span>
+  <span class="action">I can browse and install apps from the Content Kiosk marketplace so I can extend my workspace.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an admin,</span>
+  <span class="action">I can manage user entitlements: which instruments, exchanges, and data sets each user can access.</span>
+  <span class="auth-badge auth">Auth+Admin</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an admin,</span>
+  <span class="action">I can manage firm-wide SAML 2.0 SSO configuration with our Identity Provider for secure sign-on.</span>
+  <span class="auth-badge auth">Auth+Admin</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an admin,</span>
+  <span class="action">I can view audit logs of all data access and entitlement changes for compliance reporting.</span>
+  <span class="auth-badge auth">Auth+Admin</span>
+</div>
+<div class="user-story">
+  <span class="actor">As an admin,</span>
+  <span class="action">I can manage licenses, billing, and user provisioning across regions for cost control.</span>
+  <span class="auth-badge auth">Auth+Admin</span>
+</div>
+
+<h3>Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Market Data &amp; Entitlements</h4>
+    <ul>
+      <li>Real-time price streaming via WebSocket for entitled instruments only</li>
+      <li>DACS entitlement check on every data request (per-user, per-instrument, per-exchange)</li>
+      <li>Delayed quotes for non-entitled instruments (15-minute delay)</li>
+      <li>Historical OHLCV data with configurable granularity</li>
+      <li>Order book depth (Level 2) for entitled exchanges</li>
+      <li>Instrument search by symbol, RIC, ISIN, or name</li>
+      <li>Price alerts with configurable thresholds and notification channels</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Data Platform &amp; Analytics</h4>
+    <ul>
+      <li>Fundamental data: P/E, revenue, EPS, balance sheet, cash flow</li>
+      <li>Analyst estimates and consensus forecasts</li>
+      <li>Institutional ownership and insider transactions</li>
+      <li>ESG scores and sustainability metrics</li>
+      <li>StarMine quantitative models (earnings surprise, analyst revisions)</li>
+      <li>MarketPsych sentiment scores (NLP on news and social media)</li>
+      <li>Economic indicators and calendar events</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>App Marketplace &amp; Developer Platform</h4>
+    <ul>
+      <li>Content Kiosk: browse, install, and manage apps from LSEG and third-party publishers</li>
+      <li>CodeBook: cloud-hosted Jupyter-like notebooks with preloaded LSEG libraries</li>
+      <li>LSEG Data Platform Libraries for programmatic API access</li>
+      <li>REST API with API key authentication (entitlement-gated)</li>
+      <li>App sandboxing via iframe with restricted API access</li>
+      <li>Developer portal with documentation and SDK downloads</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Collaboration &amp; AI</h4>
+    <ul>
+      <li>LSEG Messenger: secure messaging between financial professionals</li>
+      <li>Microsoft Teams integration for firm-internal collaboration</li>
+      <li>Reuters News feed (exclusive) + 10,000+ third-party sources</li>
+      <li>AI-powered search with natural language queries for financial analytics</li>
+      <li>AI agents with specialized financial skills (equity screener, macro analysis)</li>
+      <li>News alerts tagged to instruments and watchlists</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Market data: &lt; 15ms exchange-to-terminal latency</li>
+      <li>Entitlement check: &lt; 5ms (Redis cache) or &lt; 10ms (CockroachDB local read)</li>
+      <li>Instrument lookup: &lt; 2ms from GLOBAL table (any region)</li>
+      <li>API response: &lt; 100ms for Data Platform queries (p95)</li>
+      <li>WebSocket connection: support 500 instrument subscriptions per session</li>
+      <li>Cross-region write: ~200ms (Raft consensus, acceptable for rare writes)</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>API: 1,000 req/min per user (Basic), 10,000 req/min (Pro), 50,000 req/min (Enterprise)</li>
+      <li>WebSocket subscriptions: max 500 instruments per session</li>
+      <li>CodeBook: max 10 concurrent sessions per user</li>
+      <li>Redis sliding window per region for local enforcement</li>
+      <li>Rate limit headers on all API responses</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Scalability (Multi-Region)</h4>
+    <ul>
+      <li>Three regions: AMERS (Virginia), EMEA (Ireland), APAC (Singapore)</li>
+      <li>CockroachDB: 15 nodes across 3 regions (5 per region), horizontal scaling</li>
+      <li>Kafka: geo-replicated topics via MirrorMaker 2</li>
+      <li>Redis Cluster per region with independent scaling</li>
+      <li>Data residency: EU user data stays in EU, APAC data stays in APAC</li>
+      <li>Stateless API servers behind regional load balancers</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>CockroachDB SURVIVE REGION FAILURE: RPO 0 (no data loss), RTO &lt; 30s</li>
+      <li>Serializable transactions for entitlement changes (no eventual consistency)</li>
+      <li>Kafka geo-replication for market data continuity during region failure</li>
+      <li>Redis Sentinel per region for cache high availability</li>
+      <li>ISO 9001 / ISO 27001 compliant audit logging</li>
+      <li>GDPR and MiFID II data residency compliance</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Capacity Estimates</h3>
+
+<div class="table-wrap scale-table">
+<table>
+  <thead><tr><th>Metric</th><th>Estimate</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Firms</td><td>~50,000</td><td>Financial institutions, buy-side, sell-side, wealth managers</td></tr>
+    <tr><td>Concurrent Users</td><td>~400,000</td><td>Peak during overlapping market hours (London + New York)</td></tr>
+    <tr><td>Instruments</td><td>~3,000,000</td><td>Equities, FX, fixed income, commodities, indices, crypto across global exchanges</td></tr>
+    <tr><td>Entitlement Rules</td><td>~1,000,000</td><td>Firm-level + user-level entitlements (checked on every request)</td></tr>
+    <tr><td>Market Data Ticks</td><td>~200,000/sec peak</td><td>Peak during US + EU market overlap</td></tr>
+    <tr><td>Data Platform API</td><td>~500,000 req/min</td><td>Fundamental queries, analytics, search across all users</td></tr>
+    <tr><td>Regions</td><td>3</td><td>AMERS (us-east-1), EMEA (eu-west-1), APAC (ap-southeast-1)</td></tr>
+    <tr><td>CockroachDB Nodes</td><td>15</td><td>5 per region, SURVIVE REGION FAILURE</td></tr>
+    <tr><td>WebSocket Connections</td><td>~400,000</td><td>One per concurrent user, up to 500 subscriptions each</td></tr>
+    <tr><td>Audit Log Volume</td><td>~50,000,000/day</td><td>Every data access and entitlement change logged per region</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     2. CORE ENTITIES
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="entities">2. Core Entities</h2>
+
+<div class="entity-grid">
+  <div class="entity-card">
+    <header>Firm</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">slug</span><span class="field-type">VARCHAR(100) UNIQUE</span></div>
+      <div class="field"><span class="field-name">plan</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">region</span><span class="field-type">VARCHAR(10)</span></div>
+      <div class="field"><span class="field-name">saml_config</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">CockroachDB GLOBAL — read from any region, rare writes</div>
+  </div>
+
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">firm_id</span><span class="field-type">UUID FK → Firm</span></div>
+      <div class="field"><span class="field-name">email</span><span class="field-type">VARCHAR(255) UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span><span class="field-type">VARCHAR(255)</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">role</span><span class="field-type">VARCHAR(50)</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+      <div class="field"><span class="field-name">preferred_language</span><span class="field-type">VARCHAR(10)</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — data pinned to user's home region</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Instrument</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">symbol</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">ric</span><span class="field-type">VARCHAR(50) UNIQUE</span></div>
+      <div class="field"><span class="field-name">isin</span><span class="field-type">VARCHAR(12)</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">type</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name fk">exchange_id</span><span class="field-type">UUID FK → Exchange</span></div>
+      <div class="field"><span class="field-name">currency</span><span class="field-type">VARCHAR(3)</span></div>
+      <div class="field"><span class="field-name">sector</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">country</span><span class="field-type">VARCHAR(2)</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">metadata</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">CockroachDB GLOBAL — fast reads from every region</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Exchange</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">mic</span><span class="field-type">VARCHAR(10) UNIQUE</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">country</span><span class="field-type">VARCHAR(2)</span></div>
+      <div class="field"><span class="field-name">timezone</span><span class="field-type">VARCHAR(50)</span></div>
+      <div class="field"><span class="field-name">trading_hours</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+    </div>
+    <div class="constraint">CockroachDB GLOBAL — exchange metadata rarely changes</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Entitlement</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">firm_id</span><span class="field-type">UUID FK → Firm</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK → User (nullable)</span></div>
+      <div class="field"><span class="field-name">resource_type</span><span class="field-type">VARCHAR(50)</span></div>
+      <div class="field"><span class="field-name">resource_id</span><span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">permission</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name fk">granted_by</span><span class="field-type">UUID FK → User</span></div>
+      <div class="field"><span class="field-name">granted_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">expires_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — checked on every request, must be local</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Subscription</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">firm_id</span><span class="field-type">UUID FK → Firm</span></div>
+      <div class="field"><span class="field-name">plan_tier</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">data_packages</span><span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name">max_users</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">billing_cycle</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">started_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">expires_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">CockroachDB GLOBAL — billing data accessible from any region</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Portfolio</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK → User</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">description</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — portfolios pinned to owner's region</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Holding</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">portfolio_id</span><span class="field-type">UUID FK → Portfolio</span></div>
+      <div class="field"><span class="field-name fk">instrument_id</span><span class="field-type">UUID FK → Instrument</span></div>
+      <div class="field"><span class="field-name">quantity</span><span class="field-type">DECIMAL(18,6)</span></div>
+      <div class="field"><span class="field-name">avg_cost_basis</span><span class="field-type">DECIMAL(18,6)</span></div>
+      <div class="field"><span class="field-name">acquired_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — colocated with portfolio</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Alert</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK → User</span></div>
+      <div class="field"><span class="field-name fk">instrument_id</span><span class="field-type">UUID FK → Instrument</span></div>
+      <div class="field"><span class="field-name">type</span><span class="field-type">VARCHAR(30)</span></div>
+      <div class="field"><span class="field-name">threshold</span><span class="field-type">DECIMAL(18,6)</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — evaluated in user's region</div>
+  </div>
+
+  <div class="entity-card">
+    <header>App</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">publisher</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">description</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">category</span><span class="field-type">VARCHAR(50)</span></div>
+      <div class="field"><span class="field-name">version</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">install_count</span><span class="field-type">INTEGER</span></div>
+      <div class="field"><span class="field-name">is_lseg_official</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">CockroachDB GLOBAL — app catalog available everywhere</div>
+  </div>
+
+  <div class="entity-card">
+    <header>AppInstallation</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">firm_id</span><span class="field-type">UUID FK → Firm</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK → User</span></div>
+      <div class="field"><span class="field-name fk">app_id</span><span class="field-type">UUID FK → App</span></div>
+      <div class="field"><span class="field-name">installed_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — installations tracked per user region</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Message</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">sender_id</span><span class="field-type">UUID FK → User</span></div>
+      <div class="field"><span class="field-name fk">conversation_id</span><span class="field-type">UUID FK → Conversation</span></div>
+      <div class="field"><span class="field-name">body</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — messages stored in sender's region</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Conversation</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">participant_ids</span><span class="field-type">UUID[]</span></div>
+      <div class="field"><span class="field-name">firm_ids</span><span class="field-type">UUID[]</span></div>
+      <div class="field"><span class="field-name">last_message_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">CockroachDB GLOBAL — cross-region messaging</div>
+  </div>
+
+  <div class="entity-card">
+    <header>AuditLog</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">firm_id</span><span class="field-type">UUID FK → Firm</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK → User</span></div>
+      <div class="field"><span class="field-name">action</span><span class="field-type">VARCHAR(100)</span></div>
+      <div class="field"><span class="field-name">resource_type</span><span class="field-type">VARCHAR(50)</span></div>
+      <div class="field"><span class="field-name">resource_id</span><span class="field-type">UUID</span></div>
+      <div class="field"><span class="field-name">details</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">ip_address</span><span class="field-type">VARCHAR(45)</span></div>
+      <div class="field"><span class="field-name">region</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — logs stay in region for data residency</div>
+  </div>
+
+  <div class="entity-card">
+    <header>NewsArticle</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">title</span><span class="field-type">VARCHAR(500)</span></div>
+      <div class="field"><span class="field-name">source</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">symbols</span><span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name">sentiment</span><span class="field-type">DECIMAL(5,4)</span></div>
+      <div class="field"><span class="field-name">published_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">CockroachDB GLOBAL — news available everywhere</div>
+  </div>
+
+  <div class="entity-card">
+    <header>CodeBookSession</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK → User</span></div>
+      <div class="field"><span class="field-name">notebook_name</span><span class="field-type">VARCHAR(200)</span></div>
+      <div class="field"><span class="field-name">kernel_status</span><span class="field-type">VARCHAR(20)</span></div>
+      <div class="field"><span class="field-name">last_active_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">crdb_region</span><span class="field-type">crdb_internal_region</span></div>
+    </div>
+    <div class="constraint">REGIONAL BY ROW — sessions run in user's region</div>
+  </div>
+</div>
+
+<h3>Entity Relationships</h3>
+
+<div class="er-diagram">
+┌──────────┐         ┌──────────────┐        ┌───────────┐
+│   Firm   │ 1────M  │     User     │ 1───M  │ Portfolio │
+│  GLOBAL  │         │ REGIONAL/ROW │        │REGIONAL/ROW│
+└──────────┘         └──────────────┘        └───────────┘
+     │                    │  │  │                  │
+     │ 1───M              │  │  │ 1───M            │ 1───M
+     ▼                    │  │  ▼                  ▼
+┌──────────────┐          │  │ ┌──────────┐  ┌──────────┐
+│ Subscription │          │  │ │  Alert   │  │ Holding  │
+│   GLOBAL     │          │  │ │REG./ROW  │  │REG./ROW  │
+└──────────────┘          │  │ └──────────┘  └──────────┘
+                          │  │       │
+  ┌───────────────────────┘  │       │
+  │ M───M                    │       │ FK
+  ▼                          │       ▼
+┌──────────────┐             │  ┌────────────┐      ┌──────────┐
+│ Entitlement  │             │  │ Instrument │ M──1 │ Exchange │
+│ REGIONAL/ROW │             │  │   GLOBAL   │      │  GLOBAL  │
+└──────────────┘             │  └────────────┘      └──────────┘
+                             │
+  ┌──────────────────────────┘
+  │ 1───M
+  ▼
+┌──────────────┐    ┌────────────────┐    ┌──────────┐
+│   Message    │ M─1│  Conversation  │    │ AuditLog │
+│ REGIONAL/ROW │    │    GLOBAL      │    │REG./ROW  │
+└──────────────┘    └────────────────┘    └──────────┘
+
+┌──────────┐    ┌─────────────────┐    ┌────────────────┐
+│   App    │ 1─M│ AppInstallation │    │ CodeBookSession│
+│  GLOBAL  │    │  REGIONAL/ROW   │    │  REGIONAL/ROW  │
+└──────────┘    └─────────────────┘    └────────────────┘
+
+                ┌─────────────┐
+                │ NewsArticle │
+                │   GLOBAL    │
+                └─────────────┘
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     3. API DESIGN
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="api">3. API Design</h2>
+
+<div class="endpoint-group">
+  <h4>Authentication &amp; SSO</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/register</span>
+    <span class="endpoint-desc">Register firm and initial admin user</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/login</span>
+    <span class="endpoint-desc">Email/password login → JWT access + refresh tokens</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/refresh</span>
+    <span class="endpoint-desc">Refresh expired access token using refresh token</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/saml/init</span>
+    <span class="endpoint-desc">Initiate SAML 2.0 SSO flow → redirect to firm's IdP</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/auth/saml/acs</span>
+    <span class="endpoint-desc">SAML Assertion Consumer Service → validate assertion → JWT</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/auth/saml/metadata</span>
+    <span class="endpoint-desc">Service Provider SAML metadata XML for IdP configuration</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>User Management</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/users</span>
+    <span class="endpoint-desc">List users in firm (admin only, paginated)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/users/:id</span>
+    <span class="endpoint-desc">Get user profile</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/users</span>
+    <span class="endpoint-desc">Create user in firm (admin only)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/users/:id</span>
+    <span class="endpoint-desc">Update user profile or role (admin only for role changes)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/users/:id</span>
+    <span class="endpoint-desc">Deactivate user (admin only)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Instruments</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/instruments/search?q=&amp;type=&amp;exchange=&amp;sector=</span>
+    <span class="endpoint-desc">Search instruments by name, ticker, ISIN, or RIC</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/instruments/:ric</span>
+    <span class="endpoint-desc">Get instrument detail with metadata</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/instruments/:ric/fundamentals</span>
+    <span class="endpoint-desc">Get fundamental data (entitlement-checked)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/instruments/batch-quotes</span>
+    <span class="endpoint-desc">Get latest quotes for multiple instruments</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Market Data</h4>
+  <div class="endpoint">
+    <span class="method ws">WSS</span>
+    <span class="endpoint-path">/ws/market</span>
+    <span class="endpoint-desc">WebSocket: subscribe to real-time price updates (entitled instruments only)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/quotes/:ric</span>
+    <span class="endpoint-desc">Latest quote from Redis cache (entitlement-checked)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/charts/:ric?from=&amp;to=&amp;granularity=</span>
+    <span class="endpoint-desc">Historical OHLCV candlestick data</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/orderbook/:ric</span>
+    <span class="endpoint-desc">Order book depth (Level 2, entitlement-checked)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Data Platform</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/data/fundamentals/:ric</span>
+    <span class="endpoint-desc">P/E, revenue, EPS, balance sheet, cash flow</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/data/estimates/:ric</span>
+    <span class="endpoint-desc">Analyst estimates and consensus forecasts</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/data/ownership/:ric</span>
+    <span class="endpoint-desc">Institutional ownership and insider transactions</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/data/esg/:ric</span>
+    <span class="endpoint-desc">ESG scores and sustainability metrics</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/data/starmine/:ric</span>
+    <span class="endpoint-desc">StarMine quantitative models (entitlement-checked)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/data/sentiment/:ric</span>
+    <span class="endpoint-desc">MarketPsych sentiment scores (entitlement-checked)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/data/economics?indicators=&amp;from=&amp;to=</span>
+    <span class="endpoint-desc">Economic indicators and calendar events</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Entitlements</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/entitlements/check?user_id=&amp;resource_type=&amp;resource_id=</span>
+    <span class="endpoint-desc">Check access (called on every data request)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/entitlements/user/:id</span>
+    <span class="endpoint-desc">List user's entitlements (admin or self)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/entitlements</span>
+    <span class="endpoint-desc">Grant entitlement (admin only)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/entitlements/:id</span>
+    <span class="endpoint-desc">Update entitlement permission or expiry (admin only)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/entitlements/:id</span>
+    <span class="endpoint-desc">Revoke entitlement (admin only)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/entitlements/bulk</span>
+    <span class="endpoint-desc">Bulk grant/revoke entitlements for a firm (admin only)</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Portfolios &amp; Alerts</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/portfolios</span>
+    <span class="endpoint-desc">List user's portfolios with real-time P&amp;L summary</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/portfolios</span>
+    <span class="endpoint-desc">Create a new portfolio</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/portfolios/:id</span>
+    <span class="endpoint-desc">Get portfolio with holdings and real-time valuations</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/portfolios/:id/holdings</span>
+    <span class="endpoint-desc">Add holding to portfolio</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/portfolios/:id/holdings/:hid</span>
+    <span class="endpoint-desc">Update holding quantity or cost basis</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/portfolios/:id/holdings/:hid</span>
+    <span class="endpoint-desc">Remove holding from portfolio</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/alerts</span>
+    <span class="endpoint-desc">List user's active alerts</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/alerts</span>
+    <span class="endpoint-desc">Create a price or event alert</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/alerts/:id</span>
+    <span class="endpoint-desc">Delete an alert</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>News</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/news?symbols=&amp;source=&amp;from=&amp;to=</span>
+    <span class="endpoint-desc">Search news articles by instruments, source, or date range</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/news/:id</span>
+    <span class="endpoint-desc">Get full news article</span>
+  </div>
+  <div class="endpoint">
+    <span class="method ws">WSS</span>
+    <span class="endpoint-path">/ws/news</span>
+    <span class="endpoint-desc">WebSocket: subscribe to real-time news alerts for watchlist</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Messaging</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/conversations</span>
+    <span class="endpoint-desc">List user's conversations (paginated)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/conversations</span>
+    <span class="endpoint-desc">Start a new conversation</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/conversations/:id/messages</span>
+    <span class="endpoint-desc">Get messages in conversation (paginated)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/conversations/:id/messages</span>
+    <span class="endpoint-desc">Send a message</span>
+  </div>
+  <div class="endpoint">
+    <span class="method ws">WSS</span>
+    <span class="endpoint-path">/ws/messenger</span>
+    <span class="endpoint-desc">WebSocket: real-time message delivery</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>App Marketplace</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/apps?category=&amp;q=&amp;sort=</span>
+    <span class="endpoint-desc">Browse Content Kiosk app catalog</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/apps/:id</span>
+    <span class="endpoint-desc">Get app detail with screenshots and reviews</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/apps/:id/install</span>
+    <span class="endpoint-desc">Install an app for the current user</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/apps/:id/uninstall</span>
+    <span class="endpoint-desc">Uninstall an app</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/apps/installed</span>
+    <span class="endpoint-desc">List user's installed apps</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>CodeBook</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/codebook/sessions</span>
+    <span class="endpoint-desc">List user's CodeBook sessions</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/codebook/sessions</span>
+    <span class="endpoint-desc">Create a new notebook session</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/codebook/sessions/:id/execute</span>
+    <span class="endpoint-desc">Execute a code cell and stream output</span>
+  </div>
+  <div class="endpoint">
+    <span class="method delete">DELETE</span>
+    <span class="endpoint-path">/api/codebook/sessions/:id</span>
+    <span class="endpoint-desc">Terminate a notebook session</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>AI Search</h4>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/ai/search</span>
+    <span class="endpoint-desc">Natural language query for financial analytics</span>
+  </div>
+  <div class="endpoint">
+    <span class="method post">POST</span>
+    <span class="endpoint-path">/api/ai/agents/:skill</span>
+    <span class="endpoint-desc">Invoke AI agent with specialized financial skill</span>
+  </div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Admin</h4>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/admin/audit-logs?from=&amp;to=&amp;user_id=&amp;action=</span>
+    <span class="endpoint-desc">Query audit logs (admin only)</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/admin/licenses</span>
+    <span class="endpoint-desc">View firm's license allocation and usage</span>
+  </div>
+  <div class="endpoint">
+    <span class="method put">PUT</span>
+    <span class="endpoint-path">/api/admin/saml-config</span>
+    <span class="endpoint-desc">Update firm's SAML 2.0 SSO configuration</span>
+  </div>
+  <div class="endpoint">
+    <span class="method get">GET</span>
+    <span class="endpoint-path">/api/admin/usage</span>
+    <span class="endpoint-desc">Usage analytics: API calls, active users, data consumption</span>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     4. HIGH-LEVEL DESIGN
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="hld">4. High-Level Design</h2>
+
+<p>The LSEG Workspace platform deploys identical service stacks across three regions (AMERS, EMEA, APAC), with CockroachDB providing distributed SQL across all regions. Market data flows from exchange feeds through Kafka into regional Redis caches, then to WebSocket clients. Every data request passes through the DACS entitlement middleware before reaching the user.</p>
+
+<svg viewBox="0 0 880 620" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:880px;margin:1.5rem auto;display:block;">
+  <style>
+    .svg-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .svg-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .svg-text { fill: var(--fg); font-family: 'Inter', system-ui, sans-serif; font-size: 11px; }
+    .svg-text-sm { fill: var(--fg-muted); font-family: 'Inter', system-ui, sans-serif; font-size: 9px; }
+    .svg-text-label { fill: var(--accent); font-family: 'Fraunces', serif; font-size: 13px; font-weight: 700; }
+    .svg-line { stroke: var(--border); stroke-width: 1.5; }
+    .svg-line-accent { stroke: var(--accent); stroke-width: 2; }
+    .svg-line-data { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 6 3; }
+  </style>
+
+  <!-- Title -->
+  <text x="440" y="24" text-anchor="middle" class="svg-text-label" font-size="15">Multi-Region Architecture</text>
+
+  <!-- AMERS Region -->
+  <rect x="20" y="45" width="260" height="280" class="svg-box" rx="12" stroke-dasharray="4 2"/>
+  <text x="150" y="68" text-anchor="middle" class="svg-text-label">AMERS (us-east-1)</text>
+
+  <rect x="40" y="80" width="100" height="32" class="svg-box"/>
+  <text x="90" y="100" text-anchor="middle" class="svg-text">Nginx / CDN</text>
+
+  <rect x="160" y="80" width="100" height="32" class="svg-box-accent"/>
+  <text x="210" y="100" text-anchor="middle" class="svg-text">Go API</text>
+
+  <rect x="40" y="130" width="100" height="32" class="svg-box"/>
+  <text x="90" y="150" text-anchor="middle" class="svg-text">Redis</text>
+
+  <rect x="160" y="130" width="100" height="32" class="svg-box"/>
+  <text x="210" y="150" text-anchor="middle" class="svg-text">Kafka Consumer</text>
+
+  <rect x="40" y="180" width="220" height="32" class="svg-box"/>
+  <text x="150" y="200" text-anchor="middle" class="svg-text">WebSocket Server</text>
+
+  <rect x="40" y="230" width="220" height="32" class="svg-box"/>
+  <text x="150" y="250" text-anchor="middle" class="svg-text">Feed Handler (NYSE, NASDAQ)</text>
+
+  <rect x="40" y="280" width="220" height="32" class="svg-box-accent"/>
+  <text x="150" y="300" text-anchor="middle" class="svg-text">CockroachDB (5 nodes)</text>
+
+  <!-- EMEA Region -->
+  <rect x="310" y="45" width="260" height="280" class="svg-box" rx="12" stroke-dasharray="4 2"/>
+  <text x="440" y="68" text-anchor="middle" class="svg-text-label">EMEA (eu-west-1)</text>
+
+  <rect x="330" y="80" width="100" height="32" class="svg-box"/>
+  <text x="380" y="100" text-anchor="middle" class="svg-text">Nginx / CDN</text>
+
+  <rect x="450" y="80" width="100" height="32" class="svg-box-accent"/>
+  <text x="500" y="100" text-anchor="middle" class="svg-text">Go API</text>
+
+  <rect x="330" y="130" width="100" height="32" class="svg-box"/>
+  <text x="380" y="150" text-anchor="middle" class="svg-text">Redis</text>
+
+  <rect x="450" y="130" width="100" height="32" class="svg-box"/>
+  <text x="500" y="150" text-anchor="middle" class="svg-text">Kafka Consumer</text>
+
+  <rect x="330" y="180" width="220" height="32" class="svg-box"/>
+  <text x="440" y="200" text-anchor="middle" class="svg-text">WebSocket Server</text>
+
+  <rect x="330" y="230" width="220" height="32" class="svg-box"/>
+  <text x="440" y="250" text-anchor="middle" class="svg-text">Feed Handler (LSE, Euronext)</text>
+
+  <rect x="330" y="280" width="220" height="32" class="svg-box-accent"/>
+  <text x="440" y="300" text-anchor="middle" class="svg-text">CockroachDB (5 nodes)</text>
+
+  <!-- APAC Region -->
+  <rect x="600" y="45" width="260" height="280" class="svg-box" rx="12" stroke-dasharray="4 2"/>
+  <text x="730" y="68" text-anchor="middle" class="svg-text-label">APAC (ap-southeast-1)</text>
+
+  <rect x="620" y="80" width="100" height="32" class="svg-box"/>
+  <text x="670" y="100" text-anchor="middle" class="svg-text">Nginx / CDN</text>
+
+  <rect x="740" y="80" width="100" height="32" class="svg-box-accent"/>
+  <text x="790" y="100" text-anchor="middle" class="svg-text">Go API</text>
+
+  <rect x="620" y="130" width="100" height="32" class="svg-box"/>
+  <text x="670" y="150" text-anchor="middle" class="svg-text">Redis</text>
+
+  <rect x="740" y="130" width="100" height="32" class="svg-box"/>
+  <text x="790" y="150" text-anchor="middle" class="svg-text">Kafka Consumer</text>
+
+  <rect x="620" y="180" width="220" height="32" class="svg-box"/>
+  <text x="730" y="200" text-anchor="middle" class="svg-text">WebSocket Server</text>
+
+  <rect x="620" y="230" width="220" height="32" class="svg-box"/>
+  <text x="730" y="250" text-anchor="middle" class="svg-text">Feed Handler (TSE, SGX, ASX)</text>
+
+  <rect x="620" y="280" width="220" height="32" class="svg-box-accent"/>
+  <text x="730" y="300" text-anchor="middle" class="svg-text">CockroachDB (5 nodes)</text>
+
+  <!-- Cross-region connections (CockroachDB Raft) -->
+  <line x1="260" y1="296" x2="330" y2="296" class="svg-line-accent"/>
+  <line x1="550" y1="296" x2="620" y2="296" class="svg-line-accent"/>
+  <text x="295" y="290" text-anchor="middle" class="svg-text-sm">Raft</text>
+  <text x="585" y="290" text-anchor="middle" class="svg-text-sm">Raft</text>
+
+  <!-- Kafka geo-replication -->
+  <line x1="260" y1="146" x2="330" y2="146" class="svg-line-data"/>
+  <line x1="550" y1="146" x2="620" y2="146" class="svg-line-data"/>
+  <text x="295" y="140" text-anchor="middle" class="svg-text-sm">MM2</text>
+  <text x="585" y="140" text-anchor="middle" class="svg-text-sm">MM2</text>
+
+  <!-- External systems -->
+  <rect x="100" y="350" width="200" height="32" class="svg-box"/>
+  <text x="200" y="370" text-anchor="middle" class="svg-text">Exchange Feeds (NYSE, NASDAQ, LSE, TSE...)</text>
+
+  <rect x="340" y="350" width="200" height="32" class="svg-box"/>
+  <text x="440" y="370" text-anchor="middle" class="svg-text">Reuters News + 10K Sources</text>
+
+  <rect x="580" y="350" width="200" height="32" class="svg-box"/>
+  <text x="680" y="370" text-anchor="middle" class="svg-text">Customer Identity Providers</text>
+
+  <!-- Data flow: Entitlement check -->
+  <rect x="200" y="410" width="480" height="50" class="svg-box-accent" rx="10"/>
+  <text x="440" y="432" text-anchor="middle" class="svg-text-label" font-size="12">DACS Entitlement Check (every data request)</text>
+  <text x="440" y="450" text-anchor="middle" class="svg-text-sm">Redis cache → CockroachDB REGIONAL BY ROW (local read &lt; 5ms)</text>
+
+  <!-- Data flow arrows -->
+  <line x1="200" y1="350" x2="150" y2="325" class="svg-line"/>
+  <line x1="300" y1="350" x2="440" y2="325" class="svg-line"/>
+  <line x1="300" y1="350" x2="730" y2="325" class="svg-line"/>
+
+  <!-- Terminal clients -->
+  <rect x="80" y="490" width="160" height="40" class="svg-box"/>
+  <text x="160" y="510" text-anchor="middle" class="svg-text">Desktop Terminal</text>
+  <text x="160" y="522" text-anchor="middle" class="svg-text-sm">Windows / macOS (Chromium)</text>
+
+  <rect x="280" y="490" width="160" height="40" class="svg-box"/>
+  <text x="360" y="510" text-anchor="middle" class="svg-text">Web Terminal</text>
+  <text x="360" y="522" text-anchor="middle" class="svg-text-sm">React SPA</text>
+
+  <rect x="480" y="490" width="160" height="40" class="svg-box"/>
+  <text x="560" y="510" text-anchor="middle" class="svg-text">Mobile App</text>
+  <text x="560" y="522" text-anchor="middle" class="svg-text-sm">iOS / Android</text>
+
+  <rect x="680" y="490" width="140" height="40" class="svg-box"/>
+  <text x="750" y="510" text-anchor="middle" class="svg-text">API Clients</text>
+  <text x="750" y="522" text-anchor="middle" class="svg-text-sm">CodeBook / Libraries</text>
+
+  <!-- Flow legend -->
+  <rect x="20" y="560" width="840" height="50" rx="8" fill="none" stroke="var(--border-light)" stroke-width="1"/>
+  <text x="40" y="582" class="svg-text-sm">Data Flow:</text>
+  <line x1="110" y1="578" x2="150" y2="578" class="svg-line-accent"/>
+  <text x="160" y="582" class="svg-text-sm">CockroachDB Raft replication</text>
+  <line x1="320" y1="578" x2="360" y2="578" class="svg-line-data"/>
+  <text x="370" y="582" class="svg-text-sm">Kafka MirrorMaker 2 geo-replication</text>
+  <line x1="590" y1="578" x2="630" y2="578" class="svg-line"/>
+  <text x="640" y="582" class="svg-text-sm">Exchange feed ingestion</text>
+</svg>
+
+<h3 id="hld-market-data">4.1 Market Data &amp; Entitlements</h3>
+
+<svg viewBox="0 0 820 320" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:820px;margin:1.5rem auto;display:block;">
+  <style>
+    .svg-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .svg-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .svg-text { fill: var(--fg); font-family: 'Inter', system-ui, sans-serif; font-size: 11px; }
+    .svg-text-sm { fill: var(--fg-muted); font-family: 'Inter', system-ui, sans-serif; font-size: 9px; }
+    .svg-text-label { fill: var(--accent); font-family: 'Fraunces', serif; font-size: 12px; font-weight: 700; }
+    .svg-arrow { stroke: var(--accent); stroke-width: 1.5; marker-end: url(#arrowhead); }
+  </style>
+  <defs><marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker></defs>
+
+  <text x="410" y="20" text-anchor="middle" class="svg-text-label" font-size="13">Market Data Flow (per region)</text>
+
+  <rect x="20" y="40" width="120" height="50" class="svg-box"/>
+  <text x="80" y="62" text-anchor="middle" class="svg-text">Exchange Feed</text>
+  <text x="80" y="78" text-anchor="middle" class="svg-text-sm">NYSE / LSE / TSE</text>
+
+  <line x1="140" y1="65" x2="170" y2="65" class="svg-arrow"/>
+
+  <rect x="170" y="40" width="120" height="50" class="svg-box-accent"/>
+  <text x="230" y="62" text-anchor="middle" class="svg-text">Feed Handler</text>
+  <text x="230" y="78" text-anchor="middle" class="svg-text-sm">Go: parse + normalize</text>
+
+  <line x1="290" y1="65" x2="320" y2="65" class="svg-arrow"/>
+
+  <rect x="320" y="40" width="120" height="50" class="svg-box"/>
+  <text x="380" y="62" text-anchor="middle" class="svg-text">Kafka</text>
+  <text x="380" y="78" text-anchor="middle" class="svg-text-sm">topic: market.{exchange}</text>
+
+  <line x1="440" y1="65" x2="470" y2="65" class="svg-arrow"/>
+
+  <rect x="470" y="40" width="120" height="50" class="svg-box"/>
+  <text x="530" y="62" text-anchor="middle" class="svg-text">Data Worker</text>
+  <text x="530" y="78" text-anchor="middle" class="svg-text-sm">Kafka → Redis</text>
+
+  <line x1="590" y1="65" x2="620" y2="65" class="svg-arrow"/>
+
+  <rect x="620" y="40" width="100" height="50" class="svg-box"/>
+  <text x="670" y="62" text-anchor="middle" class="svg-text">Redis</text>
+  <text x="670" y="78" text-anchor="middle" class="svg-text-sm">latest prices + pub/sub</text>
+
+  <!-- Entitlement check path -->
+  <rect x="320" y="130" width="200" height="50" class="svg-box-accent"/>
+  <text x="420" y="150" text-anchor="middle" class="svg-text">Entitlement Middleware</text>
+  <text x="420" y="168" text-anchor="middle" class="svg-text-sm">Redis cache → CockroachDB (REGIONAL BY ROW)</text>
+
+  <line x1="670" y1="90" x2="670" y2="120" class="svg-arrow"/>
+  <line x1="670" y1="120" x2="670" y2="130" stroke="var(--accent)" stroke-width="1.5"/>
+
+  <rect x="600" y="130" width="140" height="50" class="svg-box"/>
+  <text x="670" y="150" text-anchor="middle" class="svg-text">WebSocket Server</text>
+  <text x="670" y="168" text-anchor="middle" class="svg-text-sm">entitled instruments only</text>
+
+  <line x1="520" y1="155" x2="600" y2="155" class="svg-arrow"/>
+
+  <line x1="670" y1="180" x2="670" y2="220" class="svg-arrow"/>
+
+  <rect x="600" y="220" width="140" height="50" class="svg-box"/>
+  <text x="670" y="242" text-anchor="middle" class="svg-text">Terminal Client</text>
+  <text x="670" y="258" text-anchor="middle" class="svg-text-sm">Trader's workspace</text>
+
+  <!-- Entitlement revoke path -->
+  <rect x="100" y="130" width="180" height="50" class="svg-box"/>
+  <text x="190" y="150" text-anchor="middle" class="svg-text">Admin: Revoke Entitlement</text>
+  <text x="190" y="168" text-anchor="middle" class="svg-text-sm">CockroachDB write → Redis invalidate</text>
+
+  <line x1="280" y1="155" x2="320" y2="155" class="svg-arrow"/>
+
+  <!-- Latency budget -->
+  <rect x="20" y="230" width="540" height="60" rx="8" fill="none" stroke="var(--border-light)" stroke-width="1"/>
+  <text x="40" y="250" class="svg-text-label" font-size="11">Latency Budget</text>
+  <text x="40" y="268" class="svg-text-sm">Exchange → Feed Handler: ~2ms  |  Feed Handler → Kafka: ~3ms  |  Kafka → Redis: ~1ms  |  Redis → WebSocket: ~5ms  |  Entitlement check: &lt; 5ms</text>
+  <text x="40" y="282" class="svg-text-sm">Total exchange-to-terminal: ~15ms  |  Entitlement revoke propagation: &lt; 1 second (CockroachDB write + Redis pub/sub invalidation)</text>
+</svg>
+
+<h3 id="hld-data-platform">4.2 Data Platform &amp; Analytics</h3>
+
+<svg viewBox="0 0 820 280" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:820px;margin:1.5rem auto;display:block;">
+  <style>
+    .svg-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .svg-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .svg-text { fill: var(--fg); font-family: 'Inter', system-ui, sans-serif; font-size: 11px; }
+    .svg-text-sm { fill: var(--fg-muted); font-family: 'Inter', system-ui, sans-serif; font-size: 9px; }
+    .svg-text-label { fill: var(--accent); font-family: 'Fraunces', serif; font-size: 12px; font-weight: 700; }
+    .svg-arrow { stroke: var(--accent); stroke-width: 1.5; marker-end: url(#ah2); }
+  </style>
+  <defs><marker id="ah2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker></defs>
+
+  <text x="410" y="20" text-anchor="middle" class="svg-text-label" font-size="13">Data Platform &amp; Analytics</text>
+
+  <rect x="20" y="40" width="120" height="50" class="svg-box"/>
+  <text x="80" y="62" text-anchor="middle" class="svg-text">API Client</text>
+  <text x="80" y="78" text-anchor="middle" class="svg-text-sm">Terminal / CodeBook / API</text>
+
+  <line x1="140" y1="65" x2="170" y2="65" class="svg-arrow"/>
+
+  <rect x="170" y="40" width="130" height="50" class="svg-box-accent"/>
+  <text x="235" y="62" text-anchor="middle" class="svg-text">Entitlement Check</text>
+  <text x="235" y="78" text-anchor="middle" class="svg-text-sm">DACS middleware</text>
+
+  <line x1="300" y1="65" x2="340" y2="45" class="svg-arrow"/>
+  <line x1="300" y1="65" x2="340" y2="85" class="svg-arrow"/>
+  <line x1="300" y1="65" x2="340" y2="140" class="svg-arrow"/>
+
+  <rect x="340" y="30" width="140" height="35" class="svg-box"/>
+  <text x="410" y="52" text-anchor="middle" class="svg-text">CockroachDB (GLOBAL)</text>
+  <text x="410" y="62" text-anchor="middle" class="svg-text-sm" visibility="hidden">instruments, fundamentals</text>
+
+  <rect x="340" y="75" width="140" height="35" class="svg-box"/>
+  <text x="410" y="97" text-anchor="middle" class="svg-text">CockroachDB (REG/ROW)</text>
+
+  <rect x="340" y="125" width="140" height="45" class="svg-box"/>
+  <text x="410" y="145" text-anchor="middle" class="svg-text">Compute Engine</text>
+  <text x="410" y="162" text-anchor="middle" class="svg-text-sm">StarMine / MarketPsych</text>
+
+  <line x1="480" y1="47" x2="540" y2="65" class="svg-arrow"/>
+  <line x1="480" y1="92" x2="540" y2="65" class="svg-arrow"/>
+  <line x1="480" y1="147" x2="540" y2="80" class="svg-arrow"/>
+
+  <rect x="540" y="45" width="130" height="50" class="svg-box-accent"/>
+  <text x="605" y="67" text-anchor="middle" class="svg-text">Response Builder</text>
+  <text x="605" y="83" text-anchor="middle" class="svg-text-sm">merge + format JSON</text>
+
+  <line x1="670" y1="70" x2="700" y2="70" class="svg-arrow"/>
+
+  <rect x="700" y="45" width="100" height="50" class="svg-box"/>
+  <text x="750" y="67" text-anchor="middle" class="svg-text">API Response</text>
+  <text x="750" y="83" text-anchor="middle" class="svg-text-sm">&lt; 100ms p95</text>
+
+  <!-- Data sources detail -->
+  <rect x="20" y="200" width="780" height="60" rx="8" fill="none" stroke="var(--border-light)" stroke-width="1"/>
+  <text x="40" y="220" class="svg-text-label" font-size="11">Data Sources (all entitlement-gated)</text>
+  <text x="40" y="240" class="svg-text-sm">Fundamentals (GLOBAL) | Estimates (GLOBAL) | Ownership (GLOBAL) | ESG (GLOBAL) | StarMine models (compute) | MarketPsych sentiment (compute) | Economic indicators (GLOBAL)</text>
+  <text x="40" y="254" class="svg-text-sm">User portfolios (REGIONAL BY ROW) | Alerts (REGIONAL BY ROW) | Audit logs (REGIONAL BY ROW) | News articles (GLOBAL)</text>
+</svg>
+
+<h3 id="hld-marketplace">4.3 App Marketplace &amp; Developer Platform</h3>
+
+<svg viewBox="0 0 820 240" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:820px;margin:1.5rem auto;display:block;">
+  <style>
+    .svg-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .svg-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .svg-text { fill: var(--fg); font-family: 'Inter', system-ui, sans-serif; font-size: 11px; }
+    .svg-text-sm { fill: var(--fg-muted); font-family: 'Inter', system-ui, sans-serif; font-size: 9px; }
+    .svg-text-label { fill: var(--accent); font-family: 'Fraunces', serif; font-size: 12px; font-weight: 700; }
+    .svg-arrow { stroke: var(--accent); stroke-width: 1.5; marker-end: url(#ah3); }
+  </style>
+  <defs><marker id="ah3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker></defs>
+
+  <text x="410" y="20" text-anchor="middle" class="svg-text-label" font-size="13">App Marketplace &amp; Developer Platform</text>
+
+  <!-- Content Kiosk -->
+  <rect x="20" y="40" width="130" height="50" class="svg-box"/>
+  <text x="85" y="62" text-anchor="middle" class="svg-text">Content Kiosk UI</text>
+  <text x="85" y="78" text-anchor="middle" class="svg-text-sm">Browse / Install apps</text>
+
+  <line x1="150" y1="65" x2="180" y2="65" class="svg-arrow"/>
+
+  <rect x="180" y="40" width="130" height="50" class="svg-box-accent"/>
+  <text x="245" y="62" text-anchor="middle" class="svg-text">App Catalog API</text>
+  <text x="245" y="78" text-anchor="middle" class="svg-text-sm">CockroachDB GLOBAL</text>
+
+  <line x1="310" y1="65" x2="340" y2="65" class="svg-arrow"/>
+
+  <rect x="340" y="40" width="150" height="50" class="svg-box"/>
+  <text x="415" y="62" text-anchor="middle" class="svg-text">App Installation</text>
+  <text x="415" y="78" text-anchor="middle" class="svg-text-sm">CockroachDB REGIONAL BY ROW</text>
+
+  <line x1="490" y1="65" x2="520" y2="65" class="svg-arrow"/>
+
+  <rect x="520" y="40" width="130" height="50" class="svg-box"/>
+  <text x="585" y="62" text-anchor="middle" class="svg-text">Sandboxed iframe</text>
+  <text x="585" y="78" text-anchor="middle" class="svg-text-sm">restricted API access</text>
+
+  <!-- CodeBook -->
+  <rect x="20" y="120" width="130" height="50" class="svg-box"/>
+  <text x="85" y="142" text-anchor="middle" class="svg-text">CodeBook UI</text>
+  <text x="85" y="158" text-anchor="middle" class="svg-text-sm">Jupyter-like notebook</text>
+
+  <line x1="150" y1="145" x2="180" y2="145" class="svg-arrow"/>
+
+  <rect x="180" y="120" width="130" height="50" class="svg-box-accent"/>
+  <text x="245" y="142" text-anchor="middle" class="svg-text">Session Manager</text>
+  <text x="245" y="158" text-anchor="middle" class="svg-text-sm">REGIONAL BY ROW</text>
+
+  <line x1="310" y1="145" x2="340" y2="145" class="svg-arrow"/>
+
+  <rect x="340" y="120" width="150" height="50" class="svg-box"/>
+  <text x="415" y="142" text-anchor="middle" class="svg-text">Jupyter Kernel</text>
+  <text x="415" y="158" text-anchor="middle" class="svg-text-sm">sandboxed execution</text>
+
+  <line x1="490" y1="145" x2="520" y2="145" class="svg-arrow"/>
+
+  <rect x="520" y="120" width="130" height="50" class="svg-box"/>
+  <text x="585" y="142" text-anchor="middle" class="svg-text">LSEG Data Library</text>
+  <text x="585" y="158" text-anchor="middle" class="svg-text-sm">Python / TypeScript</text>
+
+  <line x1="650" y1="145" x2="680" y2="145" class="svg-arrow"/>
+
+  <rect x="680" y="120" width="120" height="50" class="svg-box-accent"/>
+  <text x="740" y="142" text-anchor="middle" class="svg-text">Data Platform API</text>
+  <text x="740" y="158" text-anchor="middle" class="svg-text-sm">entitlement-gated</text>
+</svg>
+
+<h3 id="hld-collaboration">4.4 Collaboration &amp; AI</h3>
+
+<svg viewBox="0 0 820 220" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:820px;margin:1.5rem auto;display:block;">
+  <style>
+    .svg-box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .svg-box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .svg-text { fill: var(--fg); font-family: 'Inter', system-ui, sans-serif; font-size: 11px; }
+    .svg-text-sm { fill: var(--fg-muted); font-family: 'Inter', system-ui, sans-serif; font-size: 9px; }
+    .svg-text-label { fill: var(--accent); font-family: 'Fraunces', serif; font-size: 12px; font-weight: 700; }
+    .svg-arrow { stroke: var(--accent); stroke-width: 1.5; marker-end: url(#ah4); }
+  </style>
+  <defs><marker id="ah4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker></defs>
+
+  <text x="410" y="20" text-anchor="middle" class="svg-text-label" font-size="13">Collaboration &amp; AI</text>
+
+  <!-- Messenger -->
+  <rect x="20" y="40" width="130" height="50" class="svg-box"/>
+  <text x="85" y="62" text-anchor="middle" class="svg-text">LSEG Messenger</text>
+  <text x="85" y="78" text-anchor="middle" class="svg-text-sm">secure financial chat</text>
+
+  <line x1="150" y1="65" x2="180" y2="65" class="svg-arrow"/>
+
+  <rect x="180" y="40" width="130" height="50" class="svg-box-accent"/>
+  <text x="245" y="62" text-anchor="middle" class="svg-text">Conversation (GLOBAL)</text>
+  <text x="245" y="78" text-anchor="middle" class="svg-text-sm">cross-region participants</text>
+
+  <line x1="310" y1="65" x2="340" y2="65" class="svg-arrow"/>
+
+  <rect x="340" y="40" width="130" height="50" class="svg-box"/>
+  <text x="405" y="62" text-anchor="middle" class="svg-text">Messages (REG/ROW)</text>
+  <text x="405" y="78" text-anchor="middle" class="svg-text-sm">stored in sender region</text>
+
+  <line x1="470" y1="65" x2="500" y2="65" class="svg-arrow"/>
+
+  <rect x="500" y="40" width="130" height="50" class="svg-box"/>
+  <text x="565" y="62" text-anchor="middle" class="svg-text">WebSocket Delivery</text>
+  <text x="565" y="78" text-anchor="middle" class="svg-text-sm">real-time push</text>
+
+  <!-- AI Search -->
+  <rect x="20" y="120" width="130" height="50" class="svg-box"/>
+  <text x="85" y="142" text-anchor="middle" class="svg-text">AI Search Query</text>
+  <text x="85" y="158" text-anchor="middle" class="svg-text-sm">natural language</text>
+
+  <line x1="150" y1="145" x2="180" y2="145" class="svg-arrow"/>
+
+  <rect x="180" y="120" width="130" height="50" class="svg-box-accent"/>
+  <text x="245" y="142" text-anchor="middle" class="svg-text">LLM Agent</text>
+  <text x="245" y="158" text-anchor="middle" class="svg-text-sm">financial skills</text>
+
+  <line x1="310" y1="145" x2="340" y2="145" class="svg-arrow"/>
+
+  <rect x="340" y="120" width="130" height="50" class="svg-box"/>
+  <text x="405" y="142" text-anchor="middle" class="svg-text">Data Platform</text>
+  <text x="405" y="158" text-anchor="middle" class="svg-text-sm">entitlement-gated queries</text>
+
+  <line x1="470" y1="145" x2="500" y2="145" class="svg-arrow"/>
+
+  <rect x="500" y="120" width="130" height="50" class="svg-box"/>
+  <text x="565" y="142" text-anchor="middle" class="svg-text">Structured Response</text>
+  <text x="565" y="158" text-anchor="middle" class="svg-text-sm">charts, tables, insights</text>
+
+  <!-- News integration -->
+  <rect x="660" y="40" width="140" height="130" class="svg-box"/>
+  <text x="730" y="62" text-anchor="middle" class="svg-text">Reuters News</text>
+  <text x="730" y="78" text-anchor="middle" class="svg-text-sm">+ 10K sources</text>
+  <text x="730" y="105" text-anchor="middle" class="svg-text">GLOBAL table</text>
+  <text x="730" y="125" text-anchor="middle" class="svg-text-sm">real-time alerts</text>
+  <text x="730" y="145" text-anchor="middle" class="svg-text-sm">instrument-tagged</text>
+  <text x="730" y="160" text-anchor="middle" class="svg-text-sm">sentiment scored</text>
+</svg>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     5. DEEP DIVES
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="deep-dives">5. Deep Dives</h2>
+
+<div class="deep-dive-intro">
+  <a href="#dd-cockroachdb" class="dd-link">
+    <span class="dd-num">5.1</span>
+    <div><div class="dd-title">CockroachDB Multi-Region</div><div class="dd-desc">Distributed SQL, data locality, SURVIVE REGION FAILURE</div></div>
+  </a>
+  <a href="#dd-entitlements" class="dd-link">
+    <span class="dd-num">5.2</span>
+    <div><div class="dd-title">Entitlement System (DACS)</div><div class="dd-desc">Per-user, per-instrument access control on every request</div></div>
+  </a>
+  <a href="#dd-market-data" class="dd-link">
+    <span class="dd-num">5.3</span>
+    <div><div class="dd-title">Market Data Distribution</div><div class="dd-desc">RTDS: exchange feeds → Kafka → Redis → WebSocket</div></div>
+  </a>
+  <a href="#dd-marketplace" class="dd-link">
+    <span class="dd-num">5.4</span>
+    <div><div class="dd-title">App Marketplace &amp; Developer</div><div class="dd-desc">Content Kiosk, CodeBook, Data Platform Libraries</div></div>
+  </a>
+  <a href="#dd-architecture" class="dd-link">
+    <span class="dd-num">5.5</span>
+    <div><div class="dd-title">Service Architecture</div><div class="dd-desc">Hexagonal layout, file tree, multi-region deployment</div></div>
+  </a>
+</div>
+
+<!-- ── 5.1 CockroachDB Multi-Region ────────────────────────────────────── -->
+
+<div class="dd-section" id="dd-cockroachdb">
+<h3>5.1 CockroachDB for Multi-Region Financial Data</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> Multi-region scalability: 15 nodes across 3 regions with SURVIVE REGION FAILURE</li>
+    <li><span class="tag-nfr">NFR</span> Data residency: EU user data stays in EU (GDPR), APAC data stays in APAC (local regulations)</li>
+    <li><span class="tag-nfr">NFR</span> Reliability: RPO 0, RTO &lt; 30 seconds for automatic region failover</li>
+    <li><span class="tag-fr">FR</span> Entitlement check &lt; 5ms: REGIONAL BY ROW ensures local reads for entitlement data</li>
+    <li><span class="tag-fr">FR</span> Instrument lookup &lt; 2ms: GLOBAL tables replicate instrument metadata to all regions</li>
+  </ul>
+</div>
+
+<h4>CockroachDB Architecture Overview</h4>
+
+<p>CockroachDB is a distributed SQL database that uses the Raft consensus protocol to replicate data across nodes. Data is split into <strong>ranges</strong> (64MB chunks), and each range has a Raft group with a leaseholder (the node that serves reads). CockroachDB automatically manages range splitting, rebalancing, and leaseholder placement across the cluster.</p>
+
+<p>For LSEG Workspace, the key insight is that CockroachDB provides <strong>per-table and per-row locality control</strong>. We can pin entitlement data to the user's home region (fast local reads on every request) while keeping instrument metadata globally replicated (fast reads from any region). This is not possible with PostgreSQL replication or Cassandra's eventual consistency model.</p>
+
+<h4>Multi-Region Database Setup</h4>
+
+<pre>
+-- Create the multi-region database
+CREATE DATABASE workspace PRIMARY REGION "us-east-1";
+ALTER DATABASE workspace ADD REGION "eu-west-1";
+ALTER DATABASE workspace ADD REGION "ap-southeast-1";
+
+-- Configure survival goal: survive an entire region going down
+-- Requires 5+ nodes per region (15 total) for 3-region survival
+ALTER DATABASE workspace SURVIVE REGION FAILURE;
+
+-- Verify multi-region configuration
+SHOW REGIONS FROM DATABASE workspace;
+-- us-east-1    | primary
+-- eu-west-1    | secondary
+-- ap-southeast-1 | secondary</pre>
+
+<h4>GLOBAL Tables — Read from Any Region</h4>
+
+<p>GLOBAL tables replicate data to every region with <strong>zero read latency from any region</strong>. The tradeoff is slower writes (~200ms for cross-region Raft consensus), but this is acceptable for data that changes rarely.</p>
+
+<pre>
+-- Instrument metadata: 3M+ instruments, rarely changes (new IPO, delist)
+-- Every region needs fast reads for price display, search, entitlement matching
+CREATE TABLE instruments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    symbol VARCHAR(20) NOT NULL,
+    ric VARCHAR(50) NOT NULL UNIQUE,
+    isin VARCHAR(12),
+    name VARCHAR(200) NOT NULL,
+    type VARCHAR(20) NOT NULL CHECK (type IN ('equity','fx','fi','commodity','index','crypto')),
+    exchange_id UUID REFERENCES exchanges(id),
+    currency VARCHAR(3),
+    sector VARCHAR(100),
+    country VARCHAR(2),
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    metadata JSONB DEFAULT '{}',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    INDEX idx_instruments_symbol (symbol),
+    INDEX idx_instruments_type_sector (type, sector),
+    INDEX idx_instruments_exchange (exchange_id),
+    INDEX idx_instruments_country (country)
+);
+ALTER TABLE instruments SET LOCALITY GLOBAL;
+-- Read from us-east-1: &lt; 2ms (local leaseholder)
+-- Read from eu-west-1: &lt; 2ms (local replica, non-blocking read)
+-- Read from ap-southeast-1: &lt; 2ms (local replica)
+-- Write (new instrument): ~200ms (Raft consensus across all regions)
+
+-- Exchange metadata: ~100 exchanges worldwide, almost never changes
+CREATE TABLE exchanges (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    mic VARCHAR(10) NOT NULL UNIQUE,
+    name VARCHAR(200) NOT NULL,
+    country VARCHAR(2) NOT NULL,
+    timezone VARCHAR(50) NOT NULL,
+    trading_hours JSONB DEFAULT '{}',
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE exchanges SET LOCALITY GLOBAL;
+
+-- Firms: ~50K firms, changes are rare (new firm onboarding)
+CREATE TABLE firms (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(200) NOT NULL,
+    slug VARCHAR(100) NOT NULL UNIQUE,
+    plan VARCHAR(20) NOT NULL DEFAULT 'basic',
+    region VARCHAR(10) NOT NULL,
+    saml_config JSONB,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE firms SET LOCALITY GLOBAL;
+
+-- News articles: global access, write-once
+CREATE TABLE news_articles (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title VARCHAR(500) NOT NULL,
+    source VARCHAR(200) NOT NULL,
+    body TEXT,
+    symbols TEXT[] DEFAULT '{}',
+    sentiment DECIMAL(5,4),
+    published_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    INDEX idx_news_symbols (symbols) USING GIN,
+    INDEX idx_news_published (published_at DESC),
+    INDEX idx_news_source (source)
+);
+ALTER TABLE news_articles SET LOCALITY GLOBAL;
+
+-- App catalog: available everywhere
+CREATE TABLE apps (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name VARCHAR(200) NOT NULL,
+    publisher VARCHAR(200) NOT NULL,
+    description TEXT,
+    category VARCHAR(50) NOT NULL,
+    version VARCHAR(20) NOT NULL,
+    install_count INTEGER NOT NULL DEFAULT 0,
+    is_lseg_official BOOLEAN NOT NULL DEFAULT false,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE apps SET LOCALITY GLOBAL;
+
+-- Conversations: cross-region participants, metadata reads from any region
+CREATE TABLE conversations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    participant_ids UUID[] NOT NULL,
+    firm_ids UUID[] NOT NULL,
+    last_message_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    INDEX idx_conversations_participants USING GIN (participant_ids)
+);
+ALTER TABLE conversations SET LOCALITY GLOBAL;
+
+-- Subscriptions: billing data accessible from any region
+CREATE TABLE subscriptions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    firm_id UUID NOT NULL REFERENCES firms(id),
+    plan_tier VARCHAR(20) NOT NULL,
+    data_packages TEXT[] DEFAULT '{}',
+    max_users INTEGER NOT NULL,
+    billing_cycle VARCHAR(20) NOT NULL DEFAULT 'annual',
+    started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ,
+
+    INDEX idx_subscriptions_firm (firm_id)
+);
+ALTER TABLE subscriptions SET LOCALITY GLOBAL;</pre>
+
+<h4>REGIONAL BY ROW Tables — Data Pinned to Home Region</h4>
+
+<p>REGIONAL BY ROW tables have a hidden <code>crdb_region</code> column that determines which region owns each row. Reads for local data are fast (&lt; 5ms), while cross-region reads require a network hop (~100ms). This is the key mechanism for data residency and local-latency reads.</p>
+
+<pre>
+-- Users: data pinned to home region
+-- A London trader's data lives in eu-west-1
+-- Reads from eu-west-1: &lt; 5ms (local leaseholder)
+-- Reads from us-east-1: ~100ms (cross-region hop)
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    firm_id UUID NOT NULL REFERENCES firms(id),
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255),
+    name VARCHAR(200),
+    role VARCHAR(50) NOT NULL CHECK (role IN ('admin','trader','analyst','wealth_advisor')),
+    preferred_language VARCHAR(10) DEFAULT 'en',
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    INDEX idx_users_firm (firm_id),
+    INDEX idx_users_email (email)
+);
+ALTER TABLE users SET LOCALITY REGIONAL BY ROW;
+
+-- Entitlements: THE HOTTEST PATH — checked on every single request
+-- Must be local for &lt; 5ms reads
+-- user_id is nullable: NULL means firm-wide entitlement
+CREATE TABLE entitlements (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    firm_id UUID NOT NULL REFERENCES firms(id),
+    user_id UUID REFERENCES users(id),
+    resource_type VARCHAR(50) NOT NULL CHECK (resource_type IN ('exchange','instrument','data_set','app')),
+    resource_id UUID NOT NULL,
+    permission VARCHAR(20) NOT NULL DEFAULT 'view' CHECK (permission IN ('view','delayed','full')),
+    granted_by UUID REFERENCES users(id),
+    granted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    expires_at TIMESTAMPTZ,
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+
+    INDEX idx_entitlements_user_resource (user_id, resource_type),
+    INDEX idx_entitlements_firm_resource (firm_id, resource_type),
+    INDEX idx_entitlements_expiry (expires_at) WHERE expires_at IS NOT NULL
+);
+ALTER TABLE entitlements SET LOCALITY REGIONAL BY ROW;
+
+-- Audit logs: data residency requirement (EU logs stay in EU)
+CREATE TABLE audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    firm_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    action VARCHAR(100) NOT NULL,
+    resource_type VARCHAR(50),
+    resource_id UUID,
+    details JSONB DEFAULT '{}',
+    ip_address VARCHAR(45),
+    region VARCHAR(20) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+
+    INDEX idx_audit_firm_time (firm_id, created_at DESC),
+    INDEX idx_audit_user_time (user_id, created_at DESC),
+    INDEX idx_audit_action (action)
+);
+ALTER TABLE audit_logs SET LOCALITY REGIONAL BY ROW;
+
+-- Portfolios: pinned to owner's region
+CREATE TABLE portfolios (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id),
+    name VARCHAR(200) NOT NULL,
+    description TEXT,
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    INDEX idx_portfolios_user (user_id)
+);
+ALTER TABLE portfolios SET LOCALITY REGIONAL BY ROW;
+
+-- Holdings: colocated with portfolio
+CREATE TABLE holdings (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    portfolio_id UUID NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,
+    instrument_id UUID NOT NULL REFERENCES instruments(id),
+    quantity DECIMAL(18,6) NOT NULL,
+    avg_cost_basis DECIMAL(18,6) NOT NULL,
+    acquired_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+
+    INDEX idx_holdings_portfolio (portfolio_id),
+    UNIQUE (portfolio_id, instrument_id)
+);
+ALTER TABLE holdings SET LOCALITY REGIONAL BY ROW;
+
+-- Alerts: evaluated in user's region
+CREATE TABLE alerts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id),
+    instrument_id UUID NOT NULL REFERENCES instruments(id),
+    type VARCHAR(30) NOT NULL CHECK (type IN ('price_above','price_below','percent_change','volume')),
+    threshold DECIMAL(18,6) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT true,
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+
+    INDEX idx_alerts_user (user_id),
+    INDEX idx_alerts_instrument (instrument_id) WHERE is_active = true
+);
+ALTER TABLE alerts SET LOCALITY REGIONAL BY ROW;
+
+-- Messages: stored in sender's region
+CREATE TABLE messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    sender_id UUID NOT NULL REFERENCES users(id),
+    conversation_id UUID NOT NULL REFERENCES conversations(id),
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+
+    INDEX idx_messages_conversation (conversation_id, created_at DESC)
+);
+ALTER TABLE messages SET LOCALITY REGIONAL BY ROW;
+
+-- App installations: per-user in their region
+CREATE TABLE app_installations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    firm_id UUID NOT NULL REFERENCES firms(id),
+    user_id UUID NOT NULL REFERENCES users(id),
+    app_id UUID NOT NULL REFERENCES apps(id),
+    installed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+
+    UNIQUE (user_id, app_id),
+    INDEX idx_installations_user (user_id)
+);
+ALTER TABLE app_installations SET LOCALITY REGIONAL BY ROW;
+
+-- CodeBook sessions: run in user's region
+CREATE TABLE codebook_sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id),
+    notebook_name VARCHAR(200) NOT NULL,
+    kernel_status VARCHAR(20) NOT NULL DEFAULT 'idle',
+    last_active_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    crdb_region crdb_internal_region NOT NULL DEFAULT gateway_region()::crdb_internal_region,
+
+    INDEX idx_codebook_user (user_id)
+);
+ALTER TABLE codebook_sessions SET LOCALITY REGIONAL BY ROW;</pre>
+
+<h4>Entitlement Check — Go Implementation</h4>
+
+<pre>
+// EntitlementMiddleware checks DACS entitlements before serving data.
+// This is the HOTTEST PATH: called on every market data request and every API call.
+// REGIONAL BY ROW ensures the query hits the local CockroachDB region (< 5ms).
+func EntitlementMiddleware(pool *pgxpool.Pool, cache *redis.Client) func(http.Handler) http.Handler {
+    return func(next http.Handler) http.Handler {
+        return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            userID := r.Context().Value(ctxKeyUserID).(uuid.UUID)
+            resourceType := r.URL.Query().Get("resource_type")
+            resourceID, err := uuid.Parse(r.URL.Query().Get("resource_id"))
+            if err != nil {
+                http.Error(w, "invalid resource_id", http.StatusBadRequest)
+                return
+            }
+
+            // 1. Check Redis cache first (< 1ms)
+            cacheKey := fmt.Sprintf("ent:%s:%s:%s", userID, resourceType, resourceID)
+            if cached, err := cache.Get(r.Context(), cacheKey).Result(); err == nil {
+                if cached == "1" {
+                    next.ServeHTTP(w, r)
+                    return
+                }
+                http.Error(w, "not entitled", http.StatusForbidden)
+                return
+            }
+
+            // 2. Cache miss: query CockroachDB (< 5ms, REGIONAL BY ROW local read)
+            var allowed bool
+            err = pool.QueryRow(r.Context(), `
+                SELECT EXISTS(
+                    SELECT 1 FROM entitlements
+                    WHERE (user_id = $1 OR (user_id IS NULL AND firm_id = (
+                        SELECT firm_id FROM users WHERE id = $1
+                    )))
+                    AND resource_type = $2
+                    AND resource_id = $3
+                    AND (expires_at IS NULL OR expires_at > now())
+                )
+            `, userID, resourceType, resourceID).Scan(&allowed)
+            if err != nil {
+                http.Error(w, "entitlement check failed", http.StatusInternalServerError)
+                return
+            }
+
+            // 3. Cache the result (TTL: 60 seconds)
+            val := "0"
+            if allowed {
+                val = "1"
+            }
+            cache.Set(r.Context(), cacheKey, val, 60*time.Second)
+
+            if !allowed {
+                http.Error(w, "not entitled", http.StatusForbidden)
+                return
+            }
+            next.ServeHTTP(w, r)
+        })
+    }
+}</pre>
+
+<h4>Data Residency Compliance</h4>
+
+<p>CockroachDB's REGIONAL BY ROW makes data residency a first-class feature rather than a manual shard-placement exercise:</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Regulation</th><th>Requirement</th><th>CockroachDB Implementation</th></tr></thead>
+  <tbody>
+    <tr><td>GDPR (EU)</td><td>EU user PII must be stored and processed in EU</td><td><code>REGIONAL BY ROW</code> with <code>crdb_region = 'eu-west-1'</code> for EU users</td></tr>
+    <tr><td>MiFID II (EU)</td><td>Trading data retention in EU jurisdiction</td><td>Audit logs and trade records pinned to <code>eu-west-1</code></td></tr>
+    <tr><td>PDPA (Singapore)</td><td>Personal data processed within APAC region</td><td>APAC users' <code>crdb_region = 'ap-southeast-1'</code></td></tr>
+    <tr><td>SOX (US)</td><td>Financial audit trails for US entities</td><td>Audit logs for US firms in <code>us-east-1</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+// Cross-region entitlement grant: AMERS admin grants to EMEA user
+// CockroachDB writes to the target user's region automatically
+func (s *EntitlementService) Grant(ctx context.Context, req GrantRequest) (*Entitlement, error) {
+    // Look up the target user to find their home region
+    var targetRegion string
+    err := s.pool.QueryRow(ctx,
+        `SELECT crdb_region FROM users WHERE id = $1`,
+        req.UserID,
+    ).Scan(&targetRegion)
+    if err != nil {
+        return nil, fmt.Errorf("user not found: %w", err)
+    }
+
+    // Insert with explicit crdb_region = target user's region
+    // Even though the admin is in us-east-1, the entitlement row
+    // is written to eu-west-1 where the target user lives.
+    // Cross-region write: ~200ms (Raft consensus)
+    ent := &Entitlement{ID: uuid.New()}
+    err = s.pool.QueryRow(ctx, `
+        INSERT INTO entitlements (id, firm_id, user_id, resource_type, resource_id,
+                                  permission, granted_by, crdb_region)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8::crdb_internal_region)
+        RETURNING granted_at
+    `, ent.ID, req.FirmID, req.UserID, req.ResourceType, req.ResourceID,
+       req.Permission, req.GrantedBy, targetRegion,
+    ).Scan(&ent.GrantedAt)
+    if err != nil {
+        return nil, fmt.Errorf("grant entitlement: %w", err)
+    }
+
+    // Invalidate Redis cache in the target region
+    cacheKey := fmt.Sprintf("ent:%s:%s:%s", req.UserID, req.ResourceType, req.ResourceID)
+    s.cache.Del(ctx, cacheKey)
+
+    // Publish invalidation event for the target region's Redis cluster
+    s.cache.Publish(ctx, "entitlement_invalidation", cacheKey)
+
+    return ent, nil
+}</pre>
+
+<h4>SURVIVE REGION FAILURE</h4>
+
+<p>With <code>SURVIVE REGION FAILURE</code>, the CockroachDB cluster continues operating even if an entire region (e.g., eu-west-1) goes down. The behavior differs by table locality:</p>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Table Locality</th><th>When Region Fails</th><th>Recovery</th></tr></thead>
+  <tbody>
+    <tr><td>GLOBAL</td><td>Still readable from surviving regions (non-blocking reads from local replicas). Writes continue via Raft quorum in surviving regions.</td><td>When region recovers, replicas catch up automatically.</td></tr>
+    <tr><td>REGIONAL BY ROW (local data)</td><td>Data for users in the failed region is unavailable until failover. Leaseholders are promoted from replicas in surviving regions.</td><td>RTO &lt; 30 seconds. No data loss (RPO: 0).</td></tr>
+    <tr><td>REGIONAL BY ROW (other regions)</td><td>No impact. Each region's data is served by its own leaseholders.</td><td>N/A</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+-- Monitor cluster health and region status
+SHOW REGIONS;
+SHOW RANGES FROM TABLE entitlements;
+
+-- Verify survival goals
+SHOW ZONE CONFIGURATION FOR DATABASE workspace;
+-- constraints: '{+region=us-east-1: 1, +region=eu-west-1: 1, +region=ap-southeast-1: 1}'
+-- num_replicas: 5 (minimum for SURVIVE REGION FAILURE with 3 regions)
+
+-- Check leaseholder distribution for entitlements table
+SELECT range_id, lease_holder, replicas, range_size_mb
+FROM [SHOW RANGES FROM TABLE entitlements]
+ORDER BY range_size_mb DESC
+LIMIT 10;</pre>
+
+<h4>CockroachDB Comparison</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Aspect</th><th>CockroachDB</th><th>PostgreSQL + Citus</th><th>Amazon Aurora Global</th><th>Google Spanner</th></tr></thead>
+  <tbody>
+    <tr><td>Multi-region</td><td>Built-in (REGIONAL BY ROW, GLOBAL)</td><td>Manual sharding + read replicas</td><td>Read replicas (async)</td><td>Built-in (global)</td></tr>
+    <tr><td>Consistency</td><td>Serializable (global)</td><td>Serializable (per shard)</td><td>Eventual (cross-region reads)</td><td>External consistency</td></tr>
+    <tr><td>Data locality</td><td>Per-table, per-row locality rules</td><td>Per-shard placement</td><td>Primary region writes only</td><td>Placement policies</td></tr>
+    <tr><td>Data residency</td><td>Zone configs + REGIONAL BY ROW</td><td>Manual shard placement</td><td>Region pinning</td><td>Placement policies</td></tr>
+    <tr><td>PostgreSQL compatible</td><td>Yes (wire protocol)</td><td>Yes (extension)</td><td>Yes (fork)</td><td>No (Spanner SQL)</td></tr>
+    <tr><td>Open source</td><td>Yes (BSL/Apache)</td><td>Yes</td><td>No</td><td>No</td></tr>
+    <tr><td>Survive region failure</td><td>Built-in survival goal</td><td>Manual failover</td><td>Automatic (async lag)</td><td>Built-in</td></tr>
+    <tr><td>Best for</td><td>Multi-region transactional apps</td><td>Single-region sharded OLTP</td><td>Cloud-native HA</td><td>Google Cloud global apps</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p><strong>Why CockroachDB for LSEG Workspace:</strong> 400K users across 3 regions need local-latency reads for entitlement checks (the hottest path — every request). PostgreSQL async replication has an eventual consistency window where a revoked user could still access data — unacceptable for financial data access control. CockroachDB's serializable transactions guarantee that once an entitlement is revoked, it's revoked everywhere. REGIONAL BY ROW makes entitlement checks always local. GLOBAL tables make instrument metadata fast everywhere. Data residency is a built-in feature, not a manual sharding exercise. <strong>Tradeoff:</strong> cross-region write latency (~200ms for Raft consensus) and operational complexity of a distributed database cluster.</p>
+
+</div>
+
+<!-- ── 5.2 Entitlement System (DACS) ───────────────────────────────────── -->
+
+<div class="dd-section" id="dd-entitlements">
+<h3>5.2 Entitlement System (DACS)</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Per-user, per-instrument, per-exchange entitlement control</li>
+    <li><span class="tag-fr">FR</span> Firm-level and user-level entitlement hierarchy</li>
+    <li><span class="tag-fr">FR</span> Real-time entitlement revocation propagated across regions</li>
+    <li><span class="tag-nfr">NFR</span> Entitlement check &lt; 5ms on the critical path</li>
+    <li><span class="tag-nfr">NFR</span> Serializable consistency for security-critical access control</li>
+  </ul>
+</div>
+
+<h4>DACS — Data Access Control System</h4>
+
+<p>DACS is the authorization layer that controls which users can access which financial data. In the real LSEG Workspace, DACS is a mature system handling millions of entitlement checks per minute. Our clone implements the core concepts:</p>
+
+<h4>Entitlement Hierarchy</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Level</th><th>Example</th><th>Stored As</th></tr></thead>
+  <tbody>
+    <tr><td>Firm-level</td><td>"Firm X has access to NYSE, NASDAQ, LSE exchanges"</td><td><code>user_id IS NULL, resource_type='exchange'</code></td></tr>
+    <tr><td>User-level (exchange)</td><td>"Trader A has real-time access to NYSE, delayed to LSE"</td><td><code>user_id=A, resource_type='exchange', permission='full'/'delayed'</code></td></tr>
+    <tr><td>User-level (data set)</td><td>"Analyst B has access to fundamentals but not StarMine"</td><td><code>user_id=B, resource_type='data_set'</code></td></tr>
+    <tr><td>User-level (app)</td><td>"Wealth Advisor C has access to portfolio management app"</td><td><code>user_id=C, resource_type='app'</code></td></tr>
+    <tr><td>User-level (instrument)</td><td>"Trader D has access to specific instruments only"</td><td><code>user_id=D, resource_type='instrument'</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h4>Entitlement Resolution Algorithm</h4>
+
+<pre>
+// resolveEntitlement checks both user-level and firm-level entitlements.
+// User-level entitlements override firm-level (more specific wins).
+// If no entitlement exists at either level, access is denied.
+func (s *EntitlementService) Resolve(ctx context.Context, userID uuid.UUID,
+    resourceType string, resourceID uuid.UUID) (Permission, error) {
+
+    // Step 1: Check user-specific entitlement (most specific)
+    var perm string
+    err := s.pool.QueryRow(ctx, `
+        SELECT permission FROM entitlements
+        WHERE user_id = $1 AND resource_type = $2 AND resource_id = $3
+        AND (expires_at IS NULL OR expires_at > now())
+        LIMIT 1
+    `, userID, resourceType, resourceID).Scan(&perm)
+    if err == nil {
+        return Permission(perm), nil
+    }
+
+    // Step 2: Check firm-level entitlement (less specific)
+    err = s.pool.QueryRow(ctx, `
+        SELECT e.permission FROM entitlements e
+        JOIN users u ON u.firm_id = e.firm_id
+        WHERE u.id = $1 AND e.user_id IS NULL
+        AND e.resource_type = $2 AND e.resource_id = $3
+        AND (e.expires_at IS NULL OR e.expires_at > now())
+        LIMIT 1
+    `, userID, resourceType, resourceID).Scan(&perm)
+    if err == nil {
+        return Permission(perm), nil
+    }
+
+    // Step 3: No entitlement found — access denied
+    return PermissionDenied, nil
+}</pre>
+
+<h4>Caching Strategy</h4>
+
+<p>The entitlement check is on the critical path — every market data tick, every API call. We use a two-tier caching strategy to minimize latency:</p>
+
+<pre>
+// Cache structure in Redis (per region):
+//   Key:   "ent:{user_id}:{resource_type}:{resource_id}"
+//   Value: "view" | "delayed" | "full" | "0" (denied)
+//   TTL:   60 seconds
+//
+// Cache invalidation flow:
+//   1. Admin changes entitlement in CockroachDB
+//   2. Service publishes invalidation message to Redis pub/sub
+//   3. All API servers in the region receive the invalidation
+//   4. Cache entries for affected user+resource are deleted
+//   5. Next request triggers a cache miss → fresh CockroachDB read
+
+type EntitlementCache struct {
+    redis  *redis.Client
+    pubsub *redis.PubSub
+}
+
+func (c *EntitlementCache) Invalidate(ctx context.Context, userID uuid.UUID,
+    resourceType string, resourceID uuid.UUID) error {
+    key := fmt.Sprintf("ent:%s:%s:%s", userID, resourceType, resourceID)
+    // Delete the cached entry
+    c.redis.Del(ctx, key)
+    // Publish to all API servers in this region
+    return c.redis.Publish(ctx, "entitlement:invalidate", key).Err()
+}
+
+func (c *EntitlementCache) ListenForInvalidations(ctx context.Context) {
+    ch := c.pubsub.Channel()
+    for msg := range ch {
+        c.redis.Del(ctx, msg.Payload)
+    }
+}</pre>
+
+<h4>Entitlement Propagation Across Regions</h4>
+
+<p>When an admin in AMERS grants an entitlement for an EMEA user, the data flows across regions:</p>
+
+<div class="arch-diagram">
+1. Admin (AMERS) → POST /api/entitlements
+
+2. Go API Server (us-east-1)
+   ├── Looks up target user's crdb_region
+   │   → SELECT crdb_region FROM users
+   │     WHERE id = target_user
+   │   → result: "eu-west-1"
+   │
+   ├── INSERT INTO entitlements
+   │   WITH crdb_region = "eu-west-1"
+   │   → CockroachDB writes to eu-west-1
+   │   → Cross-region Raft consensus: ~200ms
+   │
+   ├── Publish Redis invalidation
+   │   → "entitlement:invalidate" channel
+   │   → Target: eu-west-1 Redis cluster
+   │
+   └── Write audit log
+       → crdb_region = "us-east-1"
+       (audit stays in admin's region)
+
+3. EMEA User's next request (eu-west-1)
+   ├── Redis cache miss (key was deleted)
+   ├── CockroachDB local read: &lt; 5ms
+   ├── New entitlement found → granted
+   └── Redis cache refilled (TTL: 60s)
+
+   Total propagation time: &lt; 1 second
+</div>
+
+<h4>WebSocket Entitlement Filtering</h4>
+
+<pre>
+// When a client subscribes to market data via WebSocket,
+// we check entitlements for each requested instrument.
+// If an entitlement is revoked mid-session, we unsubscribe
+// the client from that instrument's Redis channel.
+
+type MarketDataSubscription struct {
+    conn      *websocket.Conn
+    userID    uuid.UUID
+    symbols   map[string]bool // subscribed symbols
+    entitled  map[string]bool // cached entitlement state
+}
+
+func (s *MarketDataSubscription) Subscribe(symbols []string) error {
+    for _, sym := range symbols {
+        // Check entitlement for each instrument
+        instrument, err := s.instrumentSvc.GetByRIC(s.ctx, sym)
+        if err != nil {
+            continue
+        }
+        perm, err := s.entitlementSvc.Resolve(s.ctx, s.userID, "exchange", instrument.ExchangeID)
+        if err != nil || perm == PermissionDenied {
+            s.conn.WriteJSON(map[string]string{
+                "type": "error", "symbol": sym, "message": "not entitled",
+            })
+            continue
+        }
+        s.symbols[sym] = true
+        s.entitled[sym] = true
+        // Subscribe to Redis pub/sub channel for this instrument
+        s.redisSub.Subscribe(s.ctx, fmt.Sprintf("market:%s", sym))
+    }
+    return nil
+}
+
+// Periodically revalidate entitlements for active subscriptions
+func (s *MarketDataSubscription) RevalidateEntitlements() {
+    ticker := time.NewTicker(30 * time.Second)
+    for range ticker.C {
+        for sym := range s.symbols {
+            instrument, _ := s.instrumentSvc.GetByRIC(s.ctx, sym)
+            perm, _ := s.entitlementSvc.Resolve(s.ctx, s.userID, "exchange", instrument.ExchangeID)
+            if perm == PermissionDenied && s.entitled[sym] {
+                // Entitlement revoked: unsubscribe
+                s.redisSub.Unsubscribe(s.ctx, fmt.Sprintf("market:%s", sym))
+                delete(s.symbols, sym)
+                delete(s.entitled, sym)
+                s.conn.WriteJSON(map[string]string{
+                    "type": "unsubscribed", "symbol": sym, "reason": "entitlement revoked",
+                })
+            }
+        }
+    }
+}</pre>
+
+</div>
+
+<!-- ── 5.3 Market Data Distribution (RTDS) ─────────────────────────────── -->
+
+<div class="dd-section" id="dd-market-data">
+<h3>5.3 Market Data Distribution (RTDS)</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Real-time price streaming via WebSocket for entitled instruments</li>
+    <li><span class="tag-fr">FR</span> Historical OHLCV data with configurable granularity</li>
+    <li><span class="tag-nfr">NFR</span> Market data latency: &lt; 15ms exchange-to-terminal</li>
+    <li><span class="tag-nfr">NFR</span> Support 200K ticks/second peak across all exchanges</li>
+    <li><span class="tag-nfr">NFR</span> Kafka geo-replication for cross-region market data availability</li>
+  </ul>
+</div>
+
+<h4>Real-Time Distribution System Architecture</h4>
+
+<p>The RTDS pipeline follows the same architecture as the real LSEG system: exchange feeds are ingested by region-local Feed Handlers, normalized into a common format, published to Kafka topics, and distributed to Redis for last-price caching and pub/sub delivery to WebSocket clients.</p>
+
+<pre>
+// Feed Handler: connects to exchange feed, parses, normalizes, publishes to Kafka
+type FeedHandler struct {
+    exchange string
+    producer *kafka.Writer
+    parser   ExchangeParser
+}
+
+type MarketTick struct {
+    RIC       string    `json:"ric"`
+    Symbol    string    `json:"symbol"`
+    Exchange  string    `json:"exchange"`
+    Bid       float64   `json:"bid"`
+    Ask       float64   `json:"ask"`
+    Last      float64   `json:"last"`
+    Volume    int64     `json:"volume"`
+    Timestamp time.Time `json:"timestamp"`
+}
+
+func (fh *FeedHandler) Run(ctx context.Context) error {
+    feed, err := fh.parser.Connect(ctx)
+    if err != nil {
+        return fmt.Errorf("connect to %s feed: %w", fh.exchange, err)
+    }
+    for {
+        select {
+        case &lt;-ctx.Done():
+            return nil
+        case raw := &lt;-feed:
+            tick, err := fh.parser.Parse(raw)
+            if err != nil {
+                continue
+            }
+            data, _ := json.Marshal(tick)
+            err = fh.producer.WriteMessages(ctx, kafka.Message{
+                Topic: fmt.Sprintf("market.%s", fh.exchange),
+                Key:   []byte(tick.RIC),
+                Value: data,
+            })
+            if err != nil {
+                slog.Error("kafka publish failed", "exchange", fh.exchange, "err", err)
+            }
+        }
+    }
+}</pre>
+
+<h4>Kafka Topic Structure</h4>
+
+<pre>
+# Per-exchange topics (produced in the region closest to the exchange)
+market.XNYS    # NYSE (produced in us-east-1)
+market.XNAS    # NASDAQ (produced in us-east-1)
+market.XLON    # London Stock Exchange (produced in eu-west-1)
+market.XPAR    # Euronext Paris (produced in eu-west-1)
+market.XFRA    # Frankfurt (produced in eu-west-1)
+market.XTKS    # Tokyo Stock Exchange (produced in ap-southeast-1)
+market.XSES    # Singapore Exchange (produced in ap-southeast-1)
+market.XASX    # Australian Securities Exchange (produced in ap-southeast-1)
+
+# Kafka MirrorMaker 2 replicates topics across regions:
+# us-east-1 → eu-west-1 (XNYS, XNAS replicated to EMEA)
+# eu-west-1 → ap-southeast-1 (XLON, XPAR, XFRA replicated to APAC)
+# ap-southeast-1 → us-east-1 (XTKS, XSES, XASX replicated to AMERS)
+# Cross-region replication lag: ~50ms (acceptable for market data)</pre>
+
+<h4>Data Worker: Kafka → Redis</h4>
+
+<pre>
+// DataWorker consumes market data from Kafka and writes to Redis.
+// Two operations per tick:
+//   1. SET the latest price (for REST API cache reads)
+//   2. PUBLISH to the instrument's channel (for WebSocket push)
+type DataWorker struct {
+    reader *kafka.Reader
+    redis  *redis.Client
+}
+
+func (dw *DataWorker) Run(ctx context.Context) error {
+    for {
+        msg, err := dw.reader.ReadMessage(ctx)
+        if err != nil {
+            return err
+        }
+        var tick MarketTick
+        if err := json.Unmarshal(msg.Value, &tick); err != nil {
+            continue
+        }
+
+        pipe := dw.redis.Pipeline()
+        // 1. Cache latest price (key: "quote:{ric}", TTL: 30 seconds)
+        data, _ := json.Marshal(tick)
+        pipe.Set(ctx, fmt.Sprintf("quote:%s", tick.RIC), data, 30*time.Second)
+
+        // 2. Publish to WebSocket subscribers
+        pipe.Publish(ctx, fmt.Sprintf("market:%s", tick.RIC), data)
+
+        _, err = pipe.Exec(ctx)
+        if err != nil {
+            slog.Error("redis pipeline failed", "ric", tick.RIC, "err", err)
+        }
+    }
+}</pre>
+
+<h4>WebSocket Server</h4>
+
+<pre>
+// WebSocket handler: clients subscribe to instruments, receive real-time prices.
+// Each subscription is entitlement-checked. The server subscribes to Redis pub/sub
+// for each instrument and forwards ticks to the WebSocket connection.
+func (h *MarketDataHandler) HandleWebSocket(w http.ResponseWriter, r *http.Request) {
+    conn, err := h.upgrader.Upgrade(w, r, nil)
+    if err != nil {
+        return
+    }
+    defer conn.Close()
+
+    userID := r.Context().Value(ctxKeyUserID).(uuid.UUID)
+    sub := &MarketDataSubscription{
+        conn:      conn,
+        userID:    userID,
+        symbols:   make(map[string]bool),
+        entitled:  make(map[string]bool),
+        redisSub:  h.redis.Subscribe(r.Context()),
+    }
+
+    // Start entitlement revalidation goroutine
+    go sub.RevalidateEntitlements()
+
+    // Start Redis pub/sub → WebSocket forwarding
+    go func() {
+        ch := sub.redisSub.Channel()
+        for msg := range ch {
+            conn.WriteMessage(websocket.TextMessage, []byte(msg.Payload))
+        }
+    }()
+
+    // Read client commands (subscribe, unsubscribe)
+    for {
+        _, msg, err := conn.ReadMessage()
+        if err != nil {
+            break
+        }
+        var cmd struct {
+            Action  string   `json:"action"`
+            Symbols []string `json:"symbols"`
+        }
+        if err := json.Unmarshal(msg, &cmd); err != nil {
+            continue
+        }
+        switch cmd.Action {
+        case "subscribe":
+            sub.Subscribe(cmd.Symbols)
+        case "unsubscribe":
+            for _, sym := range cmd.Symbols {
+                sub.redisSub.Unsubscribe(r.Context(), fmt.Sprintf("market:%s", sym))
+                delete(sub.symbols, sym)
+            }
+        }
+    }
+}</pre>
+
+<h4>Latency Budget</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Hop</th><th>Latency</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>Exchange → Feed Handler</td><td>~2ms</td><td>Direct feed or low-latency aggregator</td></tr>
+    <tr><td>Feed Handler → Kafka</td><td>~3ms</td><td>Kafka producer, same region</td></tr>
+    <tr><td>Kafka → Data Worker → Redis</td><td>~1ms</td><td>Consumer + pipeline SET + PUBLISH</td></tr>
+    <tr><td>Redis → WebSocket → Client</td><td>~5ms</td><td>Pub/sub delivery + WebSocket frame</td></tr>
+    <tr><td>Entitlement check (if needed)</td><td>&lt; 5ms</td><td>Redis cache hit or CockroachDB local read</td></tr>
+    <tr><td><strong>Total (same region)</strong></td><td><strong>~15ms</strong></td><td>Exchange in same region as user</td></tr>
+    <tr><td>Cross-region replication lag</td><td>~50ms</td><td>Kafka MirrorMaker 2 (acceptable for non-local exchanges)</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ── 5.4 App Marketplace & Developer Platform ────────────────────────── -->
+
+<div class="dd-section" id="dd-marketplace">
+<h3>5.4 App Marketplace &amp; Developer Platform</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-fr">FR</span> Content Kiosk: browse, install, manage apps from LSEG and third-party publishers</li>
+    <li><span class="tag-fr">FR</span> CodeBook: cloud-hosted Jupyter-like notebooks with LSEG libraries</li>
+    <li><span class="tag-fr">FR</span> LSEG Data Platform Libraries for programmatic API access</li>
+    <li><span class="tag-fr">FR</span> App sandboxing via iframe with restricted API access</li>
+  </ul>
+</div>
+
+<h4>Content Kiosk (App Marketplace)</h4>
+
+<pre>
+// App catalog is stored in a CockroachDB GLOBAL table (available in every region).
+// App installations are REGIONAL BY ROW (tracked per user in their region).
+// App types: LSEG official, third-party certified, custom (firm-built via CodeBook).
+
+type AppService struct {
+    pool  *pgxpool.Pool
+    cache *redis.Client
+}
+
+func (s *AppService) ListApps(ctx context.Context, category string, page, size int) ([]*App, int, error) {
+    // GLOBAL table: fast read from any region (< 2ms)
+    query := `SELECT id, name, publisher, description, category, version,
+              install_count, is_lseg_official, created_at
+              FROM apps WHERE ($1 = '' OR category = $1)
+              ORDER BY install_count DESC
+              LIMIT $2 OFFSET $3`
+    rows, err := s.pool.Query(ctx, query, category, size, (page-1)*size)
+    if err != nil {
+        return nil, 0, err
+    }
+    defer rows.Close()
+    // ... scan rows into []*App
+    return apps, total, nil
+}
+
+func (s *AppService) Install(ctx context.Context, userID, appID uuid.UUID, firmID uuid.UUID) error {
+    // REGIONAL BY ROW: installation tracked in user's region
+    _, err := s.pool.Exec(ctx, `
+        INSERT INTO app_installations (id, firm_id, user_id, app_id)
+        VALUES ($1, $2, $3, $4)
+        ON CONFLICT (user_id, app_id) DO NOTHING
+    `, uuid.New(), firmID, userID, appID)
+    if err != nil {
+        return fmt.Errorf("install app: %w", err)
+    }
+    // Increment global install count (GLOBAL table write, ~200ms)
+    s.pool.Exec(ctx, `UPDATE apps SET install_count = install_count + 1 WHERE id = $1`, appID)
+    return nil
+}</pre>
+
+<h4>App Sandboxing</h4>
+
+<pre>
+// Apps run in sandboxed iframes with restricted API access.
+// Each installed app gets a unique token with scoped permissions.
+// The iframe communicates with the parent workspace via postMessage.
+
+type AppToken struct {
+    AppID       uuid.UUID `json:"app_id"`
+    UserID      uuid.UUID `json:"user_id"`
+    FirmID      uuid.UUID `json:"firm_id"`
+    Permissions []string  `json:"permissions"` // e.g., ["read:quotes", "read:fundamentals"]
+    ExpiresAt   time.Time `json:"expires_at"`
+}
+
+// AppAuthMiddleware validates app tokens and restricts API access
+// to only the permissions granted to the app.
+func AppAuthMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        token := r.Header.Get("X-App-Token")
+        appToken, err := validateAppToken(token)
+        if err != nil {
+            http.Error(w, "invalid app token", http.StatusUnauthorized)
+            return
+        }
+        // Check if the requested API is in the app's permissions
+        requiredPerm := mapRouteToPermission(r.URL.Path, r.Method)
+        if !contains(appToken.Permissions, requiredPerm) {
+            http.Error(w, "app not authorized for this API", http.StatusForbidden)
+            return
+        }
+        ctx := context.WithValue(r.Context(), ctxKeyUserID, appToken.UserID)
+        next.ServeHTTP(w, r.WithContext(ctx))
+    })
+}</pre>
+
+<h4>CodeBook (Jupyter-like Environment)</h4>
+
+<pre>
+// CodeBook sessions run in the user's region (REGIONAL BY ROW).
+// Each session gets a sandboxed Jupyter kernel with preloaded LSEG libraries.
+// The LSEG Data Library handles authentication and entitlement checks.
+
+type CodeBookService struct {
+    pool *pgxpool.Pool
+}
+
+func (s *CodeBookService) CreateSession(ctx context.Context, userID uuid.UUID,
+    notebookName string) (*CodeBookSession, error) {
+    session := &CodeBookSession{
+        ID:           uuid.New(),
+        UserID:       userID,
+        NotebookName: notebookName,
+        KernelStatus: "starting",
+    }
+
+    // Check concurrent session limit (max 10 per user)
+    var count int
+    err := s.pool.QueryRow(ctx, `
+        SELECT COUNT(*) FROM codebook_sessions
+        WHERE user_id = $1 AND kernel_status != 'terminated'
+    `, userID).Scan(&count)
+    if err != nil {
+        return nil, err
+    }
+    if count >= 10 {
+        return nil, fmt.Errorf("max concurrent sessions reached (10)")
+    }
+
+    _, err = s.pool.Exec(ctx, `
+        INSERT INTO codebook_sessions (id, user_id, notebook_name, kernel_status)
+        VALUES ($1, $2, $3, $4)
+    `, session.ID, userID, notebookName, session.KernelStatus)
+    if err != nil {
+        return nil, err
+    }
+
+    // Start Jupyter kernel in a container (runs in user's region)
+    go s.startKernel(session)
+    return session, nil
+}</pre>
+
+</div>
+
+<!-- ── 5.5 Service Architecture ────────────────────────────────────────── -->
+
+<div class="dd-section" id="dd-architecture">
+<h3>5.5 Service Architecture</h3>
+
+<div class="fulfills">
+  <strong>Requirements fulfilled</strong>
+  <ul>
+    <li><span class="tag-nfr">NFR</span> Clean hexagonal architecture with domain decoupled from infrastructure</li>
+    <li><span class="tag-nfr">NFR</span> Multi-region deployment: identical service stacks per region</li>
+    <li><span class="tag-nfr">NFR</span> CockroachDB connection via pgx driver with crdbpgx retry wrapper</li>
+  </ul>
+</div>
+
+<h4>Project File Tree</h4>
+
+<div class="file-tree"><span class="dir">lseg/</span>
+├── <span class="dir">cmd/</span>
+│   ├── <span class="dir">server/</span>
+│   │   └── main.go               <span class="comment"># API server + WebSocket + entitlement middleware</span>
+│   ├── <span class="dir">feed-handler/</span>
+│   │   └── main.go               <span class="comment"># Exchange feed → Kafka producer</span>
+│   ├── <span class="dir">data-worker/</span>
+│   │   └── main.go               <span class="comment"># Kafka consumer → Redis (prices + pub/sub)</span>
+│   └── <span class="dir">alert-evaluator/</span>
+│       └── main.go               <span class="comment"># Evaluate price alerts per region</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── firm.go                <span class="comment"># Firm entity</span>
+│   │   ├── user.go                <span class="comment"># User entity with crdb_region</span>
+│   │   ├── instrument.go          <span class="comment"># Instrument entity (RIC, ISIN, metadata)</span>
+│   │   ├── exchange.go            <span class="comment"># Exchange entity (MIC, trading hours)</span>
+│   │   ├── entitlement.go         <span class="comment"># Entitlement entity + Permission enum</span>
+│   │   ├── portfolio.go           <span class="comment"># Portfolio + Holding entities</span>
+│   │   ├── alert.go               <span class="comment"># Alert entity (price_above/below/etc.)</span>
+│   │   ├── app.go                 <span class="comment"># App + AppInstallation entities</span>
+│   │   ├── message.go             <span class="comment"># Message + Conversation entities</span>
+│   │   ├── news.go                <span class="comment"># NewsArticle entity</span>
+│   │   ├── codebook.go            <span class="comment"># CodeBookSession entity</span>
+│   │   ├── audit.go               <span class="comment"># AuditLog entity</span>
+│   │   └── market_data.go         <span class="comment"># MarketTick value object</span>
+│   ├── <span class="dir">port/</span>
+│   │   ├── repository.go          <span class="comment"># Repository interfaces (all entities)</span>
+│   │   ├── cache.go               <span class="comment"># Cache interface</span>
+│   │   ├── broker.go              <span class="comment"># Message broker interface (Kafka)</span>
+│   │   └── feed.go                <span class="comment"># Exchange feed interface</span>
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go                <span class="comment"># JWT + SAML 2.0 SSO service</span>
+│   │   ├── user.go                <span class="comment"># User CRUD service</span>
+│   │   ├── entitlement.go         <span class="comment"># DACS entitlement service (resolve, grant, revoke)</span>
+│   │   ├── instrument.go          <span class="comment"># Instrument search and lookup</span>
+│   │   ├── market_data.go         <span class="comment"># Market data service (quotes, charts, orderbook)</span>
+│   │   ├── data_platform.go       <span class="comment"># Fundamentals, estimates, ESG, StarMine, sentiment</span>
+│   │   ├── portfolio.go           <span class="comment"># Portfolio + holdings CRUD with P&L</span>
+│   │   ├── alert.go               <span class="comment"># Alert CRUD and evaluation</span>
+│   │   ├── app.go                 <span class="comment"># App marketplace service</span>
+│   │   ├── messenger.go           <span class="comment"># Messaging service</span>
+│   │   ├── news.go                <span class="comment"># News search and alerts</span>
+│   │   ├── codebook.go            <span class="comment"># CodeBook session management</span>
+│   │   ├── ai_search.go           <span class="comment"># AI-powered financial search</span>
+│   │   └── audit.go               <span class="comment"># Audit logging service</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── auth.go                <span class="comment"># Auth + SAML endpoints</span>
+│   │   ├── user.go                <span class="comment"># User management endpoints</span>
+│   │   ├── entitlement.go         <span class="comment"># Entitlement CRUD endpoints</span>
+│   │   ├── instrument.go          <span class="comment"># Instrument search endpoints</span>
+│   │   ├── market_data.go         <span class="comment"># REST + WebSocket market data endpoints</span>
+│   │   ├── data_platform.go       <span class="comment"># Data Platform API endpoints</span>
+│   │   ├── portfolio.go           <span class="comment"># Portfolio endpoints</span>
+│   │   ├── alert.go               <span class="comment"># Alert endpoints</span>
+│   │   ├── app.go                 <span class="comment"># App marketplace endpoints</span>
+│   │   ├── messenger.go           <span class="comment"># Messaging endpoints + WebSocket</span>
+│   │   ├── news.go                <span class="comment"># News endpoints</span>
+│   │   ├── codebook.go            <span class="comment"># CodeBook endpoints</span>
+│   │   ├── ai_search.go           <span class="comment"># AI search endpoint</span>
+│   │   └── admin.go               <span class="comment"># Admin endpoints (audit, licenses, SAML config)</span>
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go                <span class="comment"># JWT validation middleware</span>
+│   │   ├── entitlement.go         <span class="comment"># DACS entitlement check middleware</span>
+│   │   ├── ratelimit.go           <span class="comment"># Redis sliding window rate limiter</span>
+│   │   ├── audit.go               <span class="comment"># Audit logging middleware</span>
+│   │   └── cors.go                <span class="comment"># CORS configuration</span>
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">cockroachdb/</span>
+│   │       ├── firm.go            <span class="comment"># Firm repository (pgx + crdbpgx)</span>
+│   │       ├── user.go            <span class="comment"># User repository</span>
+│   │       ├── instrument.go      <span class="comment"># Instrument repository</span>
+│   │       ├── entitlement.go     <span class="comment"># Entitlement repository</span>
+│   │       ├── portfolio.go       <span class="comment"># Portfolio repository</span>
+│   │       ├── alert.go           <span class="comment"># Alert repository</span>
+│   │       ├── app.go             <span class="comment"># App repository</span>
+│   │       ├── message.go         <span class="comment"># Message repository</span>
+│   │       ├── news.go            <span class="comment"># News repository</span>
+│   │       ├── codebook.go        <span class="comment"># CodeBook session repository</span>
+│   │       └── audit.go           <span class="comment"># Audit log repository</span>
+│   ├── <span class="dir">cache/</span>
+│   │   ├── redis.go               <span class="comment"># Redis cache implementation</span>
+│   │   └── entitlement_cache.go   <span class="comment"># Entitlement cache with pub/sub invalidation</span>
+│   ├── <span class="dir">broker/</span>
+│   │   └── kafka.go               <span class="comment"># Kafka producer/consumer implementation</span>
+│   └── <span class="dir">config/</span>
+│       └── config.go              <span class="comment"># Environment configuration</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_create_database.sql    <span class="comment"># Multi-region database setup</span>
+│   ├── 002_create_tables.sql      <span class="comment"># All tables with locality annotations</span>
+│   └── 003_seed_data.sql          <span class="comment"># Exchanges, instruments, sample firms/users</span>
+├── <span class="dir">scripts/</span>
+│   ├── migrate.sh                 <span class="comment"># Run SQL migrations via cockroach sql</span>
+│   ├── seed.sh                    <span class="comment"># Seed sample data</span>
+│   └── cockroach-init.sh          <span class="comment"># Initialize CockroachDB multi-region</span>
+├── <span class="dir">web/</span>
+│   ├── <span class="dir">src/</span>
+│   │   ├── App.tsx                <span class="comment"># React app root</span>
+│   │   ├── <span class="dir">pages/</span>
+│   │   │   ├── Terminal.tsx       <span class="comment"># Multi-panel trading workspace</span>
+│   │   │   ├── MarketData.tsx     <span class="comment"># Watchlists + real-time prices</span>
+│   │   │   ├── Charts.tsx         <span class="comment"># Interactive candlestick charts</span>
+│   │   │   ├── DataPlatform.tsx   <span class="comment"># Fundamentals, analytics</span>
+│   │   │   ├── News.tsx           <span class="comment"># News feed with alerts</span>
+│   │   │   ├── Portfolio.tsx      <span class="comment"># Portfolio management</span>
+│   │   │   ├── Messenger.tsx      <span class="comment"># Secure messaging</span>
+│   │   │   ├── ContentKiosk.tsx   <span class="comment"># App marketplace</span>
+│   │   │   ├── CodeBook.tsx       <span class="comment"># Jupyter notebook editor</span>
+│   │   │   └── Admin.tsx          <span class="comment"># Admin dashboard</span>
+│   │   ├── <span class="dir">hooks/</span>
+│   │   │   ├── useMarketData.ts   <span class="comment"># WebSocket market data hook</span>
+│   │   │   ├── useAuth.ts         <span class="comment"># Authentication hook</span>
+│   │   │   └── useMessenger.ts    <span class="comment"># WebSocket messenger hook</span>
+│   │   └── <span class="dir">api/</span>
+│   │       └── client.ts          <span class="comment"># API client with JWT interceptor</span>
+│   └── Dockerfile                 <span class="comment"># React build</span>
+├── <span class="dir">nginx/</span>
+│   └── <span class="dir">conf.d/</span>
+│       └── default.conf           <span class="comment"># Reverse proxy + WebSocket upgrade + CDN</span>
+├── <span class="dir">docs/</span>
+│   └── lseg-clone-architecture.html
+├── docker-compose.yml
+├── Dockerfile                     <span class="comment"># Multi-stage Go build</span>
+├── Makefile
+├── go.mod
+└── go.sum</div>
+
+<h4>Key Dependencies</h4>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Package</th><th>Purpose</th><th>Why This Choice</th></tr></thead>
+  <tbody>
+    <tr><td><code>github.com/go-chi/chi/v5</code></td><td>HTTP router</td><td>Lightweight, idiomatic, stdlib-compatible</td></tr>
+    <tr><td><code>github.com/jackc/pgx/v5</code></td><td>CockroachDB driver</td><td>Best performance, native PG types, CockroachDB compatible</td></tr>
+    <tr><td><code>github.com/cockroachdb/cockroach-go/v2/crdb/crdbpgx</code></td><td>Transaction retry</td><td>CockroachDB-specific retry wrapper for serializable transactions</td></tr>
+    <tr><td><code>github.com/segmentio/kafka-go</code></td><td>Kafka client</td><td>Pure Go, no CGO, good for Docker builds</td></tr>
+    <tr><td><code>github.com/redis/go-redis/v9</code></td><td>Redis client</td><td>Full-featured: pub/sub, pipeline, cluster support</td></tr>
+    <tr><td><code>github.com/gorilla/websocket</code></td><td>WebSocket</td><td>De facto standard Go WebSocket library</td></tr>
+    <tr><td><code>github.com/golang-jwt/jwt/v5</code></td><td>JWT</td><td>Standard JWT implementation</td></tr>
+    <tr><td><code>github.com/crewjam/saml</code></td><td>SAML 2.0</td><td>Go SAML SP implementation</td></tr>
+    <tr><td><code>github.com/google/uuid</code></td><td>UUID generation</td><td>Standard UUID library</td></tr>
+  </tbody>
+</table>
+</div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     6. NFR DEEP DIVES
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+
+<!-- ── 6.1 Performance ─────────────────────────────────────────────────── -->
+
+<h3 id="nfr-performance">6.1 Performance</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Operation</th><th>Target</th><th>Mechanism</th></tr></thead>
+  <tbody>
+    <tr><td>Entitlement check</td><td>&lt; 5ms</td><td>Redis cache (< 1ms) → CockroachDB REGIONAL BY ROW local read (< 5ms)</td></tr>
+    <tr><td>Instrument lookup</td><td>&lt; 2ms</td><td>CockroachDB GLOBAL table: local replica, non-blocking read</td></tr>
+    <tr><td>Market data (exchange→terminal)</td><td>&lt; 15ms</td><td>Exchange → Kafka (3ms) → Redis (1ms) → WebSocket (5ms)</td></tr>
+    <tr><td>REST API (p95)</td><td>&lt; 100ms</td><td>CockroachDB local reads + Redis caching</td></tr>
+    <tr><td>Cross-region write</td><td>~200ms</td><td>Raft consensus (rare: entitlement changes, user updates)</td></tr>
+    <tr><td>WebSocket connection setup</td><td>&lt; 50ms</td><td>JWT validation + entitlement check + Redis subscription</td></tr>
+    <tr><td>News search</td><td>&lt; 50ms</td><td>CockroachDB GIN index on symbols array (GLOBAL table)</td></tr>
+    <tr><td>Portfolio valuation</td><td>&lt; 100ms</td><td>Holdings (REGIONAL) + latest prices (Redis) + instrument metadata (GLOBAL)</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+// Connection pool configuration for CockroachDB (per region)
+// pgxpool handles connection pooling with configurable limits.
+func NewCockroachPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
+    config, err := pgxpool.ParseConfig(databaseURL)
+    if err != nil {
+        return nil, err
+    }
+    config.MaxConns = 50
+    config.MinConns = 10
+    config.MaxConnLifetime = 30 * time.Minute
+    config.MaxConnIdleTime = 5 * time.Minute
+    config.HealthCheckPeriod = 30 * time.Second
+    return pgxpool.NewWithConfig(ctx, config)
+}
+
+// CockroachDB transaction retry wrapper
+// CockroachDB uses serializable isolation which may require transaction retries.
+// The crdbpgx package handles this automatically.
+func (r *EntitlementRepo) Grant(ctx context.Context, ent *domain.Entitlement) error {
+    return crdbpgx.ExecuteTx(ctx, r.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+        _, err := tx.Exec(ctx, `
+            INSERT INTO entitlements (id, firm_id, user_id, resource_type,
+                                     resource_id, permission, granted_by, crdb_region)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8::crdb_internal_region)
+        `, ent.ID, ent.FirmID, ent.UserID, ent.ResourceType,
+           ent.ResourceID, ent.Permission, ent.GrantedBy, ent.CRDBRegion)
+        return err
+    })
+}</pre>
+
+<!-- ── 6.2 Rate Limiting ───────────────────────────────────────────────── -->
+
+<h3 id="nfr-rate-limiting">6.2 Rate Limiting</h3>
+
+<pre>
+// Sliding window rate limiter using Redis.
+// Limits are tier-based: Basic (1K/min), Pro (10K/min), Enterprise (50K/min).
+// Enforced per region using local Redis.
+type RateLimiter struct {
+    redis *redis.Client
+}
+
+type RateLimit struct {
+    Limit     int
+    Window    time.Duration
+    Remaining int
+    ResetAt   time.Time
+}
+
+func (rl *RateLimiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (*RateLimit, error) {
+    now := time.Now()
+    windowStart := now.Add(-window)
+
+    pipe := rl.redis.Pipeline()
+    // Remove expired entries
+    pipe.ZRemRangeByScore(ctx, key, "0", fmt.Sprintf("%d", windowStart.UnixMilli()))
+    // Add current request
+    pipe.ZAdd(ctx, key, redis.Z{Score: float64(now.UnixMilli()), Member: now.UnixNano()})
+    // Count requests in window
+    countCmd := pipe.ZCard(ctx, key)
+    // Set TTL to window duration
+    pipe.Expire(ctx, key, window)
+
+    _, err := pipe.Exec(ctx)
+    if err != nil {
+        return nil, err
+    }
+
+    count := int(countCmd.Val())
+    result := &RateLimit{
+        Limit:     limit,
+        Window:    window,
+        Remaining: limit - count,
+        ResetAt:   now.Add(window),
+    }
+
+    if count > limit {
+        result.Remaining = 0
+        return result, fmt.Errorf("rate limit exceeded")
+    }
+    return result, nil
+}
+
+// RateLimitMiddleware applies per-user rate limits based on subscription tier
+func RateLimitMiddleware(rl *RateLimiter, pool *pgxpool.Pool) func(http.Handler) http.Handler {
+    return func(next http.Handler) http.Handler {
+        return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+            userID := r.Context().Value(ctxKeyUserID).(uuid.UUID)
+
+            // Get user's subscription tier
+            var tier string
+            pool.QueryRow(r.Context(), `
+                SELECT s.plan_tier FROM subscriptions s
+                JOIN users u ON u.firm_id = s.firm_id
+                WHERE u.id = $1 AND (s.expires_at IS NULL OR s.expires_at > now())
+                LIMIT 1
+            `, userID).Scan(&tier)
+
+            limit := 1000 // Basic default
+            switch tier {
+            case "pro":
+                limit = 10000
+            case "enterprise":
+                limit = 50000
+            }
+
+            key := fmt.Sprintf("rl:%s", userID)
+            result, err := rl.Allow(r.Context(), key, limit, time.Minute)
+
+            // Set rate limit headers
+            w.Header().Set("X-RateLimit-Limit", fmt.Sprintf("%d", result.Limit))
+            w.Header().Set("X-RateLimit-Remaining", fmt.Sprintf("%d", result.Remaining))
+            w.Header().Set("X-RateLimit-Reset", fmt.Sprintf("%d", result.ResetAt.Unix()))
+
+            if err != nil {
+                w.Header().Set("Retry-After", "60")
+                http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
+                return
+            }
+            next.ServeHTTP(w, r)
+        })
+    }
+}</pre>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Resource</th><th>Basic</th><th>Pro</th><th>Enterprise</th></tr></thead>
+  <tbody>
+    <tr><td>API requests/min</td><td>1,000</td><td>10,000</td><td>50,000</td></tr>
+    <tr><td>WebSocket subscriptions</td><td>100</td><td>300</td><td>500</td></tr>
+    <tr><td>CodeBook concurrent sessions</td><td>2</td><td>5</td><td>10</td></tr>
+    <tr><td>Bulk entitlement operations</td><td>50/hour</td><td>500/hour</td><td>5,000/hour</td></tr>
+    <tr><td>AI search queries/min</td><td>10</td><td>50</td><td>200</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- ── 6.3 Scalability (Multi-Region) ──────────────────────────────────── -->
+
+<h3 id="nfr-scalability">6.3 Scalability (Multi-Region)</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Component</th><th>Current Scale</th><th>10x Strategy</th></tr></thead>
+  <tbody>
+    <tr><td>CockroachDB</td><td>15 nodes (5/region)</td><td>Add nodes per region independently. CockroachDB auto-rebalances ranges. 50 nodes at 10x.</td></tr>
+    <tr><td>Kafka</td><td>3 brokers/region</td><td>Add partitions per exchange topic. Add consumer groups. 10 brokers/region at 10x.</td></tr>
+    <tr><td>Redis</td><td>Sentinel/region</td><td>Redis Cluster with sharding per region. Entitlement cache partitioned by user ID prefix.</td></tr>
+    <tr><td>API Servers</td><td>5/region</td><td>Stateless horizontal scaling behind load balancer. 20/region at 10x.</td></tr>
+    <tr><td>WebSocket Servers</td><td>5/region</td><td>Dedicated WebSocket servers, horizontal scaling. 15/region at 10x.</td></tr>
+    <tr><td>Feed Handlers</td><td>1/exchange/region</td><td>Redundant feed handlers per exchange for HA.</td></tr>
+    <tr><td>Data residency</td><td>Maintained automatically</td><td>REGIONAL BY ROW locality preserved as cluster scales.</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+-- CockroachDB: add nodes to a region without downtime
+-- New nodes join the cluster and CockroachDB auto-rebalances ranges.
+-- Example: scaling EMEA from 5 to 8 nodes
+cockroach start --locality=region=eu-west-1,zone=eu-west-1a \
+  --join=cockroachdb-eu-1:26257,cockroachdb-eu-2:26257 \
+  --store=/cockroach-data
+
+-- Verify rebalancing
+SHOW RANGES FROM TABLE entitlements;
+-- Ranges automatically distributed across the new nodes</pre>
+
+<!-- ── 6.4 Reliability & Data Integrity ────────────────────────────────── -->
+
+<h3 id="nfr-reliability">6.4 Reliability &amp; Data Integrity</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Component</th><th>Failure Mode</th><th>Recovery Strategy</th><th>RPO / RTO</th></tr></thead>
+  <tbody>
+    <tr><td>CockroachDB (region failure)</td><td>Entire region goes down</td><td>SURVIVE REGION FAILURE: automatic leaseholder transfer to surviving regions</td><td>RPO: 0 / RTO: &lt; 30s</td></tr>
+    <tr><td>CockroachDB (node failure)</td><td>Single node crash</td><td>Raft replicas on other nodes automatically take over</td><td>RPO: 0 / RTO: &lt; 10s</td></tr>
+    <tr><td>Kafka (broker failure)</td><td>Broker goes down</td><td>ISR (In-Sync Replicas) with replication factor 3</td><td>RPO: 0 / RTO: immediate</td></tr>
+    <tr><td>Kafka (region failure)</td><td>Region's Kafka cluster down</td><td>MirrorMaker 2 provides data in other regions (50ms lag)</td><td>RPO: ~50ms / RTO: immediate</td></tr>
+    <tr><td>Redis (node failure)</td><td>Redis node crash</td><td>Redis Sentinel automatic failover</td><td>RPO: &lt; 1s / RTO: &lt; 5s</td></tr>
+    <tr><td>API Server crash</td><td>Server process dies</td><td>Load balancer health check removes from pool, container restarts</td><td>RPO: 0 / RTO: &lt; 10s</td></tr>
+    <tr><td>WebSocket disconnect</td><td>Client connection lost</td><td>Client auto-reconnect with exponential backoff, re-subscribe</td><td>RPO: missed ticks / RTO: &lt; 5s</td></tr>
+  </tbody>
+</table>
+</div>
+
+<pre>
+-- CockroachDB backup schedule (per region, for disaster recovery beyond cluster)
+CREATE SCHEDULE daily_backup FOR BACKUP DATABASE workspace
+INTO 's3://lseg-backups/daily?COCKROACH_LOCALITY=default'
+RECURRING '@daily'
+WITH SCHEDULE OPTIONS first_run = 'now';
+
+-- Point-in-time recovery (if needed)
+RESTORE DATABASE workspace
+FROM LATEST IN 's3://lseg-backups/daily'
+AS OF SYSTEM TIME '-1h';</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     7. DOCKER COMPOSE
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="docker">7. Docker Compose</h2>
+
+<pre>
+version: "3.9"
+
+services:
+  cockroachdb:
+    image: cockroachdb/cockroach:v23.2.0
+    command: start-single-node --insecure --locality=region=us-east-1 --advertise-addr=cockroachdb
+    ports:
+      - "26257:26257"  # SQL
+      - "8081:8080"    # Admin UI
+    volumes:
+      - cockroach-data:/cockroach/cockroach-data
+    healthcheck:
+      test: ["CMD", "cockroach", "node", "status", "--insecure", "--host=cockroachdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  cockroach-init:
+    image: cockroachdb/cockroach:v23.2.0
+    command: >
+      sh -c "
+        until cockroach sql --insecure --host=cockroachdb -e 'SELECT 1'; do sleep 2; done;
+        cockroach sql --insecure --host=cockroachdb -e '
+          CREATE DATABASE IF NOT EXISTS workspace;
+          USE workspace;
+        ';
+        cockroach sql --insecure --host=cockroachdb --database=workspace &lt; /docker-entrypoint-initdb.d/002_create_tables.sql;
+        cockroach sql --insecure --host=cockroachdb --database=workspace &lt; /docker-entrypoint-initdb.d/003_seed_data.sql;
+        echo \"Database initialized.\";
+      "
+    depends_on:
+      cockroachdb:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+
+  kafka:
+    image: apache/kafka:3.7.0
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "8080:8080"
+    environment:
+      DATABASE_URL: postgresql://root@cockroachdb:26257/workspace?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
+      PORT: "8080"
+      JWT_SECRET: dev-secret-change-in-production
+      ALLOWED_ORIGINS: http://localhost,http://localhost:5173
+      REGION: us-east-1
+    depends_on:
+      cockroach-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - go-cache:/root/.cache/go-build
+      - go-mod:/go/pkg/mod
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      target: dev
+    ports:
+      - "5173:5173"
+    environment:
+      VITE_API_URL: http://localhost/api
+      VITE_WS_URL: ws://localhost/ws
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+
+  nginx:
+    image: nginx:1.25-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+    depends_on:
+      - api
+      - web
+
+volumes:
+  cockroach-data:
+  go-cache:
+  go-mod:</pre>
+
+<h3>Quick Start</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Command</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>make up-build</code></td><td>Build and start all services</td></tr>
+    <tr><td><code>make down</code></td><td>Stop all services</td></tr>
+    <tr><td><code>make logs</code></td><td>Tail all service logs</td></tr>
+    <tr><td><code>make cockroach-sql</code></td><td>Open CockroachDB SQL shell</td></tr>
+    <tr><td><code>make redis-cli</code></td><td>Open Redis CLI</td></tr>
+    <tr><td><code>make seed</code></td><td>Re-seed sample data</td></tr>
+    <tr><td><code>make test</code></td><td>Run Go tests</td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Verification</h3>
+
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Check</th><th>Command / Action</th></tr></thead>
+  <tbody>
+    <tr><td>CockroachDB Admin UI</td><td><code>http://localhost:8081</code></td></tr>
+    <tr><td>CockroachDB tables</td><td><code>make cockroach-sql</code> → <code>SHOW TABLES FROM workspace;</code></td></tr>
+    <tr><td>Table locality</td><td><code>SHOW CREATE TABLE instruments;</code> (should show LOCALITY GLOBAL)</td></tr>
+    <tr><td>Entitlement check</td><td><code>curl http://localhost:8080/api/entitlements/check?user_id=...&amp;resource_type=exchange&amp;resource_id=...</code></td></tr>
+    <tr><td>Redis cache</td><td><code>make redis-cli</code> → <code>KEYS ent:*</code></td></tr>
+    <tr><td>Kafka topics</td><td><code>docker exec kafka /opt/kafka/bin/kafka-topics.sh --list --bootstrap-server localhost:9092</code></td></tr>
+    <tr><td>WebSocket market data</td><td><code>wscat -c ws://localhost:8080/ws/market</code></td></tr>
+    <tr><td>Auth flow</td><td>Register → login → use JWT to access entitlement-gated endpoints</td></tr>
+    <tr><td>Go tests</td><td><code>make test</code></td></tr>
+  </tbody>
+</table>
+</div>
+
+<h3>Environment Variables (.env.example)</h3>
+<pre>
+# CockroachDB
+DATABASE_URL=postgresql://root@cockroachdb:26257/workspace?sslmode=disable
+
+# Redis
+REDIS_URL=redis://redis:6379
+
+# Kafka
+KAFKA_BROKERS=kafka:9092
+
+# API
+PORT=8080
+JWT_SECRET=dev-secret-change-in-production
+ALLOWED_ORIGINS=http://localhost,http://localhost:5173
+REGION=us-east-1
+
+# React
+VITE_API_URL=http://localhost/api
+VITE_WS_URL=ws://localhost/ws</pre>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     8. IMPLEMENTATION PHASES
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="phases">8. Implementation Phases</h2>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> — Docker Compose + Core Backend</h4>
+  <p>Full Docker Compose stack with CockroachDB. Multi-region schema with GLOBAL and REGIONAL BY ROW tables. All infrastructure up from day one.</p>
+  <ol>
+    <li>Create <code>docker-compose.yml</code> with all 6 services (CockroachDB, Kafka, Redis, API, web, Nginx)</li>
+    <li>Create <code>Dockerfile</code> (multi-stage: dev with Air, production)</li>
+    <li>Write SQL migrations: multi-region database, tables with locality annotations</li>
+    <li>Create <code>cockroach-init</code> service to initialize CockroachDB and run migrations</li>
+    <li>Implement domain entities with <code>crdb_region</code> fields</li>
+    <li>Implement CockroachDB repositories using <code>pgx</code> + <code>crdbpgx</code> retry wrapper</li>
+    <li>Implement core services: firms, users, instruments, exchanges</li>
+    <li>Wire up <code>cmd/server/main.go</code> with chi router</li>
+    <li>Write <code>scripts/seed.sh</code> with sample exchanges (NYSE, LSE, TSE), instruments, and firms</li>
+    <li>Run <code>make up-build</code> and verify CockroachDB Admin UI + SQL shell</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> — Entitlement System (DACS)</h4>
+  <p>The core access control layer. Entitlement CRUD, middleware check, Redis caching with pub/sub invalidation.</p>
+  <ol>
+    <li>Implement <code>internal/repository/cockroachdb/entitlement.go</code></li>
+    <li>Implement <code>internal/service/entitlement.go</code> with resolution algorithm (user → firm fallback)</li>
+    <li>Implement <code>internal/middleware/entitlement.go</code> with Redis cache + CockroachDB fallback</li>
+    <li>Implement <code>internal/cache/entitlement_cache.go</code> with pub/sub invalidation</li>
+    <li>Implement <code>internal/handler/entitlement.go</code> (grant, revoke, list, check, bulk)</li>
+    <li>Wire entitlement middleware into all data endpoints</li>
+    <li>Test: grant entitlement → access data → revoke → verify 403</li>
+    <li>Seed sample entitlements: firm-level exchange access, user-level overrides</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> — Market Data Pipeline</h4>
+  <p>Exchange feed ingestion, Kafka distribution, Redis price caching, WebSocket streaming with entitlement filtering.</p>
+  <ol>
+    <li>Implement <code>cmd/feed-handler/main.go</code> with simulated exchange feed</li>
+    <li>Create Kafka topics per exchange (<code>market.XNYS</code>, <code>market.XLON</code>, etc.)</li>
+    <li>Implement <code>cmd/data-worker/main.go</code> (Kafka consumer → Redis SET + PUBLISH)</li>
+    <li>Implement <code>internal/handler/market_data.go</code> (REST: quotes, charts, orderbook)</li>
+    <li>Implement WebSocket handler with per-instrument entitlement check</li>
+    <li>Implement entitlement revalidation for active WebSocket sessions (30s interval)</li>
+    <li>Test: subscribe via WebSocket → verify entitled instruments stream, non-entitled are blocked</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> — Data Platform APIs</h4>
+  <p>Fundamentals, estimates, ownership, ESG — all entitlement-gated via DACS middleware.</p>
+  <ol>
+    <li>Implement <code>internal/service/data_platform.go</code> for fundamentals, estimates, ownership, ESG</li>
+    <li>Implement StarMine and MarketPsych compute endpoints (simulated models)</li>
+    <li>Implement economic indicators endpoint</li>
+    <li>Wire all endpoints through entitlement middleware</li>
+    <li>Implement response caching (Redis, 5-minute TTL for fundamentals)</li>
+    <li>Seed sample fundamental data for NYSE/LSE instruments</li>
+    <li>Test: access fundamentals with/without data_set entitlement</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> — SAML 2.0 SSO</h4>
+  <p>Enterprise SSO integration with customer Identity Providers.</p>
+  <ol>
+    <li>Implement SAML 2.0 Service Provider using <code>crewjam/saml</code></li>
+    <li>Implement SP metadata endpoint (<code>/api/auth/saml/metadata</code>)</li>
+    <li>Implement SSO init flow: redirect to customer's IdP</li>
+    <li>Implement ACS endpoint: validate SAML assertion → create/update user → issue JWT</li>
+    <li>Implement firm-level SAML configuration (admin can set IdP metadata URL)</li>
+    <li>Test with a mock IdP (e.g., samltool.com or local Keycloak)</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> — Portfolios &amp; Alerts</h4>
+  <p>Portfolio management with real-time P&amp;L and price alerts.</p>
+  <ol>
+    <li>Implement portfolio CRUD (REGIONAL BY ROW, pinned to user's region)</li>
+    <li>Implement holdings CRUD with cost basis tracking</li>
+    <li>Implement real-time portfolio valuation (holdings × latest prices from Redis)</li>
+    <li>Implement alert CRUD (price_above, price_below, percent_change, volume)</li>
+    <li>Implement <code>cmd/alert-evaluator/main.go</code> (Kafka consumer, evaluate alerts per tick)</li>
+    <li>Test: create portfolio → add holdings → verify real-time P&amp;L updates</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> — App Marketplace</h4>
+  <p>Content Kiosk, app installation, sandboxed iframe execution.</p>
+  <ol>
+    <li>Implement app catalog CRUD (GLOBAL table)</li>
+    <li>Implement app installation/uninstallation (REGIONAL BY ROW)</li>
+    <li>Implement app token generation with scoped permissions</li>
+    <li>Implement AppAuthMiddleware for sandboxed API access</li>
+    <li>Seed sample apps: charting tool, equity screener, sector analytics</li>
+    <li>Test: install app → verify it can only access permitted APIs</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> — Collaboration &amp; AI</h4>
+  <p>LSEG Messenger, AI-powered financial search with natural language queries.</p>
+  <ol>
+    <li>Implement conversation CRUD (GLOBAL table for cross-region messaging)</li>
+    <li>Implement message CRUD (REGIONAL BY ROW, stored in sender's region)</li>
+    <li>Implement WebSocket messenger handler for real-time delivery</li>
+    <li>Implement AI search endpoint with structured financial query parsing</li>
+    <li>Implement news search with instrument tagging and sentiment filtering</li>
+    <li>Test: send cross-region message → verify delivery via WebSocket</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 9</span> — Frontend (React Terminal UI)</h4>
+  <p>Multi-panel trading workspace with real-time data, charts, and all workspace features.</p>
+  <ol>
+    <li>Bootstrap React app with Vite + TypeScript</li>
+    <li>Build API client layer with JWT interceptor and WebSocket hooks</li>
+    <li>Build auth flow: register, login, SAML SSO redirect</li>
+    <li>Terminal layout: multi-panel workspace (watchlist, chart, news, messenger)</li>
+    <li>Market data page: real-time prices, order book, charts with TradingView</li>
+    <li>Data Platform page: fundamentals, estimates, ESG, StarMine analytics</li>
+    <li>Portfolio page: holdings, P&amp;L, asset allocation</li>
+    <li>Content Kiosk: app catalog, installation, sandboxed iframe rendering</li>
+    <li>Admin dashboard: entitlement management, audit logs, SAML config, usage stats</li>
+    <li>Test full flow at <code>http://localhost</code> (through Nginx)</li>
+  </ol>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════════
+     9. KEY ARCHITECTURE DECISIONS
+     ═══════════════════════════════════════════════════════════════════════════ -->
+
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+
+<div class="table-wrap decision-table">
+<table>
+  <thead>
+    <tr><th>Decision</th><th>Choice</th><th>Rationale</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Primary database</td><td>CockroachDB</td><td>Multi-region distributed SQL with per-row locality, serializable transactions, and built-in survival goals. 400K users across 3 regions need local-latency reads for entitlement checks (every request). PostgreSQL async replication has eventual consistency — revoked entitlements could still grant access. CockroachDB's REGIONAL BY ROW pins data to regions for fast local reads while GLOBAL tables replicate metadata everywhere. Tradeoff: ~200ms cross-region write latency, operational complexity.</td></tr>
+    <tr><td>Entitlement storage</td><td>REGIONAL BY ROW</td><td>Entitlements are checked on every request (millions/day). GLOBAL tables have fast reads but slow writes. Entitlements change frequently (admin grants/revokes throughout the day). REGIONAL BY ROW gives both fast local reads AND fast local writes for entitlements within the user's region. Cross-region grants (AMERS admin → EMEA user) write to target region (~200ms). Tradeoff: cross-region entitlement queries require a hop.</td></tr>
+    <tr><td>Instrument metadata</td><td>GLOBAL tables</td><td>3M+ instruments, every region needs fast reads for price display, search, and entitlement matching. GLOBAL tables replicate to all regions with zero read latency. Writes are rare (new IPO, delist, &lt; 100/day) so ~200ms write latency is acceptable. Tradeoff: storage duplication across regions, but metadata is small (~1 KB per instrument).</td></tr>
+    <tr><td>Entitlement caching</td><td>Redis (60s TTL)</td><td>Even CockroachDB REGIONAL BY ROW local reads are ~5-10ms. At 1M entitlement checks/min, reducing to &lt; 1ms (Redis) saves significant database load. Redis TTL of 60 seconds is tolerable because entitlement changes are rare. Admin-initiated revocations also trigger immediate Redis pub/sub invalidation, so actual propagation is &lt; 1 second. Tradeoff: 60-second eventual consistency for organic TTL expiry, but revocations are immediate via invalidation.</td></tr>
+    <tr><td>Market data transport</td><td>Kafka geo-replicated</td><td>Exchanges are in specific locations (NYSE in US, LSE in London). Kafka MirrorMaker 2 distributes market data to all regions from the nearest exchange feed point. Without it, APAC traders accessing NYSE data would have cross-region latency on every tick. Tradeoff: adds Kafka cluster per region and ~50ms replication lag, but sub-second is acceptable for market data.</td></tr>
+    <tr><td>Router</td><td>chi</td><td>Lightweight, idiomatic, stdlib-compatible, great middleware support.</td></tr>
+    <tr><td>DB driver</td><td>pgx + crdbpgx</td><td>pgx: best Go PostgreSQL driver. crdbpgx: CockroachDB-specific retry wrapper for serializable transaction retries.</td></tr>
+    <tr><td>WebSocket</td><td>gorilla/websocket</td><td>De facto standard, production-proven, supports concurrent read/write.</td></tr>
+    <tr><td>Auth</td><td>JWT + SAML 2.0</td><td>JWT for stateless API auth. SAML 2.0 for enterprise SSO (financial firms require it).</td></tr>
+    <tr><td>Structure</td><td>Hexagonal</td><td>Domain decoupled from infrastructure. Ports/adapters pattern allows swapping CockroachDB for PostgreSQL in tests.</td></tr>
+  </tbody>
+</table>
+</div>
