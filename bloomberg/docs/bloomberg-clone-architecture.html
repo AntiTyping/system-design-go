@@ -1,0 +1,2003 @@
+<meta charset="utf-8">
+<title>Bloomberg Terminal Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap');
+
+:root {
+  --bg: #fafaf9;
+  --bg-raised: #ffffff;
+  --bg-code: #1c1917;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-code: #e7e5e4;
+  --accent: #0284c7;
+  --accent-soft: #e0f2fe;
+  --border: #d6d3d1;
+  --border-light: #e7e5e4;
+  --tag-bg: #f5f5f4;
+  --tag-fg: #44403c;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09;
+    --bg-raised: #1c1917;
+    --bg-code: #0c0a09;
+    --fg: #e7e5e4;
+    --fg-muted: #a8a29e;
+    --fg-code: #d6d3d1;
+    --accent: #38bdf8;
+    --accent-soft: #0c4a6e;
+    --border: #292524;
+    --border-light: #1c1917;
+    --tag-bg: #1c1917;
+    --tag-fg: #a8a29e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09;
+  --bg-raised: #1c1917;
+  --bg-code: #0c0a09;
+  --fg: #e7e5e4;
+  --fg-muted: #a8a29e;
+  --fg-code: #d6d3d1;
+  --accent: #38bdf8;
+  --accent-soft: #0c4a6e;
+  --border: #292524;
+  --border-light: #1c1917;
+  --tag-bg: #1c1917;
+  --tag-fg: #a8a29e;
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  padding-inline: 24px;
+  max-width: 920px;
+  margin: 0 auto;
+  line-height: 1.65;
+  font-size: 15px;
+}
+
+h1, h2, h3, h4 {
+  font-family: 'Fraunces', Georgia, serif;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+h1 { font-size: 2.2rem; font-weight: 700; margin: 2rem 0 0.5rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.5rem; font-weight: 600; margin: 2.8rem 0 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--accent); }
+h3 { font-size: 1.15rem; font-weight: 600; margin: 2rem 0 0.75rem; color: var(--accent); }
+h4 { font-size: 1rem; font-weight: 600; margin: 1.5rem 0 0.5rem; }
+
+p { margin: 0.75rem 0; }
+
+.subtitle { color: var(--fg-muted); font-size: 1.05rem; margin-bottom: 2rem; }
+
+.tech-stack { display: flex; flex-wrap: wrap; gap: 8px; margin: 1rem 0 2rem; }
+
+.tag {
+  display: inline-block; padding: 4px 12px; border-radius: 20px;
+  font-size: 0.82rem; font-weight: 500; background: var(--tag-bg);
+  color: var(--tag-fg); border: 1px solid var(--border-light);
+}
+.tag.primary { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+pre {
+  background: var(--bg-code); color: var(--fg-code);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.82rem;
+  line-height: 1.6; padding: 20px; border-radius: 8px; overflow-x: auto;
+  margin: 1rem 0; border: 1px solid var(--border);
+}
+
+code { font-family: 'JetBrains Mono', 'Fira Code', monospace; font-size: 0.88em; }
+:not(pre) > code { background: var(--tag-bg); padding: 2px 6px; border-radius: 4px; font-size: 0.85em; }
+
+.arch-diagram {
+  background: var(--bg-code); color: var(--fg-code);
+  font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+  line-height: 1.7; padding: 24px 20px; border-radius: 8px;
+  overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--border);
+  white-space: pre; text-align: center;
+}
+
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.9rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border-light); }
+th { font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-muted); background: var(--tag-bg); }
+tr:last-child td { border-bottom: none; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--border-light); border-radius: 8px; margin: 1rem 0; }
+.table-wrap table { margin: 0; }
+
+.section-nav {
+  position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg);
+  border-bottom: 1px solid var(--border-light); padding: 12px 0; margin: 0 -24px;
+  padding-inline: 24px; z-index: 10; overflow-x: auto; white-space: nowrap;
+  -webkit-overflow-scrolling: touch;
+}
+.section-nav a {
+  display: inline-block; color: var(--fg-muted); text-decoration: none;
+  font-size: 0.82rem; font-weight: 500; padding: 4px 10px; border-radius: 6px;
+  transition: color 0.15s, background 0.15s;
+}
+.section-nav a:hover, .section-nav a:focus-visible { color: var(--accent); background: var(--accent-soft); }
+
+.phase-card {
+  background: var(--bg-raised); border: 1px solid var(--border-light);
+  border-radius: 10px; padding: 20px 24px; margin: 1rem 0;
+}
+.phase-card h4 { margin: 0 0 0.5rem; font-family: 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 0.95rem; }
+.phase-card .phase-num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 700; }
+.phase-card p { color: var(--fg-muted); font-size: 0.9rem; margin: 0 0 0.75rem; }
+.phase-card ol { margin: 0; padding-left: 1.3rem; font-size: 0.88rem; color: var(--fg); }
+.phase-card li { margin: 0.3rem 0; }
+
+.endpoint-group { margin: 1rem 0; }
+.endpoint-group h4 { font-family: 'Inter', system-ui, sans-serif; font-weight: 600; font-size: 0.9rem; margin: 1.2rem 0 0.5rem; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.endpoint { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; font-size: 0.88rem; flex-wrap: wrap; }
+.method { font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.78rem; padding: 2px 8px; border-radius: 4px; min-width: 56px; text-align: center; flex-shrink: 0; }
+.method.get { background: #dcfce7; color: #166534; }
+.method.post { background: #dbeafe; color: #1e40af; }
+.method.put { background: #fef9c3; color: #854d0e; }
+.method.delete { background: #fee2e2; color: #991b1b; }
+.method.ws { background: #f3e8ff; color: #6b21a8; }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .method.get { background: #052e16; color: #86efac; }
+  :root:not([data-theme="light"]) .method.post { background: #172554; color: #93c5fd; }
+  :root:not([data-theme="light"]) .method.put { background: #422006; color: #fde047; }
+  :root:not([data-theme="light"]) .method.delete { background: #450a0a; color: #fca5a5; }
+  :root:not([data-theme="light"]) .method.ws { background: #3b0764; color: #d8b4fe; }
+}
+:root[data-theme="dark"] .method.get { background: #052e16; color: #86efac; }
+:root[data-theme="dark"] .method.post { background: #172554; color: #93c5fd; }
+:root[data-theme="dark"] .method.put { background: #422006; color: #fde047; }
+:root[data-theme="dark"] .method.delete { background: #450a0a; color: #fca5a5; }
+:root[data-theme="dark"] .method.ws { background: #3b0764; color: #d8b4fe; }
+
+.endpoint-path { font-family: 'JetBrains Mono', monospace; font-size: 0.84rem; }
+.endpoint-desc { color: var(--fg-muted); font-size: 0.84rem; }
+
+.file-tree {
+  font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; line-height: 1.8;
+  background: var(--bg-code); color: var(--fg-code); padding: 20px; border-radius: 8px;
+  overflow-x: auto; border: 1px solid var(--border); margin: 1rem 0; white-space: pre;
+}
+.file-tree .dir { color: var(--accent); }
+.file-tree .comment { color: var(--fg-muted); }
+
+.decision-table th:first-child, .decision-table td:first-child { font-weight: 600; white-space: nowrap; }
+
+.toc { list-style: none; padding: 0; margin: 1rem 0; columns: 1; }
+.toc li { margin: 0.35rem 0; }
+.toc a { color: var(--fg); text-decoration: none; font-size: 0.92rem; display: inline-block; padding: 2px 0; border-bottom: 1px solid transparent; transition: color 0.15s, border-color 0.15s; }
+.toc a:hover, .toc a:focus-visible { color: var(--accent); border-bottom-color: var(--accent); }
+.toc .num { color: var(--accent); font-family: 'Fraunces', serif; font-weight: 600; margin-right: 6px; min-width: 2rem; display: inline-block; }
+
+.req-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 1.2rem 0; }
+.req-card { background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px; padding: 18px 20px; }
+.req-card h4 { margin: 0 0 0.6rem; font-family: 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 0.9rem; color: var(--accent); }
+.req-card ul { margin: 0; padding-left: 1.2rem; font-size: 0.88rem; line-height: 1.7; }
+.req-card li { margin: 0.2rem 0; }
+.req-card.full-width { grid-column: 1 / -1; }
+
+.user-story { display: grid; grid-template-columns: auto 1fr auto; gap: 0 12px; align-items: baseline; margin: 0.5rem 0; font-size: 0.9rem; }
+.user-story .actor { font-weight: 600; color: var(--accent); white-space: nowrap; }
+.user-story .action { color: var(--fg); }
+.user-story .auth-badge { font-size: 0.75rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.auth-badge.public { background: var(--tag-bg); color: var(--fg-muted); }
+.auth-badge.auth { background: var(--accent-soft); color: var(--accent); }
+
+.scale-table td:first-child { font-weight: 600; white-space: nowrap; }
+
+.entity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 1.2rem 0; }
+.entity-card { background: var(--bg-raised); border: 1px solid var(--border-light); border-radius: 10px; overflow: hidden; }
+.entity-card header { background: var(--accent-soft); border-bottom: 2px solid var(--accent); padding: 10px 16px; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.92rem; color: var(--accent); }
+.entity-card .fields { padding: 12px 16px; font-size: 0.84rem; line-height: 1.8; }
+.entity-card .field { display: flex; justify-content: space-between; gap: 8px; }
+.entity-card .field-name { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+.entity-card .field-name.pk { font-weight: 600; color: var(--accent); }
+.entity-card .field-name.fk { color: var(--fg-muted); font-style: italic; }
+.entity-card .field-type { color: var(--fg-muted); font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+.entity-card .divider { border-top: 1px dashed var(--border-light); margin: 6px 0; }
+.entity-card .constraint { font-size: 0.78rem; color: var(--fg-muted); padding: 0 16px 10px; font-style: italic; }
+
+@media (max-width: 600px) {
+  body { padding-inline: 16px; font-size: 14px; }
+  h1 { font-size: 1.7rem; }
+  h2 { font-size: 1.25rem; }
+  .toc { columns: 1; }
+  .section-nav { margin: 0 -16px; padding-inline: 16px; }
+  .phase-card { padding: 16px; }
+  .endpoint { flex-direction: column; gap: 2px; }
+  .req-grid { grid-template-columns: 1fr; }
+}
+</style>
+
+<h1>Bloomberg Terminal Clone</h1>
+<p class="subtitle">A real-time financial data and analytics platform &mdash; market data streaming, interactive charts, portfolio management, news feeds, price alerts, and trader messaging. Powered by Apache Druid for sub-second OLAP queries on streaming tick data.</p>
+
+<div class="tech-stack">
+  <span class="tag primary">Apache Druid</span>
+  <span class="tag primary">Kafka</span>
+  <span class="tag">React</span>
+  <span class="tag">Go</span>
+  <span class="tag">PostgreSQL</span>
+  <span class="tag">Redis</span>
+  <span class="tag">WebSocket</span>
+  <span class="tag">Nginx</span>
+  <span class="tag">JWT</span>
+  <span class="tag">Docker</span>
+</div>
+
+<nav class="section-nav" aria-label="Table of contents">
+  <a href="#requirements">Requirements</a>
+  <a href="#entities">Entities</a>
+  <a href="#api">API</a>
+  <a href="#hld">High-Level Design</a>
+  <a href="#deep-dives">Deep Dives</a>
+  <a href="#nfr-deep-dives">NFR Deep Dives</a>
+  <a href="#docker">Docker</a>
+  <a href="#phases">Phases</a>
+  <a href="#decisions">Decisions</a>
+</nav>
+
+<ul class="toc">
+  <li><a href="#requirements"><span class="num">1.</span> Functional &amp; Non-Functional Requirements</a></li>
+  <li><a href="#entities"><span class="num">2.</span> Core Entities</a></li>
+  <li><a href="#api"><span class="num">3.</span> API Design</a></li>
+  <li><a href="#hld"><span class="num">4.</span> High-Level Design</a></li>
+  <li><a href="#deep-dives"><span class="num">5.</span> FR Deep Dives</a></li>
+  <li><a href="#nfr-deep-dives"><span class="num">6.</span> Non-Functional Requirement Deep Dives</a></li>
+  <li><a href="#docker"><span class="num">7.</span> Docker Compose &mdash; Local Dev Environment</a></li>
+  <li><a href="#phases"><span class="num">8.</span> Implementation Phases</a></li>
+  <li><a href="#decisions"><span class="num">9.</span> Key Architecture Decisions</a></li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="requirements">1. Functional &amp; Non-Functional Requirements</h2>
+<!-- ============================================================ -->
+
+<h3>User Stories</h3>
+
+<div class="user-story">
+  <span class="actor">visitor</span>
+  <span class="action">I can register an account and select a data plan (delayed 15-min or real-time).</span>
+  <span class="auth-badge public">Public</span>
+</div>
+<div class="user-story">
+  <span class="actor">trader</span>
+  <span class="action">I can view real-time streaming prices for stocks, forex, crypto, and commodities.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">trader</span>
+  <span class="action">I can view interactive candlestick/OHLCV charts with configurable timeframes (1m, 5m, 15m, 1h, 4h, 1d, 1w).</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">trader</span>
+  <span class="action">I can overlay technical indicators (SMA, EMA, RSI, MACD, Bollinger Bands) on charts.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">trader</span>
+  <span class="action">I can create and manage watchlists with real-time price updates, change %, and volume.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">trader</span>
+  <span class="action">I can set price alerts (above/below threshold, % change, volume spike) with notifications.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">trader</span>
+  <span class="action">I can view the order book (bid/ask depth) for any instrument in real time.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">analyst</span>
+  <span class="action">I can manage portfolios: add/remove holdings, view real-time P&amp;L, and asset allocation.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">analyst</span>
+  <span class="action">I can screen instruments by fundamentals (P/E, market cap) and technicals (52-week high/low).</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">analyst</span>
+  <span class="action">I can view market heatmaps showing sector performance weighted by market capitalization.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">analyst</span>
+  <span class="action">I can compare multiple instruments on the same chart with normalized scales.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">trader</span>
+  <span class="action">I can read real-time financial news tagged to ticker symbols in my watchlists.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">trader</span>
+  <span class="action">I can send and receive real-time messages to other users (IB Chat).</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+<div class="user-story">
+  <span class="actor">admin</span>
+  <span class="action">I can manage data feed connections, user subscriptions, and instrument metadata.</span>
+  <span class="auth-badge auth">Auth</span>
+</div>
+
+<h3>Functional Requirement Groups</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Market Data &amp; Streaming</h4>
+    <ul>
+      <li>Real-time tick data ingestion from exchange feeds via Kafka</li>
+      <li>Sub-second queryable analytics via Apache Druid with rollup</li>
+      <li>Latest price cache in Redis with &lt; 1ms reads</li>
+      <li>WebSocket streaming of price updates to terminals</li>
+      <li>Order book depth snapshots with bid/ask levels</li>
+      <li>Market movers: top gainers, losers, volume leaders</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Charts &amp; Analytics</h4>
+    <ul>
+      <li>Candlestick OHLCV charts with multi-timeframe granularity</li>
+      <li>Technical indicators: SMA, EMA, RSI, MACD, Bollinger Bands</li>
+      <li>VWAP (Volume Weighted Average Price) calculation</li>
+      <li>Multi-instrument comparison charts with normalized axes</li>
+      <li>Sector performance heatmaps weighted by market cap</li>
+      <li>Instrument screening by fundamental and technical filters</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Portfolio &amp; Watchlists</h4>
+    <ul>
+      <li>Multiple portfolios with holdings and cost basis tracking</li>
+      <li>Real-time mark-to-market P&amp;L using latest Redis prices</li>
+      <li>Asset allocation breakdown by sector, type, and currency</li>
+      <li>Historical portfolio performance charts via Druid EOD data</li>
+      <li>Custom watchlists with real-time price streaming</li>
+      <li>Price alerts with configurable thresholds and notifications</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>News &amp; Messaging</h4>
+    <ul>
+      <li>Real-time financial news feed with ticker entity tagging</li>
+      <li>News filtered by watchlist symbols and sectors</li>
+      <li>Sentiment scoring (positive/neutral/negative) per article</li>
+      <li>IB Chat: real-time messaging between traders and analysts</li>
+      <li>Conversation threads with read receipts</li>
+      <li>Message search across conversation history</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Non-Functional Requirements</h3>
+
+<div class="req-grid">
+  <div class="req-card">
+    <h4>Performance</h4>
+    <ul>
+      <li>Chart query &lt; 200ms (1 day of minute bars from Druid)</li>
+      <li>Chart query &lt; 500ms (1 year of daily bars from Druid)</li>
+      <li>Latest quote lookup &lt; 5ms (Redis hash)</li>
+      <li>WebSocket price push latency &lt; 50ms end-to-end</li>
+      <li>Portfolio P&amp;L computation &lt; 100ms</li>
+      <li>Market movers query &lt; 100ms (Druid TopN)</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Rate Limiting</h4>
+    <ul>
+      <li>WebSocket subscriptions: 100 symbols/terminal (free), 500 (pro), unlimited (enterprise)</li>
+      <li>Chart API: 60 requests/minute per user</li>
+      <li>General API: 300 requests/minute per user</li>
+      <li>Feed handler: throttle to exchange API rate limits</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Scalability</h4>
+    <ul>
+      <li>Druid scales ingestion (MiddleManagers) and query (Historicals) independently</li>
+      <li>Kafka partitions per symbol for parallel feed ingestion</li>
+      <li>Redis Cluster for price distribution across WebSocket servers</li>
+      <li>Horizontal WebSocket server scaling behind Nginx</li>
+    </ul>
+  </div>
+  <div class="req-card">
+    <h4>Reliability &amp; Data Integrity</h4>
+    <ul>
+      <li>Kafka retains raw ticks for 7 days for replay on failure</li>
+      <li>Druid deep storage persists segments with replication</li>
+      <li>Coordinator reassigns segments when Historical nodes fail</li>
+      <li>Redis Sentinel for price cache high availability</li>
+      <li>PostgreSQL WAL replication for portfolio data durability</li>
+    </ul>
+  </div>
+</div>
+
+<h3>Capacity Estimates</h3>
+
+<div class="table-wrap">
+  <table class="scale-table">
+    <thead><tr><th>Metric</th><th>Estimate</th></tr></thead>
+    <tbody>
+      <tr><td>Concurrent terminals</td><td>~10,000</td></tr>
+      <tr><td>Instruments tracked</td><td>~50,000 (stocks, forex, crypto, commodities)</td></tr>
+      <tr><td>Peak tick rate (all instruments)</td><td>~500,000 ticks/second</td></tr>
+      <tr><td>Tick rate after Druid rollup (1-min OHLCV)</td><td>~50,000 rows/minute (600x reduction)</td></tr>
+      <tr><td>WebSocket updates per terminal</td><td>~100 price updates/second (throttled)</td></tr>
+      <tr><td>Chart query latency (1-day minute data)</td><td>&lt; 200ms</td></tr>
+      <tr><td>Chart query latency (1-year daily data)</td><td>&lt; 500ms</td></tr>
+      <tr><td>Raw tick storage per month</td><td>~5 TB (before compression)</td></tr>
+      <tr><td>Druid storage per month (with rollup + compression)</td><td>~500 GB</td></tr>
+      <tr><td>Active portfolios</td><td>~50,000</td></tr>
+      <tr><td>Active price alerts</td><td>~200,000</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="entities">2. Core Entities</h2>
+<!-- ============================================================ -->
+
+<div class="entity-grid">
+
+  <div class="entity-card">
+    <header>User</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">email</span><span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">password_hash</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">role</span><span class="field-type">ENUM(trader,analyst,admin)</span></div>
+      <div class="field"><span class="field-name">plan</span><span class="field-type">ENUM(free_delayed,pro_realtime,enterprise)</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL &mdash; unique(email), bcrypt hash</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Instrument</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">symbol</span><span class="field-type">VARCHAR UNIQUE</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">type</span><span class="field-type">ENUM(stock,forex,crypto,commodity,bond,index)</span></div>
+      <div class="field"><span class="field-name">exchange</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">currency</span><span class="field-type">VARCHAR(3)</span></div>
+      <div class="field"><span class="field-name">sector</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">market_cap</span><span class="field-type">NUMERIC</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">metadata</span><span class="field-type">JSONB</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL &mdash; metadata holds lot_size, tick_size, trading_hours</div>
+  </div>
+
+  <div class="entity-card">
+    <header>MarketTick (Druid Datasource)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">__time</span><span class="field-type">TIMESTAMP</span></div>
+      <div class="field"><span class="field-name">symbol</span><span class="field-type">DIMENSION</span></div>
+      <div class="field"><span class="field-name">exchange</span><span class="field-type">DIMENSION</span></div>
+      <div class="field"><span class="field-name">trade_type</span><span class="field-type">DIMENSION</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">open_price</span><span class="field-type">DOUBLE (first)</span></div>
+      <div class="field"><span class="field-name">high_price</span><span class="field-type">DOUBLE (max)</span></div>
+      <div class="field"><span class="field-name">low_price</span><span class="field-type">DOUBLE (min)</span></div>
+      <div class="field"><span class="field-name">close_price</span><span class="field-type">DOUBLE (last)</span></div>
+      <div class="field"><span class="field-name">total_volume</span><span class="field-type">DOUBLE (sum)</span></div>
+      <div class="field"><span class="field-name">trade_count</span><span class="field-type">LONG (count)</span></div>
+    </div>
+    <div class="constraint">Apache Druid &mdash; Kafka Supervisor, 1-min rollup, hourly segments</div>
+  </div>
+
+  <div class="entity-card">
+    <header>OHLCV (Druid Rollup)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">__time</span><span class="field-type">TIMESTAMP</span></div>
+      <div class="field"><span class="field-name">symbol</span><span class="field-type">DIMENSION</span></div>
+      <div class="field"><span class="field-name">sector</span><span class="field-type">DIMENSION</span></div>
+      <div class="divider"></div>
+      <div class="field"><span class="field-name">open</span><span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">high</span><span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">low</span><span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">close</span><span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">volume</span><span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">vwap</span><span class="field-type">DOUBLE</span></div>
+      <div class="field"><span class="field-name">trade_count</span><span class="field-type">LONG</span></div>
+    </div>
+    <div class="constraint">Apache Druid &mdash; multi-granularity: hourly (2yr), daily (10yr)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>LatestQuote (Redis Hash)</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">symbol</span><span class="field-type">KEY latest:{symbol}</span></div>
+      <div class="field"><span class="field-name">price</span><span class="field-type">FLOAT</span></div>
+      <div class="field"><span class="field-name">bid</span><span class="field-type">FLOAT</span></div>
+      <div class="field"><span class="field-name">ask</span><span class="field-type">FLOAT</span></div>
+      <div class="field"><span class="field-name">volume</span><span class="field-type">FLOAT</span></div>
+      <div class="field"><span class="field-name">change</span><span class="field-type">FLOAT</span></div>
+      <div class="field"><span class="field-name">change_pct</span><span class="field-type">FLOAT</span></div>
+      <div class="field"><span class="field-name">high_24h</span><span class="field-type">FLOAT</span></div>
+      <div class="field"><span class="field-name">low_24h</span><span class="field-type">FLOAT</span></div>
+      <div class="field"><span class="field-name">timestamp</span><span class="field-type">UNIX_MS</span></div>
+    </div>
+    <div class="constraint">Redis &mdash; HSET on every tick, &lt; 1ms reads via HGETALL</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Portfolio</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK &rarr; User</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">description</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">updated_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL &mdash; index on user_id</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Holding</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">portfolio_id</span><span class="field-type">UUID FK &rarr; Portfolio</span></div>
+      <div class="field"><span class="field-name fk">instrument_id</span><span class="field-type">UUID FK &rarr; Instrument</span></div>
+      <div class="field"><span class="field-name">quantity</span><span class="field-type">NUMERIC(18,8)</span></div>
+      <div class="field"><span class="field-name">avg_cost_basis</span><span class="field-type">NUMERIC(18,8)</span></div>
+      <div class="field"><span class="field-name">acquired_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL &mdash; unique(portfolio_id, instrument_id)</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Watchlist</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK &rarr; User</span></div>
+      <div class="field"><span class="field-name">name</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">instrument_ids</span><span class="field-type">UUID[]</span></div>
+      <div class="field"><span class="field-name">sort_order</span><span class="field-type">INT</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL &mdash; ordered array of instrument references</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Alert</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">user_id</span><span class="field-type">UUID FK &rarr; User</span></div>
+      <div class="field"><span class="field-name fk">instrument_id</span><span class="field-type">UUID FK &rarr; Instrument</span></div>
+      <div class="field"><span class="field-name">type</span><span class="field-type">ENUM(price_above,price_below,pct_change,volume_spike)</span></div>
+      <div class="field"><span class="field-name">threshold</span><span class="field-type">NUMERIC</span></div>
+      <div class="field"><span class="field-name">is_active</span><span class="field-type">BOOLEAN</span></div>
+      <div class="field"><span class="field-name">last_triggered_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL + Redis &mdash; alerts cached by symbol for fast evaluation</div>
+  </div>
+
+  <div class="entity-card">
+    <header>NewsArticle</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">title</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">body</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">source</span><span class="field-type">VARCHAR</span></div>
+      <div class="field"><span class="field-name">published_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">symbols</span><span class="field-type">TEXT[]</span></div>
+      <div class="field"><span class="field-name">sentiment</span><span class="field-type">ENUM(positive,neutral,negative)</span></div>
+      <div class="field"><span class="field-name">url</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL &mdash; GIN index on symbols for ticker-based lookup</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Conversation</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name">participant_ids</span><span class="field-type">UUID[]</span></div>
+      <div class="field"><span class="field-name">last_message_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL &mdash; GIN index on participant_ids</div>
+  </div>
+
+  <div class="entity-card">
+    <header>Message</header>
+    <div class="fields">
+      <div class="field"><span class="field-name pk">id</span><span class="field-type">UUID PK</span></div>
+      <div class="field"><span class="field-name fk">conversation_id</span><span class="field-type">UUID FK &rarr; Conversation</span></div>
+      <div class="field"><span class="field-name fk">sender_id</span><span class="field-type">UUID FK &rarr; User</span></div>
+      <div class="field"><span class="field-name">body</span><span class="field-type">TEXT</span></div>
+      <div class="field"><span class="field-name">read_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+      <div class="field"><span class="field-name">created_at</span><span class="field-type">TIMESTAMPTZ</span></div>
+    </div>
+    <div class="constraint">PostgreSQL &mdash; index on (conversation_id, created_at DESC)</div>
+  </div>
+
+</div>
+
+<h3>Entity Relationship Summary</h3>
+<p>The system uses a <strong>dual-store architecture</strong>: PostgreSQL stores relational entities (users, portfolios, watchlists, alerts, news, messages) while Apache Druid stores time-series market data (ticks, OHLCV bars) optimized for analytical queries. Redis serves as the real-time bridge &mdash; holding the latest quote for every instrument as a hash, updated on every tick, enabling &lt; 1ms lookups for portfolio P&amp;L and watchlist display.</p>
+
+<!-- ============================================================ -->
+<h2 id="api">3. API Design</h2>
+<!-- ============================================================ -->
+
+<div class="endpoint-group">
+  <h4>Authentication</h4>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/auth/register</span><span class="endpoint-desc">Create account with email and plan selection</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/auth/login</span><span class="endpoint-desc">Authenticate and receive JWT access token</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/auth/refresh</span><span class="endpoint-desc">Refresh expired JWT token</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Instruments</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/instruments?q=&type=&sector=&cursor=</span><span class="endpoint-desc">Search instruments by name, symbol, type, sector</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/instruments/:symbol</span><span class="endpoint-desc">Get instrument details and fundamentals</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/instruments/:symbol/fundamentals</span><span class="endpoint-desc">P/E, EPS, dividend yield, 52-week range</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Market Data</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/quotes/:symbol</span><span class="endpoint-desc">Latest quote from Redis (price, bid, ask, change)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/quotes/batch?symbols=AAPL,GOOGL,TSLA</span><span class="endpoint-desc">Batch latest quotes (up to 50 symbols)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/charts/:symbol?from=&to=&granularity=</span><span class="endpoint-desc">Historical OHLCV data from Druid (1m|5m|15m|1h|4h|1d|1w)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/charts/:symbol/indicators?type=sma&period=20</span><span class="endpoint-desc">Technical indicator values computed from Druid OHLCV</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/charts/compare?symbols=AAPL,GOOGL&from=&to=</span><span class="endpoint-desc">Multi-instrument comparison data (normalized %)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/orderbook/:symbol</span><span class="endpoint-desc">Current order book depth (top 20 bid/ask levels)</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/market/movers?type=gainers|losers|volume</span><span class="endpoint-desc">Top movers from Druid TopN query</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/market/heatmap?sector=</span><span class="endpoint-desc">Sector heatmap data weighted by market cap</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/screener?min_pe=&max_pe=&min_mcap=&sector=</span><span class="endpoint-desc">Instrument screener with filter criteria</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Portfolios</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/portfolios</span><span class="endpoint-desc">List user&rsquo;s portfolios with summary P&amp;L</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/portfolios</span><span class="endpoint-desc">Create a new portfolio</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/portfolios/:id</span><span class="endpoint-desc">Get portfolio with holdings and real-time P&amp;L</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/portfolios/:id/holdings</span><span class="endpoint-desc">Add a holding (instrument, quantity, cost basis)</span></div>
+  <div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/portfolios/:id/holdings/:hid</span><span class="endpoint-desc">Update holding quantity or cost basis</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/portfolios/:id/holdings/:hid</span><span class="endpoint-desc">Remove a holding</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/portfolios/:id/allocation</span><span class="endpoint-desc">Asset allocation by sector and instrument type</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/portfolios/:id/performance?from=&to=</span><span class="endpoint-desc">Historical portfolio value curve (Druid EOD prices)</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>Watchlists &amp; Alerts</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/watchlists</span><span class="endpoint-desc">List user&rsquo;s watchlists</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/watchlists</span><span class="endpoint-desc">Create watchlist with instrument symbols</span></div>
+  <div class="endpoint"><span class="method put">PUT</span><span class="endpoint-path">/api/watchlists/:id</span><span class="endpoint-desc">Update watchlist (add/remove symbols, reorder)</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/watchlists/:id</span><span class="endpoint-desc">Delete a watchlist</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/alerts</span><span class="endpoint-desc">List user&rsquo;s active alerts</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/alerts</span><span class="endpoint-desc">Create a price/volume alert</span></div>
+  <div class="endpoint"><span class="method delete">DELETE</span><span class="endpoint-path">/api/alerts/:id</span><span class="endpoint-desc">Delete an alert</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/alerts/history</span><span class="endpoint-desc">List triggered alert history</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>News &amp; Messages</h4>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/news?symbol=&sector=&cursor=</span><span class="endpoint-desc">News feed filtered by ticker or sector</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/news/latest</span><span class="endpoint-desc">Latest financial news headlines</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/conversations</span><span class="endpoint-desc">List user&rsquo;s conversations (IB Chat)</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/conversations</span><span class="endpoint-desc">Start a new conversation with another user</span></div>
+  <div class="endpoint"><span class="method get">GET</span><span class="endpoint-path">/api/conversations/:id/messages?cursor=</span><span class="endpoint-desc">Get messages in a conversation</span></div>
+  <div class="endpoint"><span class="method post">POST</span><span class="endpoint-path">/api/conversations/:id/messages</span><span class="endpoint-desc">Send a message</span></div>
+</div>
+
+<div class="endpoint-group">
+  <h4>WebSocket</h4>
+  <div class="endpoint"><span class="method ws">WS</span><span class="endpoint-path">/ws/market</span><span class="endpoint-desc">Subscribe to real-time price updates for symbols</span></div>
+  <div class="endpoint"><span class="method ws">WS</span><span class="endpoint-path">/ws/chat</span><span class="endpoint-desc">Real-time messaging (send/receive)</span></div>
+  <div class="endpoint"><span class="method ws">WS</span><span class="endpoint-path">/ws/alerts</span><span class="endpoint-desc">Real-time alert trigger notifications</span></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="hld">4. High-Level Design</h2>
+<!-- ============================================================ -->
+
+<h3>System Architecture</h3>
+
+<svg viewBox="0 0 820 540" style="width:100%;max-width:820px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { fill: var(--fg); font-family: 'Inter', sans-serif; font-size: 11px; text-anchor: middle; }
+    .label-sm { fill: var(--fg-muted); font-family: 'Inter', sans-serif; font-size: 9px; text-anchor: middle; }
+    .label-accent { fill: var(--accent); font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#aha); }
+    .tier { fill: var(--fg-muted); font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; }
+  </style>
+  <defs>
+    <marker id="ah" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="aha" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <text x="30" y="30" class="tier">Data Feeds</text>
+  <rect x="20" y="40" width="130" height="40" class="box"/>
+  <text x="85" y="64" class="label">Exchange APIs</text>
+  <rect x="170" y="40" width="130" height="40" class="box"/>
+  <text x="235" y="64" class="label">News Providers</text>
+
+  <text x="30" y="110" class="tier">Ingestion</text>
+  <rect x="20" y="120" width="130" height="40" class="box"/>
+  <text x="85" y="144" class="label">Feed Handler (Go)</text>
+  <line x1="85" y1="80" x2="85" y2="120" class="arrow"/>
+
+  <rect x="230" y="120" width="180" height="40" class="box-accent"/>
+  <text x="320" y="137" class="label-accent">Kafka</text>
+  <text x="320" y="150" class="label-sm">market.ticks | orderbook | news</text>
+  <line x1="150" y1="140" x2="230" y2="140" class="arrow-accent"/>
+
+  <text x="30" y="195" class="tier">Analytics</text>
+  <rect x="170" y="210" width="260" height="80" class="box-accent"/>
+  <text x="300" y="232" class="label-accent">Apache Druid Cluster</text>
+  <text x="300" y="248" class="label-sm">Kafka Supervisor &rarr; Real-time Segments</text>
+  <text x="300" y="262" class="label-sm">Historical Nodes &rarr; Deep Storage</text>
+  <text x="300" y="276" class="label-sm">Broker &rarr; Query Routing &amp; Merge</text>
+  <line x1="320" y1="160" x2="300" y2="210" class="arrow-accent"/>
+
+  <text x="530" y="195" class="tier">Cache</text>
+  <rect x="500" y="210" width="150" height="50" class="box-accent"/>
+  <text x="575" y="233" class="label-accent">Redis</text>
+  <text x="575" y="248" class="label-sm">latest:{symbol} hash + pub/sub</text>
+  <line x1="410" y1="140" x2="575" y2="210" class="arrow"/>
+
+  <text x="30" y="325" class="tier">Application</text>
+  <rect x="20" y="335" width="200" height="50" class="box"/>
+  <text x="120" y="355" class="label">Go API Server</text>
+  <text x="120" y="370" class="label-sm">REST + WebSocket + JWT</text>
+  <line x1="300" y1="290" x2="120" y2="335" class="arrow"/>
+  <line x1="575" y1="260" x2="120" y2="335" class="arrow"/>
+
+  <rect x="260" y="335" width="200" height="50" class="box"/>
+  <text x="360" y="355" class="label">Alert Evaluator (Go)</text>
+  <text x="360" y="370" class="label-sm">Redis pub/sub &rarr; threshold check</text>
+  <line x1="575" y1="260" x2="360" y2="335" class="arrow"/>
+
+  <rect x="500" y="335" width="150" height="50" class="box"/>
+  <text x="575" y="355" class="label">PostgreSQL</text>
+  <text x="575" y="370" class="label-sm">users, portfolios, alerts, news</text>
+  <line x1="220" y1="360" x2="500" y2="360" class="arrow"/>
+
+  <text x="30" y="420" class="tier">Edge</text>
+  <rect x="20" y="430" width="130" height="40" class="box"/>
+  <text x="85" y="454" class="label">Nginx</text>
+  <line x1="85" y1="385" x2="85" y2="430" class="arrow"/>
+
+  <text x="30" y="500" class="tier">Clients</text>
+  <rect x="20" y="490" width="200" height="40" class="box"/>
+  <text x="120" y="510" class="label">React Terminal (WebSocket + REST)</text>
+  <text x="120" y="524" class="label-sm">Charts | Watchlist | Portfolio | Chat</text>
+  <line x1="85" y1="470" x2="85" y2="490" class="arrow"/>
+
+  <rect x="690" y="210" width="110" height="50" class="box"/>
+  <text x="745" y="233" class="label">Price Updater</text>
+  <text x="745" y="248" class="label-sm">Kafka &rarr; Redis</text>
+  <line x1="410" y1="150" x2="745" y2="210" class="arrow"/>
+  <line x1="650" y1="235" x2="690" y2="235" class="arrow"/>
+</svg>
+
+<h3>Data Flow Summary</h3>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Flow</th><th>Path</th><th>Latency</th></tr></thead>
+    <tbody>
+      <tr><td>Tick to Druid</td><td>Exchange &rarr; Feed Handler &rarr; Kafka &rarr; Druid Kafka Supervisor</td><td>1&ndash;5 seconds</td></tr>
+      <tr><td>Tick to Terminal</td><td>Exchange &rarr; Feed Handler &rarr; Kafka &rarr; Price Updater &rarr; Redis pub/sub &rarr; WebSocket</td><td>&lt; 50ms</td></tr>
+      <tr><td>Chart Query</td><td>Terminal &rarr; API &rarr; Druid Broker &rarr; Historical/RT nodes &rarr; merged result</td><td>&lt; 200ms</td></tr>
+      <tr><td>Latest Quote</td><td>Terminal &rarr; API &rarr; Redis HGETALL latest:{symbol}</td><td>&lt; 5ms</td></tr>
+      <tr><td>Portfolio P&amp;L</td><td>Terminal &rarr; API &rarr; PostgreSQL (holdings) + Redis (prices) &rarr; compute</td><td>&lt; 100ms</td></tr>
+      <tr><td>Alert Trigger</td><td>Redis pub/sub &rarr; Alert Evaluator &rarr; threshold match &rarr; WebSocket push</td><td>&lt; 50ms</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>4.1 Market Data &amp; Streaming &mdash; Component View</h3>
+
+<svg viewBox="0 0 780 280" style="width:100%;max-width:780px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { fill: var(--fg); font-family: 'Inter', sans-serif; font-size: 11px; text-anchor: middle; }
+    .label-sm { fill: var(--fg-muted); font-family: 'Inter', sans-serif; font-size: 9px; text-anchor: middle; }
+    .label-accent { fill: var(--accent); font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah2); }
+    .arrow-accent { stroke: var(--accent); stroke-width: 1.5; fill: none; marker-end: url(#aha2); }
+  </style>
+  <defs>
+    <marker id="ah2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+    <marker id="aha2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--accent)"/></marker>
+  </defs>
+
+  <rect x="10" y="30" width="120" height="40" class="box"/>
+  <text x="70" y="54" class="label">Exchange Feeds</text>
+
+  <rect x="180" y="30" width="120" height="40" class="box"/>
+  <text x="240" y="54" class="label">Feed Handler</text>
+  <line x1="130" y1="50" x2="180" y2="50" class="arrow"/>
+
+  <rect x="350" y="30" width="140" height="40" class="box-accent"/>
+  <text x="420" y="54" class="label-accent">Kafka market.ticks</text>
+  <line x1="300" y1="50" x2="350" y2="50" class="arrow-accent"/>
+
+  <rect x="350" y="110" width="140" height="50" class="box-accent"/>
+  <text x="420" y="130" class="label-accent">Druid</text>
+  <text x="420" y="148" class="label-sm">Kafka Supervisor &rarr; Rollup</text>
+  <line x1="420" y1="70" x2="420" y2="110" class="arrow-accent"/>
+
+  <rect x="560" y="30" width="100" height="40" class="box"/>
+  <text x="610" y="54" class="label">Price Updater</text>
+  <line x1="490" y1="50" x2="560" y2="50" class="arrow"/>
+
+  <rect x="560" y="110" width="100" height="40" class="box-accent"/>
+  <text x="610" y="128" class="label-accent">Redis</text>
+  <text x="610" y="142" class="label-sm">latest:{sym}</text>
+  <line x1="610" y1="70" x2="610" y2="110" class="arrow"/>
+
+  <rect x="560" y="190" width="100" height="40" class="box"/>
+  <text x="610" y="208" class="label">WebSocket</text>
+  <text x="610" y="222" class="label-sm">pub/sub push</text>
+  <line x1="610" y1="150" x2="610" y2="190" class="arrow"/>
+
+  <rect x="540" y="250" width="140" height="30" class="box"/>
+  <text x="610" y="269" class="label">Terminal (React)</text>
+  <line x1="610" y1="230" x2="610" y2="250" class="arrow"/>
+</svg>
+
+<h3>4.2 Charts &amp; Analytics &mdash; Component View</h3>
+
+<svg viewBox="0 0 700 200" style="width:100%;max-width:700px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { fill: var(--fg); font-family: 'Inter', sans-serif; font-size: 11px; text-anchor: middle; }
+    .label-sm { fill: var(--fg-muted); font-family: 'Inter', sans-serif; font-size: 9px; text-anchor: middle; }
+    .label-accent { fill: var(--accent); font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600; text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah3); }
+  </style>
+  <defs>
+    <marker id="ah3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+  </defs>
+
+  <rect x="10" y="40" width="130" height="40" class="box"/>
+  <text x="75" y="64" class="label">Terminal (React)</text>
+
+  <rect x="190" y="40" width="130" height="40" class="box"/>
+  <text x="255" y="58" class="label">Go API</text>
+  <text x="255" y="72" class="label-sm">GET /api/charts/:sym</text>
+  <line x1="140" y1="60" x2="190" y2="60" class="arrow"/>
+
+  <rect x="370" y="20" width="160" height="50" class="box-accent"/>
+  <text x="450" y="40" class="label-accent">Druid Broker</text>
+  <text x="450" y="56" class="label-sm">Route &rarr; Historical + RT nodes</text>
+  <line x1="320" y1="55" x2="370" y2="45" class="arrow"/>
+
+  <rect x="580" y="20" width="110" height="30" class="box"/>
+  <text x="635" y="39" class="label">Historical Node</text>
+  <line x1="530" y1="35" x2="580" y2="35" class="arrow"/>
+
+  <rect x="580" y="60" width="110" height="30" class="box"/>
+  <text x="635" y="79" class="label">RT MiddleMgr</text>
+  <line x1="530" y1="50" x2="580" y2="70" class="arrow"/>
+
+  <rect x="370" y="110" width="160" height="40" class="box"/>
+  <text x="450" y="128" class="label">Indicator Engine (Go)</text>
+  <text x="450" y="142" class="label-sm">SMA, EMA, RSI, MACD, BB</text>
+  <line x1="320" y1="65" x2="380" y2="110" class="arrow"/>
+
+  <rect x="370" y="170" width="100" height="30" class="box"/>
+  <text x="420" y="189" class="label">Redis Cache</text>
+  <text x="420" y="195" class="label-sm">1-min TTL</text>
+  <line x1="450" y1="150" x2="420" y2="170" class="arrow"/>
+</svg>
+
+<h3>4.3 Portfolio &amp; Watchlists &mdash; Component View</h3>
+
+<svg viewBox="0 0 650 180" style="width:100%;max-width:650px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { fill: var(--fg); font-family: 'Inter', sans-serif; font-size: 11px; text-anchor: middle; }
+    .label-sm { fill: var(--fg-muted); font-family: 'Inter', sans-serif; font-size: 9px; text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah4); }
+  </style>
+  <defs>
+    <marker id="ah4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+  </defs>
+
+  <rect x="10" y="60" width="120" height="40" class="box"/>
+  <text x="70" y="84" class="label">GET /portfolios/:id</text>
+
+  <rect x="180" y="20" width="130" height="40" class="box"/>
+  <text x="245" y="38" class="label">PostgreSQL</text>
+  <text x="245" y="52" class="label-sm">holdings + cost_basis</text>
+  <line x1="130" y1="72" x2="180" y2="45" class="arrow"/>
+
+  <rect x="180" y="90" width="130" height="40" class="box-accent"/>
+  <text x="245" y="108" class="label">Redis Batch HGETALL</text>
+  <text x="245" y="122" class="label-sm">latest:{sym} for each holding</text>
+  <line x1="130" y1="85" x2="180" y2="105" class="arrow"/>
+
+  <rect x="380" y="55" width="150" height="50" class="box"/>
+  <text x="455" y="75" class="label">P&amp;L Engine (Go)</text>
+  <text x="455" y="92" class="label-sm">unrealized = (price - cost) &times; qty</text>
+  <line x1="310" y1="45" x2="380" y2="70" class="arrow"/>
+  <line x1="310" y1="110" x2="380" y2="90" class="arrow"/>
+
+  <rect x="570" y="60" width="70" height="35" class="box"/>
+  <text x="605" y="81" class="label">Response</text>
+  <line x1="530" y1="80" x2="570" y2="80" class="arrow"/>
+</svg>
+
+<h3>4.4 News &amp; Messaging &mdash; Component View</h3>
+
+<svg viewBox="0 0 700 180" style="width:100%;max-width:700px;margin:1.5rem auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .box { fill: var(--bg-raised); stroke: var(--border); stroke-width: 1.5; rx: 8; }
+    .box-accent { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; rx: 8; }
+    .label { fill: var(--fg); font-family: 'Inter', sans-serif; font-size: 11px; text-anchor: middle; }
+    .label-sm { fill: var(--fg-muted); font-family: 'Inter', sans-serif; font-size: 9px; text-anchor: middle; }
+    .arrow { stroke: var(--fg-muted); stroke-width: 1.2; fill: none; marker-end: url(#ah5); }
+  </style>
+  <defs>
+    <marker id="ah5" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="var(--fg-muted)"/></marker>
+  </defs>
+
+  <rect x="10" y="30" width="110" height="40" class="box"/>
+  <text x="65" y="54" class="label">News Providers</text>
+
+  <rect x="170" y="30" width="140" height="40" class="box-accent"/>
+  <text x="240" y="54" class="label">Kafka market.news</text>
+  <line x1="120" y1="50" x2="170" y2="50" class="arrow"/>
+
+  <rect x="360" y="30" width="140" height="40" class="box"/>
+  <text x="430" y="48" class="label">News Ingester (Go)</text>
+  <text x="430" y="62" class="label-sm">entity tagging + sentiment</text>
+  <line x1="310" y1="50" x2="360" y2="50" class="arrow"/>
+
+  <rect x="550" y="30" width="120" height="40" class="box"/>
+  <text x="610" y="54" class="label">PostgreSQL</text>
+  <line x1="500" y1="50" x2="550" y2="50" class="arrow"/>
+
+  <rect x="10" y="110" width="110" height="40" class="box"/>
+  <text x="65" y="134" class="label">IB Chat (WS)</text>
+
+  <rect x="170" y="110" width="130" height="40" class="box"/>
+  <text x="235" y="128" class="label">Go API</text>
+  <text x="235" y="142" class="label-sm">WebSocket handler</text>
+  <line x1="120" y1="130" x2="170" y2="130" class="arrow"/>
+
+  <rect x="360" y="110" width="110" height="40" class="box"/>
+  <text x="415" y="128" class="label">Redis pub/sub</text>
+  <text x="415" y="142" class="label-sm">chat:{conv_id}</text>
+  <line x1="300" y1="130" x2="360" y2="130" class="arrow"/>
+
+  <rect x="520" y="110" width="120" height="40" class="box"/>
+  <text x="580" y="128" class="label">PostgreSQL</text>
+  <text x="580" y="142" class="label-sm">messages persist</text>
+  <line x1="470" y1="130" x2="520" y2="130" class="arrow"/>
+</svg>
+
+<!-- ============================================================ -->
+<h2 id="deep-dives">5. FR Deep Dives</h2>
+<!-- ============================================================ -->
+
+<h3>5.1 Apache Druid for Real-Time Market Data Analytics</h3>
+
+<p>Apache Druid is the core analytical engine powering every chart, heatmap, screener, and market mover query. It is a <strong>real-time OLAP database</strong> designed for sub-second queries on high-volume streaming data &mdash; fundamentally different from batch-oriented OLAP stores like ClickHouse.</p>
+
+<h4>Druid Cluster Architecture</h4>
+
+<p>Druid runs as a distributed cluster with specialized node types, each handling a distinct concern:</p>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Node Type</th><th>Role</th><th>Scaling Strategy</th></tr></thead>
+    <tbody>
+      <tr><td>Coordinator</td><td>Manages segment availability on Historical nodes. Assigns and balances segments across the cluster. Runs compaction and retention rules.</td><td>1&ndash;2 (leader/follower)</td></tr>
+      <tr><td>Overlord</td><td>Manages ingestion tasks. Creates and supervises Kafka Supervisor tasks (MiddleManager/Peon). Handles task lifecycle.</td><td>1&ndash;2 (co-located with Coordinator)</td></tr>
+      <tr><td>Broker</td><td>Receives queries from clients, routes sub-queries to the correct Historical and MiddleManager nodes, merges partial results, returns final response.</td><td>Horizontal (add Brokers for more concurrent queries)</td></tr>
+      <tr><td>Historical</td><td>Loads and serves queries on historical (finalized) segments from deep storage. Caches frequently-accessed segments on local SSD.</td><td>Horizontal (add Historicals for more data served concurrently)</td></tr>
+      <tr><td>MiddleManager</td><td>Runs Peon processes for real-time ingestion. Each Peon consumes from Kafka and builds in-memory segments that are queryable immediately.</td><td>Horizontal (add MiddleManagers for ingestion throughput)</td></tr>
+      <tr><td>Router (optional)</td><td>API gateway for the Druid cluster. Routes queries to Brokers, management requests to Coordinator/Overlord.</td><td>1 (stateless)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h4>Kafka Supervisor &mdash; Real-Time Ingestion</h4>
+
+<p>The Kafka Supervisor is the bridge between Kafka and Druid. It creates Peon tasks on MiddleManagers that consume from Kafka topics and build real-time segments. Data becomes queryable within seconds of arriving in Kafka.</p>
+
+<pre>{
+  "type": "kafka",
+  "spec": {
+    "dataSchema": {
+      "dataSource": "market_ticks",
+      "timestampSpec": {
+        "column": "timestamp",
+        "format": "iso"
+      },
+      "dimensionsSpec": {
+        "dimensions": [
+          "symbol",
+          "exchange",
+          "trade_type"
+        ]
+      },
+      "metricsSpec": [
+        {"type": "doubleFirst", "name": "open_price",  "fieldName": "price", "timeColumn": "timestamp"},
+        {"type": "doubleMax",   "name": "high_price",  "fieldName": "price"},
+        {"type": "doubleMin",   "name": "low_price",   "fieldName": "price"},
+        {"type": "doubleLast",  "name": "close_price", "fieldName": "price", "timeColumn": "timestamp"},
+        {"type": "doubleSum",   "name": "total_volume", "fieldName": "volume"},
+        {"type": "doubleSum",   "name": "price_volume", "fieldName": "price_volume"},
+        {"type": "count",       "name": "trade_count"}
+      ],
+      "granularitySpec": {
+        "queryGranularity": "MINUTE",
+        "segmentGranularity": "HOUR",
+        "rollup": true
+      }
+    },
+    "ioConfig": {
+      "topic": "market.ticks",
+      "consumerProperties": {
+        "bootstrap.servers": "kafka:9092"
+      },
+      "taskDuration": "PT1H",
+      "useEarliestOffset": true
+    },
+    "tuningConfig": {
+      "type": "kafka",
+      "maxRowsPerSegment": 5000000,
+      "maxRowsInMemory": 500000,
+      "intermediatePersistPeriod": "PT10M"
+    }
+  }
+}</pre>
+
+<p><strong>Key configuration explained:</strong></p>
+<ul>
+  <li><code>rollup: true</code> + <code>queryGranularity: MINUTE</code> &mdash; raw tick data is pre-aggregated into 1-minute OHLCV bars at ingestion time. 500K ticks/sec across 50K instruments becomes ~50K rows/min (a <strong>600x reduction</strong>).</li>
+  <li><code>segmentGranularity: HOUR</code> &mdash; Druid creates one segment per hour. Time-range queries prune irrelevant segments automatically, so &ldquo;last 1 hour&rdquo; only reads the current segment.</li>
+  <li><code>metricsSpec</code> &mdash; defines how ticks aggregate within each minute bucket: <code>doubleFirst</code>/<code>doubleLast</code> for open/close prices (by timestamp), <code>doubleMin</code>/<code>doubleMax</code> for high/low, <code>doubleSum</code> for cumulative volume, <code>count</code> for trade count.</li>
+  <li><code>taskDuration: PT1H</code> &mdash; each Peon task runs for 1 hour, then hands off its segment to deep storage and starts a new task.</li>
+  <li><code>price_volume</code> metric (price &times; volume sum) &mdash; enables VWAP calculation as a post-aggregation: <code>VWAP = SUM(price_volume) / SUM(volume)</code>.</li>
+</ul>
+
+<h4>Druid Query Examples</h4>
+
+<p><strong>1. Candlestick chart &mdash; AAPL, 1-minute bars, last 1 hour:</strong></p>
+<pre>{
+  "queryType": "timeseries",
+  "dataSource": "market_ticks",
+  "intervals": ["2026-12-10T13:00:00/2026-12-10T14:00:00"],
+  "granularity": "MINUTE",
+  "filter": {"type": "selector", "dimension": "symbol", "value": "AAPL"},
+  "aggregations": [
+    {"type": "doubleFirst", "name": "open",   "fieldName": "open_price",  "timeColumn": "__time"},
+    {"type": "doubleMax",   "name": "high",   "fieldName": "high_price"},
+    {"type": "doubleMin",   "name": "low",    "fieldName": "low_price"},
+    {"type": "doubleLast",  "name": "close",  "fieldName": "close_price", "timeColumn": "__time"},
+    {"type": "doubleSum",   "name": "volume", "fieldName": "total_volume"},
+    {"type": "longSum",     "name": "trades", "fieldName": "trade_count"}
+  ]
+}
+// Returns 60 rows (one per minute), each with OHLCV — query time: &lt; 50ms</pre>
+
+<p><strong>2. Top 10 most traded stocks today (TopN):</strong></p>
+<pre>{
+  "queryType": "topN",
+  "dataSource": "market_ticks",
+  "intervals": ["2026-12-10T00:00:00/2026-12-11T00:00:00"],
+  "granularity": "ALL",
+  "dimension": "symbol",
+  "metric": "total_vol",
+  "threshold": 10,
+  "aggregations": [
+    {"type": "doubleSum",  "name": "total_vol",  "fieldName": "total_volume"},
+    {"type": "doubleLast", "name": "last_price",  "fieldName": "close_price", "timeColumn": "__time"},
+    {"type": "longSum",    "name": "trade_count", "fieldName": "trade_count"}
+  ]
+}
+// Returns top 10 symbols by volume — query time: &lt; 100ms</pre>
+
+<p><strong>3. Sector comparison &mdash; daily volume, last 30 days (GroupBy):</strong></p>
+<pre>{
+  "queryType": "groupBy",
+  "dataSource": "market_daily",
+  "intervals": ["2026-11-10/2026-12-10"],
+  "granularity": "DAY",
+  "dimensions": ["sector"],
+  "aggregations": [
+    {"type": "doubleSum", "name": "total_volume",    "fieldName": "volume"},
+    {"type": "longSum",   "name": "instrument_count", "fieldName": "trade_count"}
+  ],
+  "postAggregations": [
+    {
+      "type": "arithmetic", "name": "avg_volume_per_instrument", "fn": "/",
+      "fields": [
+        {"type": "fieldAccess", "fieldName": "total_volume"},
+        {"type": "fieldAccess", "fieldName": "instrument_count"}
+      ]
+    }
+  ]
+}
+// Returns daily volume per sector with computed average — query time: &lt; 200ms</pre>
+
+<p><strong>4. Intraday VWAP for TSLA (5-minute buckets):</strong></p>
+<pre>{
+  "queryType": "timeseries",
+  "dataSource": "market_ticks",
+  "intervals": ["2026-12-10T09:30:00/2026-12-10T16:00:00"],
+  "granularity": {"type": "period", "period": "PT5M"},
+  "filter": {"type": "selector", "dimension": "symbol", "value": "TSLA"},
+  "aggregations": [
+    {"type": "doubleSum", "name": "pv",  "fieldName": "price_volume"},
+    {"type": "doubleSum", "name": "vol", "fieldName": "total_volume"}
+  ],
+  "postAggregations": [
+    {
+      "type": "arithmetic", "name": "vwap", "fn": "/",
+      "fields": [
+        {"type": "fieldAccess", "fieldName": "pv"},
+        {"type": "fieldAccess", "fieldName": "vol"}
+      ]
+    }
+  ]
+}
+// VWAP = SUM(price * volume) / SUM(volume) per 5-min bucket — query time: &lt; 50ms</pre>
+
+<h4>Segment Lifecycle</h4>
+
+<ol>
+  <li><strong>Real-time ingestion:</strong> Peon process on MiddleManager consumes from Kafka &rarr; builds in-memory segment. Data is queryable <em>immediately</em> (within seconds of Kafka publish).</li>
+  <li><strong>Persist:</strong> Every 10 minutes (configurable), the in-memory segment is persisted to local disk on the MiddleManager. This protects against process crashes.</li>
+  <li><strong>Handoff:</strong> Every 1 hour (taskDuration), the Peon finalizes its segment and publishes it to <strong>deep storage</strong> (MinIO/S3). The Coordinator assigns the finalized segment to a Historical node.</li>
+  <li><strong>Historical serving:</strong> Historical node downloads the segment from deep storage, caches it on local SSD, and serves queries from it. The MiddleManager drops the segment.</li>
+  <li><strong>Compaction:</strong> The Coordinator periodically runs compaction tasks that merge many small hourly segments into fewer, larger segments. This improves query performance on long time ranges.</li>
+  <li><strong>Retention:</strong> Segments older than the configured retention period are automatically dropped. For <code>market_ticks</code>: 90 days. For <code>market_daily</code>: 10 years.</li>
+</ol>
+
+<h4>Rollup Math</h4>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Stage</th><th>Rows / Minute</th><th>Storage / Day</th></tr></thead>
+    <tbody>
+      <tr><td>Raw ticks (pre-rollup)</td><td>30,000,000 (500K/sec &times; 60)</td><td>~170 GB</td></tr>
+      <tr><td>After 1-minute rollup</td><td>50,000 (1 row per instrument)</td><td>~280 MB</td></tr>
+      <tr><td>Reduction factor</td><td><strong>600x fewer rows</strong></td><td><strong>600x less storage</strong></td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>Rollup preserves <strong>OHLCV</strong> (open, high, low, close, volume) and trade count at minute granularity. The tradeoff: individual tick timestamps are lost. For exact tick replay, raw data is retained in Kafka (7-day retention) or a separate tick archive.</p>
+
+<h4>Multi-Granularity Datasources</h4>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Datasource</th><th>Granularity</th><th>Source</th><th>Retention</th><th>Use Case</th></tr></thead>
+    <tbody>
+      <tr><td><code>market_ticks</code></td><td>1 minute</td><td>Kafka Supervisor (real-time)</td><td>90 days</td><td>Intraday charts (1m, 5m, 15m)</td></tr>
+      <tr><td><code>market_hourly</code></td><td>1 hour</td><td>Compaction from market_ticks</td><td>2 years</td><td>Short-term daily charts (1h, 4h)</td></tr>
+      <tr><td><code>market_daily</code></td><td>1 day</td><td>Batch ingestion (EOD aggregation)</td><td>10 years</td><td>Long-term charts (1d, 1w, 1M)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p>Chart API auto-selects the appropriate datasource based on the requested timeframe and granularity. A 10-year daily chart queries <code>market_daily</code> (~2,500 rows). A 1-day minute chart queries <code>market_ticks</code> (~390 rows). Without multi-granularity, the 10-year chart would scan 3.6M rows from the minute datasource.</p>
+
+<h4>Druid vs TimescaleDB vs ClickHouse</h4>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Aspect</th><th>Apache Druid</th><th>TimescaleDB</th><th>ClickHouse</th></tr></thead>
+    <tbody>
+      <tr><td>Architecture</td><td>Distributed cluster (5+ node types)</td><td>PostgreSQL extension (single instance)</td><td>Single binary or clustered</td></tr>
+      <tr><td>Ingestion</td><td>Real-time Kafka Supervisor (seconds)</td><td>INSERT statements (immediate)</td><td>Batch inserts (async merge)</td></tr>
+      <tr><td>Storage format</td><td>Columnar segments + deep storage</td><td>Row-based PostgreSQL tables</td><td>Columnar MergeTree</td></tr>
+      <tr><td>Rollup</td><td>Built-in at ingestion (600x reduction)</td><td>Continuous aggregates (materialized)</td><td>Materialized views (manual)</td></tr>
+      <tr><td>Query language</td><td>Druid JSON + Druid SQL</td><td>Standard PostgreSQL SQL</td><td>ClickHouse SQL dialect</td></tr>
+      <tr><td>JOINs</td><td>Limited (lookup joins only)</td><td>Full SQL JOINs</td><td>Full SQL JOINs</td></tr>
+      <tr><td>Scan on billions</td><td>Sub-second (bitmap + columnar)</td><td>Good with chunking</td><td>Sub-second (columnar)</td></tr>
+      <tr><td>Streaming ingestion</td><td>Native Kafka integration</td><td>Not built-in</td><td>Kafka engine (limited)</td></tr>
+      <tr><td>Best for</td><td>Real-time streaming analytics</td><td>Time-series with relational context</td><td>Batch OLAP, ad-hoc queries</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p><strong>Why Druid for Bloomberg:</strong> 500K ticks/sec needs purpose-built real-time OLAP. Druid&rsquo;s Kafka Supervisor provides native streaming ingestion &mdash; data is queryable in seconds without building a custom consumer. Built-in rollup at ingestion reduces storage 600x while preserving OHLCV. The distributed architecture scales ingestion and query independently. TimescaleDB (row-based PostgreSQL) cannot handle this tick volume efficiently. ClickHouse excels at batch analytics but lacks Druid&rsquo;s native Kafka streaming integration. <strong>Tradeoff:</strong> Druid has limited JOIN capability &mdash; portfolio/user queries that need JOINs stay in PostgreSQL; Druid handles pure time-series analytics.</p>
+
+<h3>5.2 Real-Time Price Streaming</h3>
+
+<p>The price streaming pipeline delivers live market data from exchange feeds to terminal screens with &lt; 50ms end-to-end latency.</p>
+
+<h4>Feed Handler</h4>
+
+<p>A Go service connects to exchange APIs or market data simulators, normalizes tick data into a standard format, and publishes to Kafka.</p>
+
+<pre>type MarketTick struct {
+    Timestamp    time.Time `json:"timestamp"`
+    Symbol       string    `json:"symbol"`
+    Price        float64   `json:"price"`
+    Volume       float64   `json:"volume"`
+    Bid          float64   `json:"bid"`
+    Ask          float64   `json:"ask"`
+    Exchange     string    `json:"exchange"`
+    TradeType    string    `json:"trade_type"`
+    PriceVolume  float64   `json:"price_volume"` // price * volume (for VWAP)
+}
+
+// Feed handler publishes to Kafka partitioned by symbol
+// Partition key ensures all ticks for AAPL go to the same partition (ordering)
+producer.Produce("market.ticks", tick.Symbol, marshalJSON(tick))</pre>
+
+<h4>Dual Consumption Path</h4>
+
+<p>Kafka <code>market.ticks</code> is consumed by two independent consumers:</p>
+
+<ol>
+  <li><strong>Druid Kafka Supervisor</strong> &mdash; builds real-time segments for analytics queries. Data queryable in 1&ndash;5 seconds. This is the analytical path.</li>
+  <li><strong>Go Price Updater</strong> &mdash; reads every tick and updates Redis. This is the real-time path.</li>
+</ol>
+
+<pre>// Price Updater: Kafka consumer → Redis HSET
+func (u *PriceUpdater) handleTick(tick MarketTick) {
+    key := fmt.Sprintf("latest:%s", tick.Symbol)
+
+    // Update the latest quote hash atomically
+    pipe := u.redis.Pipeline()
+    pipe.HSet(ctx, key, map[string]interface{}{
+        "price":      tick.Price,
+        "bid":        tick.Bid,
+        "ask":        tick.Ask,
+        "volume":     tick.Volume,
+        "change":     tick.Price - u.getOpenPrice(tick.Symbol),
+        "change_pct": ((tick.Price - u.getOpenPrice(tick.Symbol)) / u.getOpenPrice(tick.Symbol)) * 100,
+        "timestamp":  tick.Timestamp.UnixMilli(),
+    })
+
+    // Publish to Redis pub/sub for WebSocket distribution
+    pipe.Publish(ctx, fmt.Sprintf("prices:%s", tick.Symbol), marshalJSON(tick))
+    pipe.Exec(ctx)
+}</pre>
+
+<h4>WebSocket Distribution</h4>
+
+<pre>// Terminal subscribes to symbols
+// {"action": "subscribe", "symbols": ["AAPL", "GOOGL", "TSLA"]}
+
+func (h *MarketWSHandler) handleSubscribe(conn *websocket.Conn, symbols []string) {
+    for _, sym := range symbols {
+        channel := fmt.Sprintf("prices:%s", sym)
+        sub := h.redis.Subscribe(ctx, channel)
+
+        go func(s string) {
+            ch := sub.Channel()
+            ticker := time.NewTicker(100 * time.Millisecond) // throttle to 10 updates/sec
+            var latest *MarketTick
+
+            for {
+                select {
+                case msg := &lt;-ch:
+                    json.Unmarshal([]byte(msg.Payload), &amp;latest)
+                case &lt;-ticker.C:
+                    if latest != nil {
+                        conn.WriteJSON(latest)
+                        latest = nil
+                    }
+                }
+            }
+        }(sym)
+    }
+}</pre>
+
+<p>The throttle ensures terminals receive at most 10 updates per second per symbol. Rapid ticks are coalesced into the latest snapshot &mdash; terminals always see the most recent price.</p>
+
+<h4>Alert Evaluation</h4>
+
+<pre>// Alert Evaluator subscribes to all price channels
+func (e *AlertEvaluator) run() {
+    sub := e.redis.PSubscribe(ctx, "prices:*")
+    ch := sub.Channel()
+
+    for msg := range ch {
+        symbol := strings.TrimPrefix(msg.Channel, "prices:")
+        var tick MarketTick
+        json.Unmarshal([]byte(msg.Payload), &amp;tick)
+
+        // Check active alerts for this symbol (cached in Redis sorted set)
+        alerts := e.getActiveAlerts(symbol)
+        for _, alert := range alerts {
+            if e.isTriggered(alert, tick) {
+                e.triggerAlert(alert, tick)
+                // Push to user's WebSocket via Redis pub/sub
+                e.redis.Publish(ctx, fmt.Sprintf("alerts:%s", alert.UserID), marshalJSON(alertEvent))
+            }
+        }
+    }
+}
+
+func (e *AlertEvaluator) isTriggered(alert Alert, tick MarketTick) bool {
+    switch alert.Type {
+    case "price_above":
+        return tick.Price &gt;= alert.Threshold
+    case "price_below":
+        return tick.Price &lt;= alert.Threshold
+    case "pct_change":
+        openPrice := e.getOpenPrice(tick.Symbol)
+        pctChange := math.Abs((tick.Price - openPrice) / openPrice * 100)
+        return pctChange &gt;= alert.Threshold
+    case "volume_spike":
+        avgVolume := e.getAvgDailyVolume(tick.Symbol)
+        return tick.Volume &gt; avgVolume * alert.Threshold
+    }
+    return false
+}</pre>
+
+<h3>5.3 Portfolio Management &amp; Real-Time P&amp;L</h3>
+
+<p>Portfolio P&amp;L is computed <strong>on-demand</strong>, never stored. Each request fetches holdings from PostgreSQL and latest prices from Redis, then calculates in memory.</p>
+
+<h4>Real-Time P&amp;L Computation</h4>
+
+<pre>func (s *PortfolioService) GetPortfolioWithPnL(ctx context.Context, portfolioID uuid.UUID) (*PortfolioView, error) {
+    // 1. Fetch holdings from PostgreSQL
+    holdings, err := s.holdingRepo.ListByPortfolio(ctx, portfolioID)
+
+    // 2. Collect unique symbols
+    symbols := uniqueSymbols(holdings)
+
+    // 3. Batch fetch latest prices from Redis (single pipeline)
+    pipe := s.redis.Pipeline()
+    cmds := make(map[string]*redis.MapStringStringCmd)
+    for _, sym := range symbols {
+        cmds[sym] = pipe.HGetAll(ctx, fmt.Sprintf("latest:%s", sym))
+    }
+    pipe.Exec(ctx)
+
+    // 4. Compute P&amp;L for each holding
+    var totalValue, totalCost float64
+    for _, h := range holdings {
+        quote := parseQuote(cmds[h.Symbol].Val())
+        currentValue := quote.Price * h.Quantity
+        costBasis := h.AvgCostBasis * h.Quantity
+        unrealizedPnL := currentValue - costBasis
+        pnlPercent := (unrealizedPnL / costBasis) * 100
+
+        h.CurrentPrice = quote.Price
+        h.MarketValue = currentValue
+        h.UnrealizedPnL = unrealizedPnL
+        h.PnLPercent = pnlPercent
+
+        totalValue += currentValue
+        totalCost += costBasis
+    }
+
+    return &amp;PortfolioView{
+        Holdings:      holdings,
+        TotalValue:    totalValue,
+        TotalCost:     totalCost,
+        TotalPnL:      totalValue - totalCost,
+        TotalPnLPct:   ((totalValue - totalCost) / totalCost) * 100,
+    }, nil
+}</pre>
+
+<p>The Redis pipeline fetches all prices in a single round-trip (~1ms for 50 symbols). Combined with the PostgreSQL query (~10ms), total P&amp;L computation is under 50ms.</p>
+
+<h4>Historical Portfolio Performance</h4>
+
+<p>For historical portfolio value charts, the API queries Druid <code>market_daily</code> for end-of-day closing prices of all holdings over the requested period, then computes portfolio value at each date point. This enables &ldquo;show me how my portfolio performed over the last year&rdquo; charts.</p>
+
+<h4>Asset Allocation</h4>
+
+<pre>// Compute allocation by sector and instrument type
+func (s *PortfolioService) GetAllocation(ctx context.Context, portfolioID uuid.UUID) (*Allocation, error) {
+    holdings := s.getHoldingsWithPrices(ctx, portfolioID)
+
+    bySector := make(map[string]float64)
+    byType := make(map[string]float64)
+    total := 0.0
+
+    for _, h := range holdings {
+        value := h.CurrentPrice * h.Quantity
+        total += value
+        bySector[h.Instrument.Sector] += value
+        byType[string(h.Instrument.Type)] += value
+    }
+
+    // Convert to percentages
+    sectorAlloc := toPercentages(bySector, total)
+    typeAlloc := toPercentages(byType, total)
+
+    return &amp;Allocation{BySector: sectorAlloc, ByType: typeAlloc, Total: total}, nil
+}</pre>
+
+<h3>5.4 Technical Indicators &amp; Charting</h3>
+
+<p>Technical indicators are computed server-side from Druid OHLCV data. The API fetches the required price series from Druid, computes the indicator in Go, and returns the result. Computed values are cached in Redis with a 1-minute TTL.</p>
+
+<h4>Indicator Implementations</h4>
+
+<pre>// SMA (Simple Moving Average)
+func SMA(closes []float64, period int) []float64 {
+    result := make([]float64, len(closes))
+    for i := period - 1; i &lt; len(closes); i++ {
+        sum := 0.0
+        for j := i - period + 1; j &lt;= i; j++ {
+            sum += closes[j]
+        }
+        result[i] = sum / float64(period)
+    }
+    return result
+}
+
+// EMA (Exponential Moving Average)
+func EMA(closes []float64, period int) []float64 {
+    result := make([]float64, len(closes))
+    k := 2.0 / float64(period+1) // smoothing factor
+    result[period-1] = average(closes[:period])
+
+    for i := period; i &lt; len(closes); i++ {
+        result[i] = closes[i]*k + result[i-1]*(1-k)
+    }
+    return result
+}
+
+// RSI (Relative Strength Index)
+func RSI(closes []float64, period int) []float64 {
+    result := make([]float64, len(closes))
+    gains, losses := make([]float64, len(closes)), make([]float64, len(closes))
+
+    for i := 1; i &lt; len(closes); i++ {
+        change := closes[i] - closes[i-1]
+        if change &gt; 0 {
+            gains[i] = change
+        } else {
+            losses[i] = -change
+        }
+    }
+
+    avgGain := average(gains[1 : period+1])
+    avgLoss := average(losses[1 : period+1])
+
+    for i := period; i &lt; len(closes); i++ {
+        if i &gt; period {
+            avgGain = (avgGain*float64(period-1) + gains[i]) / float64(period)
+            avgLoss = (avgLoss*float64(period-1) + losses[i]) / float64(period)
+        }
+        if avgLoss == 0 {
+            result[i] = 100
+        } else {
+            rs := avgGain / avgLoss
+            result[i] = 100 - (100 / (1 + rs))
+        }
+    }
+    return result
+}
+
+// MACD (Moving Average Convergence Divergence)
+func MACD(closes []float64) (macdLine, signalLine, histogram []float64) {
+    ema12 := EMA(closes, 12)
+    ema26 := EMA(closes, 26)
+
+    macdLine = make([]float64, len(closes))
+    for i := 25; i &lt; len(closes); i++ {
+        macdLine[i] = ema12[i] - ema26[i]
+    }
+
+    signalLine = EMA(macdLine[25:], 9)
+    histogram = make([]float64, len(signalLine))
+    for i := range signalLine {
+        histogram[i] = macdLine[25+i] - signalLine[i]
+    }
+    return
+}
+
+// Bollinger Bands
+func BollingerBands(closes []float64, period int, stdDevMultiplier float64) (upper, middle, lower []float64) {
+    middle = SMA(closes, period)
+    upper = make([]float64, len(closes))
+    lower = make([]float64, len(closes))
+
+    for i := period - 1; i &lt; len(closes); i++ {
+        window := closes[i-period+1 : i+1]
+        stdDev := standardDeviation(window)
+        upper[i] = middle[i] + stdDevMultiplier*stdDev
+        lower[i] = middle[i] - stdDevMultiplier*stdDev
+    }
+    return
+}</pre>
+
+<h4>Caching Strategy</h4>
+
+<p>Indicator results are cached in Redis with a key pattern: <code>indicator:{symbol}:{type}:{period}:{granularity}:{from}:{to}</code>. TTL is 1 minute for intraday data (frequently updated) and 1 hour for historical data (rarely changes). Cache hit rate is high because multiple terminals requesting the same chart get the same cached result.</p>
+
+<h3>5.5 Service Architecture</h3>
+
+<div class="file-tree"><span class="dir">bloomberg/</span>
+├── <span class="dir">cmd/</span>
+│   └── <span class="dir">server/</span>
+│       └── main.go                    <span class="comment"># Entry point: HTTP + WebSocket + workers</span>
+├── <span class="dir">internal/</span>
+│   ├── <span class="dir">config/</span>
+│   │   └── config.go                  <span class="comment"># Env-based configuration</span>
+│   ├── <span class="dir">domain/</span>
+│   │   ├── user.go                    <span class="comment"># User, auth types</span>
+│   │   ├── instrument.go              <span class="comment"># Instrument, fundamentals</span>
+│   │   ├── portfolio.go               <span class="comment"># Portfolio, Holding</span>
+│   │   ├── watchlist.go               <span class="comment"># Watchlist, Alert</span>
+│   │   ├── market.go                  <span class="comment"># MarketTick, OHLCV, Quote</span>
+│   │   ├── news.go                    <span class="comment"># NewsArticle</span>
+│   │   └── message.go                 <span class="comment"># Conversation, Message</span>
+│   ├── <span class="dir">repository/</span>
+│   │   └── <span class="dir">postgres/</span>
+│   │       ├── user.go                <span class="comment"># User CRUD</span>
+│   │       ├── instrument.go          <span class="comment"># Instrument search + detail</span>
+│   │       ├── portfolio.go           <span class="comment"># Portfolio + Holding CRUD</span>
+│   │       ├── watchlist.go           <span class="comment"># Watchlist CRUD</span>
+│   │       ├── alert.go               <span class="comment"># Alert CRUD</span>
+│   │       ├── news.go                <span class="comment"># News queries with GIN on symbols</span>
+│   │       └── message.go             <span class="comment"># Conversation + Message</span>
+│   ├── <span class="dir">druid/</span>
+│   │   ├── client.go                  <span class="comment"># HTTP client for Druid Broker</span>
+│   │   ├── queries.go                 <span class="comment"># Timeseries, TopN, GroupBy builders</span>
+│   │   └── datasource.go             <span class="comment"># Auto-select datasource by granularity</span>
+│   ├── <span class="dir">cache/</span>
+│   │   ├── redis.go                   <span class="comment"># Redis cache + pub/sub wrapper</span>
+│   │   └── quotes.go                  <span class="comment"># Latest quote hash operations</span>
+│   ├── <span class="dir">service/</span>
+│   │   ├── auth.go                    <span class="comment"># JWT + bcrypt authentication</span>
+│   │   ├── market.go                  <span class="comment"># Chart data, indicators, movers</span>
+│   │   ├── portfolio.go               <span class="comment"># P&amp;L computation, allocation</span>
+│   │   ├── watchlist.go               <span class="comment"># Watchlist management</span>
+│   │   ├── alert.go                   <span class="comment"># Alert CRUD + evaluation</span>
+│   │   ├── indicator.go               <span class="comment"># SMA, EMA, RSI, MACD, BB</span>
+│   │   ├── news.go                    <span class="comment"># News feed + ticker tagging</span>
+│   │   └── message.go                 <span class="comment"># IB Chat messaging</span>
+│   ├── <span class="dir">handler/</span>
+│   │   ├── helpers.go                 <span class="comment"># Response helpers, pagination</span>
+│   │   ├── auth.go                    <span class="comment"># Register, login endpoints</span>
+│   │   ├── instrument.go              <span class="comment"># Instrument search + detail</span>
+│   │   ├── market.go                  <span class="comment"># Charts, movers, heatmap, screener</span>
+│   │   ├── portfolio.go               <span class="comment"># Portfolio CRUD + P&amp;L</span>
+│   │   ├── watchlist.go               <span class="comment"># Watchlist + alert endpoints</span>
+│   │   ├── news.go                    <span class="comment"># News feed endpoints</span>
+│   │   ├── message.go                 <span class="comment"># Chat endpoints</span>
+│   │   └── ws.go                      <span class="comment"># WebSocket: market, chat, alerts</span>
+│   ├── <span class="dir">middleware/</span>
+│   │   ├── auth.go                    <span class="comment"># JWT middleware</span>
+│   │   └── ratelimit.go               <span class="comment"># Per-endpoint rate limiting</span>
+│   └── <span class="dir">worker/</span>
+│       ├── feedhandler.go             <span class="comment"># Exchange feed → Kafka producer</span>
+│       ├── priceupdater.go            <span class="comment"># Kafka consumer → Redis HSET + pub/sub</span>
+│       ├── alertevaluator.go          <span class="comment"># Redis pub/sub → alert threshold check</span>
+│       └── newsingester.go            <span class="comment"># Kafka news consumer → PostgreSQL</span>
+├── <span class="dir">migrations/</span>
+│   ├── 001_schema.sql                 <span class="comment"># All PostgreSQL tables</span>
+│   └── 002_seed.sql                   <span class="comment"># Instruments, sample data</span>
+├── <span class="dir">druid/</span>
+│   ├── supervisor_market_ticks.json   <span class="comment"># Kafka Supervisor spec</span>
+│   └── supervisor_market_daily.json   <span class="comment"># Daily rollup datasource spec</span>
+├── <span class="dir">nginx/</span>
+│   └── nginx.conf                     <span class="comment"># Reverse proxy + WebSocket upgrade</span>
+├── docker-compose.yml
+├── Dockerfile.api
+├── Makefile
+├── go.mod
+└── .gitignore</div>
+
+<p><strong>Key dependencies:</strong> <code>github.com/go-chi/chi/v5</code> (router), <code>github.com/jackc/pgx/v5</code> (PostgreSQL), <code>github.com/redis/go-redis/v9</code> (Redis), <code>github.com/segmentio/kafka-go</code> (Kafka), <code>github.com/gorilla/websocket</code> (WebSocket), <code>github.com/golang-jwt/jwt/v5</code> (JWT)</p>
+
+<!-- ============================================================ -->
+<h2 id="nfr-deep-dives">6. Non-Functional Requirement Deep Dives</h2>
+<!-- ============================================================ -->
+
+<h3>6.1 Performance</h3>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Operation</th><th>Target</th><th>How Achieved</th></tr></thead>
+    <tbody>
+      <tr><td>Chart query (1-day minute)</td><td>&lt; 200ms</td><td>Druid timeseries on rolled-up segments; Broker caches segment results</td></tr>
+      <tr><td>Chart query (1-year daily)</td><td>&lt; 500ms</td><td>Druid market_daily datasource; compacted segments on Historical SSD cache</td></tr>
+      <tr><td>Latest quote lookup</td><td>&lt; 5ms</td><td>Redis HGETALL on latest:{symbol} hash; no DB roundtrip</td></tr>
+      <tr><td>Batch quotes (50 symbols)</td><td>&lt; 10ms</td><td>Redis pipeline: 50 HGETALLs in one round-trip</td></tr>
+      <tr><td>WebSocket price push</td><td>&lt; 50ms</td><td>Redis pub/sub → Go WebSocket handler → terminal; throttled to 10/sec/symbol</td></tr>
+      <tr><td>Portfolio P&amp;L</td><td>&lt; 100ms</td><td>PostgreSQL holdings query (~10ms) + Redis price pipeline (~1ms) + Go compute (~1ms)</td></tr>
+      <tr><td>Market movers (TopN)</td><td>&lt; 100ms</td><td>Druid TopN query optimized for single-dimension ranking</td></tr>
+      <tr><td>Alert trigger</td><td>&lt; 50ms</td><td>Redis pub/sub → Go threshold check → WebSocket push (all in-memory, no DB)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<p><strong>Druid query caching:</strong> The Broker maintains a segment-level cache. If a query covers time ranges whose segments haven&rsquo;t changed (historical segments are immutable), the Broker returns cached results. Only the most recent real-time segment is recomputed. This means repeated chart requests for the same historical range are nearly instant.</p>
+
+<h3>6.2 Rate Limiting</h3>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Endpoint</th><th>Limit</th><th>Implementation</th></tr></thead>
+    <tbody>
+      <tr><td>WebSocket subscriptions</td><td>100 symbols (free), 500 (pro), unlimited (enterprise)</td><td>Subscription count per connection in Go memory</td></tr>
+      <tr><td>Chart API</td><td>60 requests/minute per user</td><td>Redis INCR/EXPIRE sliding window per user JWT</td></tr>
+      <tr><td>General API</td><td>300 requests/minute per user</td><td>Redis sliding window</td></tr>
+      <tr><td>Feed handler</td><td>Exchange rate limits</td><td>Go rate.Limiter per exchange connection</td></tr>
+      <tr><td>IB Chat messages</td><td>60 messages/minute per user</td><td>Redis INCR/EXPIRE</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>6.3 Scalability</h3>
+
+<p>Druid&rsquo;s distributed architecture allows each tier to scale independently:</p>
+<ul>
+  <li><strong>Ingestion throughput:</strong> add MiddleManager nodes. Each MiddleManager runs multiple Peon processes. 500K ticks/sec is comfortable for 2&ndash;3 MiddleManagers.</li>
+  <li><strong>Query throughput:</strong> add Historical nodes to serve more concurrent queries on historical data. Add Broker nodes to handle more concurrent client connections.</li>
+  <li><strong>Storage:</strong> deep storage (MinIO/S3) scales independently of compute. Historical nodes cache hot segments on local SSD.</li>
+  <li><strong>Price distribution:</strong> Redis Cluster shards by symbol. WebSocket servers scale horizontally behind Nginx (each subscribes to Redis pub/sub for its connected symbols).</li>
+  <li><strong>Kafka:</strong> partition <code>market.ticks</code> by symbol for parallel ingestion. Add partitions as instrument count grows.</li>
+</ul>
+
+<p><strong>At 10x scale</strong> (5M ticks/sec, 100K terminals): expand Druid cluster (10 MiddleManagers, 20 Historicals, 5 Brokers), add Kafka partitions, deploy Redis Cluster with 6 shards, run 20 WebSocket server instances behind Nginx.</p>
+
+<h3>6.4 Reliability &amp; Data Integrity</h3>
+
+<ul>
+  <li><strong>Kafka durability:</strong> market tick data is retained in Kafka for 7 days (replication factor 3 in production). If a Druid ingestion task fails, it replays from the last committed Kafka offset.</li>
+  <li><strong>Druid segment replication:</strong> deep storage (MinIO with erasure coding) ensures segments survive node failures. The Coordinator detects missing segments and reassigns them to available Historical nodes.</li>
+  <li><strong>Kafka Supervisor recovery:</strong> if a MiddleManager crashes, the Overlord detects the failed task and starts a new one on another MiddleManager. The new task resumes from the last committed Kafka offset.</li>
+  <li><strong>Redis Sentinel:</strong> Redis runs with Sentinel for automatic failover of the price cache. If the master fails, Sentinel promotes a replica and WebSocket servers reconnect transparently.</li>
+  <li><strong>PostgreSQL WAL:</strong> streaming replication ensures portfolio and user data survives primary failure. Automatic failover with pg_auto_failover.</li>
+  <li><strong>Exactly-once semantics:</strong> Druid Kafka Supervisor tracks offsets in its metadata store (PostgreSQL). On recovery, it resumes from the committed offset, avoiding duplicate data ingestion.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="docker">7. Docker Compose &mdash; Local Dev Environment</h2>
+<!-- ============================================================ -->
+
+<pre>version: "3.9"
+
+services:
+  # ── Data Stores ──────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bloomberg
+      POSTGRES_USER: bloomberg
+      POSTGRES_PASSWORD: bloomberg
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bloomberg"]
+      interval: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 5
+
+  kafka:
+    image: bitnami/kafka:3.7
+    environment:
+      KAFKA_CFG_NODE_ID: 1
+      KAFKA_CFG_PROCESS_ROLES: broker,controller
+      KAFKA_CFG_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CFG_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_CFG_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CFG_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE: "true"
+    ports: ["9092:9092"]
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 10s
+      retries: 10
+
+  # ── Apache Druid Cluster ─────────────────────────
+  druid-coordinator:
+    image: apache/druid:30.0.1
+    command: coordinator
+    environment:
+      DRUID_METADATA_STORAGE_TYPE: postgresql
+      DRUID_METADATA_STORAGE_CONNECTOR_CONNECT_URI: jdbc:postgresql://postgres:5432/bloomberg
+      DRUID_METADATA_STORAGE_CONNECTOR_USER: bloomberg
+      DRUID_METADATA_STORAGE_CONNECTOR_PASSWORD: bloomberg
+      druid_storage_type: local
+      druid_storage_storageDirectory: /opt/druid/var/druid/segments
+      druid_indexer_logs_type: file
+      druid_indexer_logs_directory: /opt/druid/var/druid/indexing-logs
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - druid_segments:/opt/druid/var/druid/segments
+      - druid_logs:/opt/druid/var/druid/indexing-logs
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  druid-broker:
+    image: apache/druid:30.0.1
+    command: broker
+    environment:
+      druid_zk_service_enabled: "false"
+      druid_discovery_type: "http"
+      druid_plaintextPort: 8082
+      JAVA_OPTS: "-Xms512m -Xmx1g"
+    ports: ["8082:8082"]
+    depends_on: [druid-coordinator]
+
+  druid-historical:
+    image: apache/druid:30.0.1
+    command: historical
+    environment:
+      druid_zk_service_enabled: "false"
+      druid_discovery_type: "http"
+      druid_storage_type: local
+      druid_storage_storageDirectory: /opt/druid/var/druid/segments
+      druid_segmentCache_locations: '[{"path":"/opt/druid/var/druid/segment-cache","maxSize":"2g"}]'
+      JAVA_OPTS: "-Xms512m -Xmx1g"
+    volumes:
+      - druid_segments:/opt/druid/var/druid/segments
+      - druid_cache:/opt/druid/var/druid/segment-cache
+    depends_on: [druid-coordinator]
+
+  druid-middlemanager:
+    image: apache/druid:30.0.1
+    command: middleManager
+    environment:
+      druid_zk_service_enabled: "false"
+      druid_discovery_type: "http"
+      druid_storage_type: local
+      druid_storage_storageDirectory: /opt/druid/var/druid/segments
+      druid_worker_capacity: 4
+      JAVA_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - druid_segments:/opt/druid/var/druid/segments
+    depends_on:
+      kafka: { condition: service_healthy }
+      druid-coordinator: { condition: service_started }
+
+  # ── Application ──────────────────────────────────
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      DATABASE_URL: postgres://bloomberg:bloomberg@postgres:5432/bloomberg?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: kafka:9092
+      DRUID_BROKER_URL: http://druid-broker:8082
+      JWT_SECRET: dev-secret-change-in-production
+      PORT: 8080
+    ports: ["8080:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      druid-broker: { condition: service_started }
+
+  # ── Edge ─────────────────────────────────────────
+  nginx:
+    image: nginx:alpine
+    ports: ["80:80"]
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on: [api]
+
+volumes:
+  pgdata:
+  druid_segments:
+  druid_logs:
+  druid_cache:</pre>
+
+<p><strong>Key configuration notes:</strong></p>
+<ul>
+  <li>Druid runs as 4 separate services (Coordinator, Broker, Historical, MiddleManager) sharing PostgreSQL for metadata and a local volume for segment storage (simulating deep storage). In production, deep storage would be MinIO/S3.</li>
+  <li>Kafka runs in KRaft mode (no ZooKeeper) with auto-topic creation for development convenience.</li>
+  <li>Redis is configured with <code>allkeys-lru</code> eviction and 512MB max memory &mdash; sufficient for latest quotes of 50K instruments (~50MB).</li>
+  <li>The API service includes all Go workers (feed handler, price updater, alert evaluator, news ingester) as goroutines within the same process for development. In production, these would be separate services.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="phases">8. Implementation Phases</h2>
+<!-- ============================================================ -->
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 1</span> &mdash; Docker Compose &amp; Core Backend</h4>
+  <p>Foundation: PostgreSQL schema, Go project structure, authentication.</p>
+  <ol>
+    <li>Set up Docker Compose with PostgreSQL, Redis, Kafka, Nginx</li>
+    <li>Create database migrations: users, instruments, portfolios, watchlists, alerts</li>
+    <li>Implement domain types and PostgreSQL repositories</li>
+    <li>Implement auth service (bcrypt + JWT) and middleware</li>
+    <li>Seed instrument data (stocks, forex, crypto, commodities)</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 2</span> &mdash; Kafka &amp; Feed Handler</h4>
+  <p>Market data ingestion pipeline from simulated exchange feeds to Kafka.</p>
+  <ol>
+    <li>Implement Go feed handler with simulated exchange data generator</li>
+    <li>Publish normalized MarketTick events to <code>market.ticks</code> Kafka topic</li>
+    <li>Partition by symbol for ordered per-instrument processing</li>
+    <li>Add <code>market.news</code> topic with simulated news events</li>
+    <li>Verify Kafka consumer offsets and throughput</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 3</span> &mdash; Apache Druid Integration</h4>
+  <p>Real-time OLAP with Kafka Supervisor ingestion and rollup.</p>
+  <ol>
+    <li>Add Druid services to Docker Compose (Coordinator, Broker, Historical, MiddleManager)</li>
+    <li>Submit Kafka Supervisor spec for <code>market_ticks</code> datasource with 1-minute rollup</li>
+    <li>Implement Go Druid client (HTTP queries against Broker)</li>
+    <li>Build query builders: Timeseries, TopN, GroupBy with post-aggregations</li>
+    <li>Create <code>market_daily</code> datasource for long-term data</li>
+    <li>Implement auto-datasource selection by requested granularity</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 4</span> &mdash; Redis Price Cache &amp; Streaming</h4>
+  <p>Real-time price delivery from Kafka to terminals via Redis.</p>
+  <ol>
+    <li>Implement Go Price Updater (Kafka consumer &rarr; Redis HSET + pub/sub)</li>
+    <li>Store latest quotes as Redis hashes: <code>latest:{symbol}</code></li>
+    <li>Publish price updates to <code>prices:{symbol}</code> pub/sub channels</li>
+    <li>Implement batch quote API endpoint (Redis pipeline for 50 symbols)</li>
+    <li>Verify end-to-end latency: Kafka &rarr; Redis &rarr; API response &lt; 50ms</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 5</span> &mdash; WebSocket Streaming</h4>
+  <p>Real-time price push to terminal clients via WebSocket.</p>
+  <ol>
+    <li>Implement WebSocket handler with symbol subscription management</li>
+    <li>Subscribe to Redis pub/sub channels for subscribed symbols</li>
+    <li>Add per-symbol throttling (10 updates/sec) with tick coalescing</li>
+    <li>Implement subscription limits per plan tier (free: 100, pro: 500)</li>
+    <li>Add WebSocket reconnection and state recovery logic</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 6</span> &mdash; Charts &amp; Analytics</h4>
+  <p>Interactive charting powered by Druid queries and server-side indicators.</p>
+  <ol>
+    <li>Implement chart API: <code>GET /api/charts/:symbol</code> with Druid timeseries queries</li>
+    <li>Build technical indicator engine: SMA, EMA, RSI, MACD, Bollinger Bands</li>
+    <li>Implement VWAP calculation using Druid post-aggregations</li>
+    <li>Build market movers endpoint (Druid TopN by volume, change %)</li>
+    <li>Implement sector heatmap (Druid GroupBy by sector)</li>
+    <li>Add multi-instrument comparison with normalized percentage scales</li>
+    <li>Cache computed indicators in Redis with 1-min TTL</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 7</span> &mdash; Portfolio &amp; P&amp;L</h4>
+  <p>Portfolio management with real-time mark-to-market valuation.</p>
+  <ol>
+    <li>Implement portfolio and holding CRUD endpoints</li>
+    <li>Build real-time P&amp;L engine (PostgreSQL holdings + Redis prices)</li>
+    <li>Implement asset allocation computation (by sector, type, currency)</li>
+    <li>Build historical performance chart using Druid EOD prices</li>
+    <li>Add watchlist CRUD with real-time price enrichment</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 8</span> &mdash; Alerts, News &amp; Messaging</h4>
+  <p>Price alerts, financial news feed, and IB Chat messaging.</p>
+  <ol>
+    <li>Implement alert CRUD and Redis-based threshold evaluation</li>
+    <li>Build alert evaluator worker (Redis pub/sub &rarr; threshold check &rarr; WebSocket push)</li>
+    <li>Implement news ingester (Kafka consumer with ticker entity tagging)</li>
+    <li>Build news API with GIN index filtering by symbol</li>
+    <li>Implement IB Chat: conversations, messages, WebSocket real-time delivery</li>
+    <li>Add message read receipts and conversation listing</li>
+  </ol>
+</div>
+
+<div class="phase-card">
+  <h4><span class="phase-num">Phase 9</span> &mdash; Frontend</h4>
+  <p>React terminal UI with real-time data visualization.</p>
+  <ol>
+    <li>Build terminal layout: multi-panel dashboard with resizable panes</li>
+    <li>Implement candlestick chart component with TradingView-style UX</li>
+    <li>Build watchlist panel with streaming price updates (WebSocket)</li>
+    <li>Implement portfolio view with real-time P&amp;L and allocation charts</li>
+    <li>Build sector heatmap visualization (treemap)</li>
+    <li>Implement instrument screener with filter form</li>
+    <li>Build IB Chat panel with real-time messaging</li>
+    <li>Add news feed panel filtered by watchlist symbols</li>
+  </ol>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="decisions">9. Key Architecture Decisions</h2>
+<!-- ============================================================ -->
+
+<div class="table-wrap decision-table">
+  <table>
+    <thead><tr><th>Decision</th><th>Choice</th><th>Rationale</th><th>Tradeoff</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Analytics engine</td>
+        <td>Apache Druid (not TimescaleDB or ClickHouse)</td>
+        <td>500K ticks/sec needs purpose-built real-time OLAP. Druid&rsquo;s Kafka Supervisor provides native streaming ingestion &mdash; data queryable in seconds. Built-in rollup reduces 30M ticks/min to 50K rows (600x). Columnar storage with bitmap indexes enables sub-second scan of billions. Distributed architecture scales ingestion and query independently.</td>
+        <td>Druid has limited JOIN capability &mdash; portfolio/user queries stay in PostgreSQL. Operational complexity of a multi-node cluster. Druid SQL is a subset of ANSI SQL.</td>
+      </tr>
+      <tr>
+        <td>Latest price store</td>
+        <td>Redis hash (not Druid)</td>
+        <td>Druid real-time segments have 1&ndash;5 second query latency for the most recent data. Terminals need &lt; 50ms for the CURRENT price. Redis HGETALL provides &lt; 1ms reads. Every tick updates both Druid (analytics) and Redis (real-time).</td>
+        <td>Dual write path (Kafka &rarr; Druid + Kafka &rarr; Redis). Two stores serve fundamentally different access patterns: analytics vs point lookups.</td>
+      </tr>
+      <tr>
+        <td>Indicator computation</td>
+        <td>Server-side in Go (not client-side)</td>
+        <td>Technical indicators (SMA, EMA, RSI, MACD) require historical price series. Server computation: one Druid query + Go math. Client computation: transfer full series to browser (bandwidth, slow on mobile). Server results cached in Redis (1-min TTL), serving multiple terminals.</td>
+        <td>Adds server CPU load. Worth it for reduced client complexity and bandwidth, plus cache reuse across terminals.</td>
+      </tr>
+      <tr>
+        <td>Chart datasources</td>
+        <td>Multi-granularity (minute, hourly, daily)</td>
+        <td>A 10-year daily chart needs ~2,500 rows. At minute granularity, it would scan 3.6M rows. Separate datasources let each query scan only what it needs. Pre-rolled datasources are 100&ndash;1000x faster for long-range charts.</td>
+        <td>More Druid datasources to manage. API must auto-select the right datasource for each query.</td>
+      </tr>
+      <tr>
+        <td>WebSocket distribution</td>
+        <td>Redis pub/sub (not Kafka)</td>
+        <td>10K terminals &times; 10 price updates/sec = 100K messages/sec fan-out. Redis pub/sub is fire-and-forget with &lt; 1ms latency. Price updates are ephemeral &mdash; if a terminal misses one, the next arrives in &lt; 1 second. Kafka persistence is unnecessary overhead.</td>
+        <td>Redis pub/sub doesn&rsquo;t guarantee delivery. If a WebSocket server restarts, it misses ticks until reconnect. Terminal recovers by fetching latest from Redis hash.</td>
+      </tr>
+      <tr>
+        <td>P&amp;L computation</td>
+        <td>On-demand (not stored)</td>
+        <td>Portfolio value changes with every tick. Storing P&amp;L would require updating on every price change &mdash; impractical at 500K ticks/sec. Computing on-demand from PostgreSQL holdings + Redis prices takes &lt; 50ms (Redis pipeline + Go math).</td>
+        <td>Repeated requests recompute. Mitigated by short-lived caching (5-second TTL) for rapid refresh.</td>
+      </tr>
+      <tr>
+        <td>Alert evaluation</td>
+        <td>Redis pub/sub (not database polling)</td>
+        <td>Polling 200K alerts against a database on every tick is impossible. Instead, active alerts are cached in Redis sorted sets by symbol. The alert evaluator subscribes to price pub/sub and checks in-memory &mdash; zero database reads in the hot path.</td>
+        <td>Alert cache must stay in sync with PostgreSQL. Alerts created/deleted are reflected in Redis immediately via the API service.</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
